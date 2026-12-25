@@ -36,7 +36,7 @@ export interface SettingSectionLayout {
 export const SETTINGS_WINDOWS = ["authoring"] as const;
 
 /** The tabs, in order; overview (lib/settingsFeatures.ts) and modules have templates of their own */
-export const SETTINGS_TABS = ["overview", "rolls", "playersSee", "workflow", "measurement", "rules", "genericActions", "concentration", "reactions", "combat", "movement", "chat", "services", "modules"] as const;
+export const SETTINGS_TABS = ["overview", "rolls", "playersSee", "workflow", "measurement", "rules", "genericActions", "combat", "movement", "chat", "services", "modules"] as const;
 
 export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "rolls", id: "rolling", label: "midi-qol.Config.Section.rolling", rows: [{ setting: "ShowAllBonusOffers" }], pairs: [["gmAutoFastForward", "autoFastForward"], ["gmAutoAttack", "autoRollAttack"], ["gmAutoDamage", "autoRollDamage"], ["gmConsumeResource", "consumeResource"], ["gmConfirmAmmunition", "confirmAmmunition"], ["gmRequireAmmunition", "playerRequireAmmunition"], ["gmRemoveButtons", "removeButtons"]] },
@@ -70,10 +70,10 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "rules", id: "wounded", label: "midi-qol.Config.Section.wounded", rows: ["addWounded", { part: "deadConditions" }] },
   { tab: "rules", id: "use", label: "midi-qol.Config.Step.use", rows: ["optionalRules.incapacitated", "optionalRules.raging", "optionalRules.conditionRules", "checkTwoHanded", { setting: "DispelEndsWholeSpell" }, { setting: "playerControlsInvisibleTokens" }] },
   { tab: "rules", id: "declared", label: "midi-qol.Services.DeclaredRules", when: "hasDeclaredRules", rows: [{ part: "declaredRules" }] },
-  { tab: "concentration", id: "off", note: "midi-qol.dnd5eConcentrationTrackingDisabled", when: "concentrationDisabled", rows: [] },
-  { tab: "concentration", id: "concentration", unless: "concentrationDisabled", rows: ["doConcentrationCheck", "removeConcentration", "concentrationIncapacitatedConditionCheck", "singleConcentrationRoll", "tempHPDamageConcentrationCheck", "removeConcentrationEffects"] },
-  { tab: "reactions", id: "reactions", label: "midi-qol.Reactions", note: "midi-qol.DoReactions.Hint", rows: ["doReactions", "gmDoReactions", { key: "reactionTimeout", shownWhen: "doReactions,gmDoReactions" }, { key: "showReactionChatMessage", shownWhen: "doReactions,gmDoReactions" }, { key: "ignoreSpellReactionRestriction", shownWhen: "doReactions,gmDoReactions" }] },
   { tab: "combat", id: "economy", label: "midi-qol.Config.Section.economy", rows: ["enforceActions", "enforceBonusActions", "enforceReactions"] },
+  { tab: "combat", id: "reactions", label: "midi-qol.Reactions", note: "midi-qol.DoReactions.Hint", rows: ["doReactions", "gmDoReactions", { key: "reactionTimeout", shownWhen: "doReactions,gmDoReactions" }, { key: "showReactionChatMessage", shownWhen: "doReactions,gmDoReactions" }, { key: "ignoreSpellReactionRestriction", shownWhen: "doReactions,gmDoReactions" }] },
+  { tab: "combat", id: "concentrationOff", note: "midi-qol.dnd5eConcentrationTrackingDisabled", when: "concentrationDisabled", rows: [] },
+  { tab: "combat", id: "concentration", label: "midi-qol.Config.Tabs.concentration", unless: "concentrationDisabled", rows: ["doConcentrationCheck", "removeConcentration", "concentrationIncapacitatedConditionCheck", "singleConcentrationRoll", "tempHPDamageConcentrationCheck", "removeConcentrationEffects"] },
   { tab: "combat", id: "multiattack", label: "midi-qol.Config.Box.multiattack", rows: ["multiattack", { key: "multiattackRunSheet", shownWhen: "multiattack" }] },
   { tab: "combat", id: "legendary", label: "midi-qol.Config.Box.legendary", rows: ["legendaryActions", "lairActions", "legendaryResistance"] },
   { tab: "combat", id: "turns", label: "midi-qol.Config.Section.turns", rows: ["optionalRules.autoRerollInitiative"] },

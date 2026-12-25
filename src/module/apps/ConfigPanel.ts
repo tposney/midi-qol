@@ -4,7 +4,7 @@ import { optionalRulesApi, ruleSchemaControl } from "../../rules/registry.js";
 import { applyAutomationPreference } from "../automationPreference.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
 import { providerChoices, reachRows, storedReach, type ReachRange } from "../services/genericActions/registry.js";
-import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
+import { SETTINGS_FEATURES, SETTINGS_PROFILES, featureHint, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
 import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
 import { openTurnHudConfig } from "./TurnHudConfig.js";
@@ -166,10 +166,22 @@ function allProfiles(): AnyProfile[] {
  * level picked sets them (so the tabs show it, and nothing is stored before Save). A profile is a level for several rows.
  */
 /** A section ("<tab>:<section id>") brought into view on its tab, marked for a moment */
-function showSection(app: ConfigPanel, place: string) {
+function showSection(app: ConfigPanel, place: string, { back = false }: { back?: boolean } = {}) {
   const [tabId, sectionId] = place.split(":");
+  const root = app.element as HTMLElement;
+  const from = app.activeTab;
   app.changeTab(tabId, "sheet");
-  const section = (app.element as HTMLElement).querySelector<HTMLElement>(`#midi-config-${tabId} [data-section="${sectionId}"]`);
+  const section = root.querySelector<HTMLElement>(`#midi-config-${tabId} [data-section="${sectionId}"]`);
+  // Come from another tab's link: a way back to it on the section, until it is used or another section is shown
+  root.querySelector(".midi-qol-section-back")?.remove();
+  if (back && section && from !== tabId) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "midi-qol-section-back";
+    button.innerHTML = `<i class="fa-solid fa-arrow-left"></i> ${foundry.utils.escapeHTML(i18n(`midi-qol.Config.Tabs.${from}`))}`;
+    button.addEventListener("click", () => { button.remove(); app.changeTab(from, "sheet"); });
+    section.prepend(button);
+  }
   section?.scrollIntoView({ block: "start" });
   section?.classList.add("midi-qol-section-shown");
   window.setTimeout(() => section?.classList.remove("midi-qol-section-shown"), 2000);
@@ -248,7 +260,7 @@ function wireOverview(app: ConfigPanel) {
     const matched = profiles.find(p => p.values && !differences(p).length)?.id ?? profileOf(profiles.filter(p => !p.values && Object.keys(p.levels).length), levelNow);
     if (picker && !picker.dataset.chosen) picker.value = matched ?? "";
     const shown = profiles.find(p => p.id === picker?.value);
-    if (remove) remove.hidden = !shown?.custom;
+    if (remove) remove.disabled = !shown?.custom;
     if (now) {
       const differing = shown ? differences(shown).length : 0;
       now.textContent = !shown ? i18n("midi-qol.Overview.Profile.None")
@@ -270,7 +282,7 @@ function wireOverview(app: ConfigPanel) {
     }
     const goto = target.closest<HTMLElement>("[data-goto]");
     if (goto) {
-      return showSection(app, goto.dataset.goto ?? "");
+      return showSection(app, goto.dataset.goto ?? "", { back: true });
     }
     const action = target.closest<HTMLElement>("[data-overview-action]")?.dataset.overviewAction;
     const profile = allProfiles().find(p => p.id === picker?.value);
@@ -309,6 +321,10 @@ function wireOverview(app: ConfigPanel) {
       if (picker && !picker.querySelector(`option[value="world.${id}"]`)) picker.add(new Option(label, `world.${id}`));
       if (picker) { picker.value = `world.${id}`; picker.dataset.chosen = "1"; }
     } else if (action === "delete" && profile?.custom && game.user?.isGM) {
+      const sure = await foundry.applications.api.DialogV2.confirm({
+        window: { title: i18n("midi-qol.Overview.Profile.Delete") }, content: `<p>${foundry.utils.escapeHTML(profile.label)}</p>`, rejectClose: false
+      });
+      if (!sure) return;
       const saved = { ...((game.settings?.get(MODULE_ID, PROFILES_SETTING as never) ?? {}) as Record<string, unknown>) };
       delete saved[profile.id.replace(/^world\./, "")];
       await game.settings?.set(MODULE_ID, PROFILES_SETTING as never, saved as never);
@@ -337,6 +353,34 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   activeTab: string;
   /** Its own Apply is saving */
   applying = false;
+
+  /** The form's values as last drawn or saved (compared with what it holds now: unsaved changes) */
+  #saved = "";
+  /** A person is closing the window (its close button, Escape): unsaved changes are asked about. Code closing it isn't asked */
+  #closedByHand = false;
+
+  #state(): string {
+    const form = this.element instanceof HTMLFormElement ? this.element : null;
+    return form ? JSON.stringify(new foundry.applications.ux.FormDataExtended(form).object) : this.#saved;
+  }
+
+  /** Unsaved changes: save them, discard them, or stay (the dialog closed) */
+  override async close(options?: Parameters<foundry.applications.api.ApplicationV2["close"]>[0]) {
+    const byHand = this.#closedByHand;
+    this.#closedByHand = false;
+    if (byHand && this.rendered && this.#state() !== this.#saved) {
+      const answer = await DialogV2.wait({
+        window: { title: i18n("midi-qol.Config.Unsaved") }, content: `<p>${i18n("midi-qol.Config.UnsavedAsk")}</p>`, rejectClose: false,
+        buttons: [
+          { action: "save", label: i18n("midi-qol.Config.SaveClose"), icon: "fa-solid fa-floppy-disk", default: true },
+          { action: "discard", label: i18n("midi-qol.OverTimeEditor.CloseWithoutSaving"), icon: "fa-solid fa-xmark" }
+        ]
+      });
+      if (!answer) return this;
+      if (answer === "save") await this.submit();
+    }
+    return super.close(options);
+  }
 
   constructor(options?) {
     super(options);
@@ -404,7 +448,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     let wallsBlockRangeOptions: SelectOptions = foundry.utils.duplicate(wallsBlockRangeOptionsNew);
     let CoverCalculationOptions: SelectOptions = foundry.utils.duplicate(coverCalculationOptions);
-    [{ id: "levelsautocover", name: "'Levels Auto Cover'" }, { id: "simplecover5e", name: "'Simple Cover 5e'" }, { id: "tokencover", name: "'Alternative Token Cover'" }].forEach(module => {
+    [{ id: "levelsautocover", name: "'AutoCover'" }, { id: "simplecover5e", name: "'Simple Cover 5e'" }, { id: "tokencover", name: "'Alternative Token Cover'" }].forEach(module => {
       if (!installedModules.get(module.id)) {
         const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
         wallsBlockRangeOptions[module.id] = withOptionLabel(wallsBlockRangeOptions[module.id], `${i18n(wallsBlockRangeOptions[module.id])} - ${notInstalled}`);
@@ -467,7 +511,7 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     };
     let context: any = {
       configSettings,
-      features: SETTINGS_FEATURES.map(f => ({ id: f.id, label: i18n(f.label), section: f.section, core: !!f.core, levels: f.levels.map(l => ({ id: l.id, label: i18n(l.label) })) })),
+      features: SETTINGS_FEATURES.map(f => ({ id: f.id, label: i18n(f.label), hint: i18n(featureHint(f.id)), section: f.section, core: !!f.core, levels: f.levels.map(l => ({ id: l.id, label: i18n(l.label) })) })),
       profiles: allProfiles().map(p => ({ id: p.id, label: p.custom ? p.label : i18n(p.label) })),
       autoCheckHitOptions,
       autoTargetOptions: autoTargetOptionsLocalized,
@@ -588,12 +632,35 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // The Services tab: what the table can choose, from the registry as it stands
     const listedRules = optionalRulesApi.list();
     context.serviceBlocks = serviceBlocks(listedRules, isOwnRuleSetting, configSettings.services);
+    // A service with nothing to choose or set (one provider, always in use) is listed only when every service is asked for
+    const plainStep = new Map<string, boolean>();
+    // A rule's settings are drawn once, all together, where they first come up (flanking: at the Flanking service, not
+    // again at each service the rule adds to, where it is a line with its tick)
+    const together = new Map<string, string[]>();
+    for (const block of context.serviceBlocks) for (const member of block.members) for (const name of member.copies) if ((together.get(name)?.length ?? 0) < member.copies.length) together.set(name, member.copies);
+    // Not available because a setting has it off (a rule that is off; midi's own flanking while Flanking is None), not
+    // because its module isn't active
+    for (const block of context.serviceBlocks) for (const member of block.members)
+      member.switchedOff = !member.available && (member.copies.length > 0 || member.id === "midi-qol" && (block.copies?.length ?? 0) > 0);
+    const drawn = new Set<string>();
+    const once = (names: string[]) => [...new Set(names.flatMap(name => together.get(name) ?? [name]))].filter(name => !drawn.has(name) && !!drawn.add(name));
+    for (const block of context.serviceBlocks) {
+      block.copies = once(block.copies ?? []);
+      for (const member of block.members) member.copies = once(member.copies);
+    }
+    for (const block of context.serviceBlocks) {
+      block.plain = !block.choice && !block.settings?.length && !block.copies?.length && block.members.every(member => !member.settings?.length && !member.copies?.length);
+      plainStep.set(block.step, (plainStep.get(block.step) ?? true) && block.plain);
+
+    }
+    for (const block of context.serviceBlocks) block.stepPlain = plainStep.get(block.step);
     // Rules other modules declared (MidiQOL.optionalRules.declare): drawn from what they declared
     context.declaredRules = declaredRuleRows(listedRules, isOwnRuleSetting);
     context.hasDeclaredRules = context.declaredRules.length > 0;
     context.hasActionProviders = context.ActionProviders.length > 0;
     // Targeting rules people know from the Measurement tab: shown at their step, set where they are
-    context.ruleCopies = ["coverCalculation", "wallsBlockRange", "checkRange"].map(key => ({ label: key, mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement" }));
+    context.ruleCopies = [["coverCalculation", "cover"], ["wallsBlockRange", "cover"], ["checkRange", "distance"]].map(([key, section]) =>
+      ({ mirrors: `optionalRules.${key}`, tab: "midi-qol.Config.Tabs.measurement", goto: `measurement:${section}` }));
     context = foundry.utils.mergeObject(await super._prepareContext(options), context, { inplace: false });
     context.concentrationDisabled =safeGetGameSetting("dnd5e", "disableConcentration");
     for (const key of Object.values(DND5E_ROWS)) {
@@ -727,6 +794,44 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     wireOverview(this);
     wireChoiceHints(this.element as HTMLElement);
+    // A tab's short name where it has one; its tooltip: its full name and the sections on it
+    for (const tab of Array.from(form.querySelectorAll<HTMLElement>("nav [data-tab]"))) {
+      const short = `midi-qol.Config.TabsShort.${tab.dataset.tab}`;
+      if (game.i18n?.has(short)) (tab.querySelector("span") ?? tab).textContent = i18n(short);
+      const headings = Array.from(form.querySelectorAll<HTMLElement>(`section.tab[data-tab="${tab.dataset.tab}"] .midi-qol-box:not([hidden]):not(.midi-qol-service-plain) > .heading`))
+        .map(heading => heading.textContent?.trim() ?? "").filter(Boolean);
+      const listed = headings.length > 10 ? [...headings.slice(0, 10), "…"] : headings;
+      tab.dataset.tooltipHtml = [`<strong>${foundry.utils.escapeHTML(i18n(`midi-qol.Config.Tabs.${tab.dataset.tab}`))}</strong>`, ...listed.map(text => foundry.utils.escapeHTML(text))].join("<br>");
+    }
+    // The Modules tab only when a module has registered settings
+    const modulesTab = form.querySelector<HTMLElement>('nav [data-tab="modules"]');
+    if (modulesTab) modulesTab.hidden = !context.registeredGroups?.length;
+    // A setting that lives on another tab: its name and a link to it there
+    for (const label of Array.from(form.querySelectorAll<HTMLElement>("[data-midi-label-of]")))
+      label.textContent = control(label.dataset.midiLabelOf ?? "")?.closest(".form-group")?.querySelector("label")?.textContent?.trim() ?? "";
+    for (const link of Array.from(form.querySelectorAll<HTMLElement>("section.tab:not(#midi-config-overview) [data-goto]")))
+      link.addEventListener("click", () => showSection(this, link.dataset.goto ?? "", { back: true }));
+    // Descriptions are one line until their row is clicked, or all are asked for (remembered for the user)
+    const hints = form.querySelector<HTMLInputElement>("[data-midi-hints]");
+    const showHints = (open: boolean) => form.classList.toggle("midi-qol-hints-open", open);
+    if (hints) {
+      hints.checked = !!game.settings.get("midi-qol", "SettingsHintsOpen");
+      showHints(hints.checked);
+      hints.addEventListener("change", () => { showHints(hints.checked); void game.settings.set("midi-qol", "SettingsHintsOpen", hints.checked); });
+    }
+    for (const note of Array.from(form.querySelectorAll<HTMLElement>("section.tab .form-group > .notes")))
+      note.addEventListener("click", () => note.classList.toggle("midi-qol-hint-open"));
+    const everyService = form.querySelector<HTMLInputElement>("[data-midi-services-all]");
+    everyService?.addEventListener("change", () => form.classList.toggle("midi-qol-services-all", everyService.checked));
+    // What is saved, and a note while the form differs from it
+    this.#saved = this.#state();
+    this.window.close?.addEventListener("click", () => { this.#closedByHand = true; }, { capture: true });
+    form.addEventListener("keydown", event => { if (event.key === "Escape") this.#closedByHand = true; }, { capture: true });
+    const unsaved = form.querySelector<HTMLElement>(".midi-qol-unsaved");
+    const noteUnsaved = () => { if (unsaved) unsaved.hidden = this.#state() === this.#saved; };
+    form.addEventListener("change", noteUnsaved);
+    form.addEventListener("input", noteUnsaved);
+    noteUnsaved();
     // @ts-expect-error
     this.element.querySelector('input[type="search"]')?.addEventListener("input", (e) => { this._onSearch(e.currentTarget?.value) });
   }

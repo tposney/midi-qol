@@ -333,12 +333,12 @@
   "midi-qol.WallsBlockRange.Hint1": "Neblokovat = stěny neblokují ověření střelby.",
   "midi-qol.WallsBlockRange.Hint2": "Střed = kontrola středu ke středu linie.",
   "midi-qol.WallsBlockRange.Hint3": "Střed + Levels = kontrola středu, ale použít modul 'Levels' k určení blokování LOS stěnami. Také používat volumetrické šablony modulu 'Levels' pro cílení šablon.",
-  "midi-qol.WallsBlockRange.Hint4": "Levels Auto Cocer = Použít levelsautocover pro kontrolu a zablokování v případě plného krytu.",
+  "midi-qol.WallsBlockRange.Hint4": "AutoCover = Použít levelsautocover pro kontrolu a zablokování v případě plného krytu.",
   "midi-qol.WallsBlockRange.Hint5": "Alternative Token Visibility = Použít Alternative Token Visibility pro kontrolu a zablokování v případě plného krytu.",
   "midi-qol.WallsBlockRangeOptionsNew": {
     "none": "Neblokovat",
     "center": "Střed",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover",
     "tokenvisibility": "Alternative Token Visibility (zastaralé)"
   },
@@ -347,7 +347,7 @@
   "midi-qol.CoverCalculation.Hint": "Zda se má výpočítávat bonus k OČ pro cíle v krytu a z jakého modulu převzít nastavení.",
   "midi-qol.CoverCalculationOptions": {
     "none": "Nepoužívat žádný modul",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover",
     "tokenvisibility": "Alternative Token Visibility (zastaralé)"
   },

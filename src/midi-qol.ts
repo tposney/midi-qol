@@ -157,7 +157,6 @@ import { compatibilityLine, deprecation, isRemoved, removedError, setupCompatibi
 import { UNMEASURABLE_DISTANCE, getDistance, measureTokens } from "./module/services/distance/service.js";
 import { rollFieldLocalizations, rollFieldMappings } from "./module/rollFields.js";
 import "./module/damageAbsorption.js";
-import { registerScenePlayersSee } from './module/lib/playersSee.js';
 import { PlayerView } from './module/apps/PlayerView.js';
 import { registerSettings, fetchParams, configSettings, checkRule, enableWorkflow, fetchSoundSettings,  collectSettingData, exportSettingsToJSON, importSettingsFromJSON, safeGetGameSetting, shouldDisplaySaveDC, triggeredActivityTargetOptions, triggeredActivityRollAsOptions, resetConfigSettingsToDefaults, setTokenDocumentSets, migrateClientToUserSettings, syncVisualsFlag } from './module/settings.js';
 import { decodeWorkflowOptions, encodeWorkflowOptions, registerWorkflowOptionsSchema } from "./module/lib/workflowOptionsCodec.js";
@@ -351,7 +350,6 @@ export let MQDamageRollTypes = ["defaultDamage", "otherDamage", "bonusDamage"];
 Hooks.once("init", () => {
   registerHandlebarsHelpers();
   setupTokenNames();
-  registerScenePlayersSee();
   setupChatMessageMidi();
   setupDamageCardMessage();
   setupUsageCardMessage();

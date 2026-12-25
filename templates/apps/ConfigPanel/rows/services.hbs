@@ -1,6 +1,7 @@
+<label class="checkbox midi-qol-services-toggle"><input type="checkbox" data-midi-services-all> {{localize "midi-qol.Services.ShowAll"}}</label>
 {{#each serviceBlocks}}
-{{#if this.firstOfStep}}<div class="notes"><strong>{{localize (concat "midi-qol.Config.Step." this.step)}}</strong></div>{{/if}}
-<div class="midi-qol-box" data-service="{{this.id}}">
+{{#if this.firstOfStep}}<div class="notes{{#if this.stepPlain}} midi-qol-service-plain{{/if}}"><strong>{{localize (concat "midi-qol.Config.Step." this.step)}}</strong></div>{{/if}}
+<div class="midi-qol-box{{#if this.plain}} midi-qol-service-plain{{/if}}" data-service="{{this.id}}">
 <div class="midi-qol-settings heading" data-tooltip="{{this.description}}">{{this.label}}</div>
 {{#if this.ownSetting}}<div class="notes midi-qol-faint">{{localize "midi-qol.Services.OwnSetting"}}</div>{{/if}}
 {{#if this.choice}}
@@ -27,7 +28,7 @@
 {{/each}}
 {{else}}
 <div class="form-group" data-member="{{this.id}}">
-    <label>{{localize this.label}}{{#unless this.available}} - {{localize "midi-qol.Services.NotActive"}}{{/unless}}</label>
+    <label>{{localize this.label}}{{#unless this.available}} - {{#if this.switchedOff}}{{localize "midi-qol.Services.SwitchedOff"}}{{else}}{{localize "midi-qol.Services.NotActive"}}{{/if}}{{/unless}}</label>
     <input type="checkbox" disabled data-tooltip="midi-qol.Services.Always" {{checked this.inUse}} />
 </div>
 {{/if}}

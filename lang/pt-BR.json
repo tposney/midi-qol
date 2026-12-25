@@ -527,13 +527,13 @@
   "midi-qol.WallsBlockRangeOptionsNew": {
     "none": "Não",
     "center": "Verificação de Centro",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover",
     "simplecover5e": "Simple Cover 5e",
     "expandedHints": {
       "none": "Paredes não bloqueiam a verificação de ataques à distância.",
       "center": "Verifica a linha do centro do token até o centro do alvo. Se uma parede que bloqueia o movimento cruzar essa linha (cobertura total), o ataque será bloqueado, mas a escuridão e as paredes que bloqueiam apenas a visão não impedem o ataque. Linhas entre elevações diferentes também são verificadas em relação às superfícies das Regiões.",
-      "levelsautocover": "Use o módulo Levels Auto Cover para calcular a cobertura. A Cobertura Total bloqueia o ataque. Requer o módulo Levels Auto Cover.",
+      "levelsautocover": "Use o módulo AutoCover para calcular a cobertura. A Cobertura Total bloqueia o ataque. Requer o módulo AutoCover.",
       "tokencover": "Use o módulo Alternative Token Cover para calcular a cobertura. A Cobertura Total bloqueia o ataque. Requer o módulo Alternative Token Cover.",
       "simplecover5e": "Use o módulo Simple Cover 5e para calcular a cobertura. A Cobertura Total bloqueia o ataque. Requer o módulo Simple Cover 5e."
     }
@@ -585,7 +585,7 @@
     "none": "Nenhum",
     "dnd5eStatus": "Apenas o Status de Cobertura do D&D5e",
     "simplecover5e": "Simple Cover 5e",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover"
   },
   "midi-qol.NearbyAllyRanged.Hint": "(Regra da Casa) Ataques à distância com aliados próximos (5 pés) a alvos possuem desvantagem para alvos menores do que isso (largura * altura). Desabilitado em 0.",

@@ -134,7 +134,7 @@ export function defineCoverService() {
     // "none" and "dnd5eStatus" pick no provider: only status cover counts
     selector: () => configSettings.optionalRules?.coverCalculation,
   });
-  coverService.register("levelsautocover", levelsAutoCover, { label: "Levels Auto Cover", available: () => !!installedModules.get("levelsautocover") });
+  coverService.register("levelsautocover", levelsAutoCover, { label: "AutoCover", available: () => !!installedModules.get("levelsautocover") });
   coverService.register("simplecover5e", simpleCover, { label: "Simple Cover 5e", available: () => !!installedModules.get("simplecover5e") });
   coverService.register("tokencover", tokenCover, { label: "Alternative Token Cover", available: () => !!installedModules.get("tokencover") });
 }

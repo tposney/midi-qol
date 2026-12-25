@@ -819,7 +819,7 @@ export let fetchParams = () => {
   if (!configSettings.optionalRules.incapacitated) configSettings.optionalRules.incapacitated = "nothing";
   if (!configSettings.optionalRules.raging) configSettings.optionalRules.raging = "warn";
   if (!configSettings.optionalRules.wallsBlockRange) configSettings.optionalRules.wallsBlockRange = "center";
-  // v14 Levels has no CONFIG.Levels.API/TemplateHandler; its sight wrapper is one "center" already uses.
+  // A stored choice from before Foundry 14: now the centre check
   if (configSettings.optionalRules.wallsBlockRange === "centerLevels") configSettings.optionalRules.wallsBlockRange = "center";
   // Simbul's Cover Calculator has no Foundry 14 release
   if (String(configSettings.optionalRules.wallsBlockRange) === "simbuls-cover-calculator") configSettings.optionalRules.wallsBlockRange = "center";
@@ -1771,6 +1771,8 @@ export const registerSettings = function () {
   // Player preferences are "user" settings: they follow the player to any device. Former "client" ones are copied from
   // this device once (migrateClientToUserSettings)
   // Bonus offers are shown even when they can't change the result
+  // The Table settings window: every description open, or one line each until clicked (each user's own)
+  game.settings.register("midi-qol", "SettingsHintsOpen", { scope: "user", config: false, type: Boolean, default: false });
   game.settings.register("midi-qol", "ShowAllBonusOffers", {
     name: "midi-qol.ShowAllBonusOffers.Name",
     hint: "midi-qol.ShowAllBonusOffers.Hint",

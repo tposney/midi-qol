@@ -48,7 +48,7 @@ While this was only a single click, it can be exactly as "automatic" as the tabl
 ## The quickest start
 1. Install the required modules (socketlib, libWrapper and Dynamic Active Effects); midi-qol won't activate without them.
 2. In **Configure Settings › Midi QOL**, open **Table settings**.
-3. On the **Overview** tab pick the profile *Full automation*, press **Apply**, then **Save Settings**. Target an opponent and use a weapon: midi rolls the attack, checks the hit, rolls and applies the damage.
+3. On the **Overview** tab pick the profile *Full automation*, press **Use this profile**, then **Save and close**. Target an opponent and use a weapon: midi rolls the attack, checks the hit, rolls and applies the damage.
 4. Optionally, each player opens **Player settings** (same place) to choose their combat HUD, target confirmation and sound.
 
 There is no "Enable roll automation support" switch to tick per player any more (14.7 had one): automation is always on, and the Overview decides how much of it is used.
@@ -97,7 +97,7 @@ Before installing any of the modules below, check that the version you get suppo
 
 * **Automated Conditions 5e** automates how conditions (blinded, frightened, prone, restrained and so on) affect rolls.
 
-* **Cover**: **AutoCover** (Levels Auto Cover), **Simple Cover 5e** or **Alternative Token Cover** work out cover, which midi adds to the target's AC (see *Calculate Cover*).
+* **Cover**: **AutoCover**, **Simple Cover 5e** or **Alternative Token Cover** work out cover, which midi adds to the target's AC (see *Calculate Cover*).
 
 * **Rideable** lets tokens ride other tokens and moves riders with their mounts. With *Mounted creatures use their mount's space* (Measurement & Cover tab) on, midi measures a rider's range and reach from its mount.
 
@@ -120,7 +120,7 @@ All of midi's settings are in Foundry's **Configure Settings › Midi QOL**:
 In the Table settings window:
 - **Search Settings**, at the bottom, filters every tab. It also finds a setting by its 14.7 tab's name ("misc", "mechanics"), if you are used to the old layout.
 - **Rows appear as they apply**: a setting that only matters when another is on (the timeout when players roll saves) is shown when that one is on.
-- **Nothing is stored until you press Save Settings**, so you can change things and look at each tab first.
+- **Nothing is stored until you press Save or Save and close**, so you can change things and look at each tab first.
 
 [Settings](docs/Settings-2026-12-08.md) has more on the window, and a table of where each 14.7 tab's settings went.
 
@@ -138,7 +138,7 @@ The Overview reads the table's settings back in plain words, a row per feature, 
 | Players roll, GM automatic | automatic | by hand | shown to all | shown to all | applied | on |
 | Rolls by hand | by hand | by hand | off | off | off | off |
 
-- **Apply** sets those levels and nothing else: optional rules, roll hiding and the rest stay as they are.
+- **Use this profile** sets those levels and nothing else: optional rules, roll hiding and the rest stay as they are.
 - **Save as…** keeps the whole window as a profile of your own (for another world, or to switch between a "full" and a "light" table). Applying it sets every setting it holds.
 - **Undo** puts back what was there before a profile was applied.
 - The line under the profile says whether the settings match one.
@@ -178,9 +178,9 @@ Each row has a **GM** column (the GM's uses) and a **Player** column (every play
 
 Fast forwarding and auto rolling can always be reversed for one roll: hold the **Roll Toggle** key (default F, changeable in Configure Controls) when clicking the item. Alt and Ctrl work as in dnd5e (advantage, disadvantage, no dialog); Shift+Alt+Ctrl forces a normal roll.
 
-![GM Roll Hiding](GettingStartedPics/settings/playersSee-gmRolls.png)
+![The GM's rolls](GettingStartedPics/settings/playersSee-gmRolls.png)
 
-**GM Roll Hiding** (on the **What players see** tab) decides what players see of the GM's rolls: *GM Attack Roll Display* (Full Roll down to Hidden) and *GM Damage Roll Display*, each with a Dice So Nice choice (*Show Dice*, *Ghost Dice*, *No Dice*); *Show players when the GM rolls privately* (a "rolled some dice" stand-in); fake dice for Dice So Nice; *All damage/critical rolls are 'average' results* for statblock-style average damage.
+**The GM's rolls** (on the **What players see** tab) decides what players see of the GM's rolls: *GM Attack Roll Display* (Full Roll down to Hidden) and *GM Damage Roll Display*, each with a Dice So Nice choice (*Show Dice*, *Ghost Dice*, *No Dice*); *Show players when the GM rolls privately* (a "rolled some dice" stand-in); fake dice for Dice So Nice; *All damage/critical rolls are 'average' results* for statblock-style average damage.
 
 **Waiting on players**: when midi waits for a player (a save, a reaction), the GM sees it in the player list and can answer for them; players can see who midi is waiting for.
 
@@ -198,9 +198,9 @@ Fast forwarding and auto rolling can always be reversed for one roll: hold the *
 
 Players who forget to target can turn on **Target Confirmation** in their [Player settings](#player-settings).
 
-**Specials: effects, templates and summons.**
+**Effects, templates and summons.**
 
-![Specials](GettingStartedPics/settings/workflow-special.png)
+![Effects, templates and summons](GettingStartedPics/settings/workflow-special.png)
 
 - **Auto apply item effects**: apply an item's effects to targets that were hit, failed their save or get no save. Without this the GM applies them from a button.
 - **Auto remove placed template on spell expiry** / **Auto remove instantaneous templates**.
@@ -260,7 +260,7 @@ Each rule is off or at its standard setting until you change it; the README's [O
 
 ### Concentration
 
-![Concentration](GettingStartedPics/settings/concentration.png)
+![Concentration](GettingStartedPics/settings/combat-concentration.png)
 
 - **Force a concentration save when damage taken**: *Never*, *Chat Message Only* (dnd5e's button), *Chat Message + Auto Roll*, or *Roll Concentration Item* (midi's).
 - **Remove concentration on failed concentration save**, and **when incapacitated status applied**.
@@ -269,9 +269,9 @@ Each rule is off or at its standard setting until you change it; the README's [O
 
 ### Reactions
 
-![Reactions](GettingStartedPics/settings/reactions.png)
+![Reactions](GettingStartedPics/settings/combat-reactions.png)
 
-- **Check PLAYER reactions** / **Check NPC/GM reactions**: prompt for reactions (Shield, Counterspell...) when they could be used, with magic items or without.
+- **Player reactions** / **NPC and GM reactions**: prompt for reactions (Shield, Counterspell...) when they could be used, with magic items or without.
 - **Reaction check timeout**: how long to wait for an answer.
 - **Show attack roll**: how much of the attack the reaction prompt shows.
 

@@ -1,10 +1,14 @@
 <footer class="form-footer">
     <label style="flex-grow: 1">{{localize "midi-qol.SettingsSearch"}}</label>
     <input type="search" value="" style="flex-grow: 1" />
+    <div class="midi-qol-footer-state">
+        <label class="checkbox"><input type="checkbox" data-midi-hints> {{localize "midi-qol.Config.ShowHints"}}</label>
+        <span class="midi-qol-unsaved" hidden><i class="fa-solid fa-circle-exclamation"></i> {{localize "midi-qol.Config.Unsaved"}}</span>
+    </div>
     <button type="button" data-action="apply" style="flex-grow: 2">
         <i class="fas fa-check"></i> {{localize "midi-qol.Config.Apply"}}
     </button>
     <button type="submit" name="submit" data-action="submit" style="flex-grow: 4">
-        <i class="fas fa-floppy-disk"></i> {{localize "midi-qol.Save"}}
+        <i class="fas fa-floppy-disk"></i> {{localize "midi-qol.Config.SaveClose"}}
     </button>
 </footer>

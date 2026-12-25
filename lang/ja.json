@@ -336,12 +336,12 @@
   "midi-qol.WallsBlockRange.Hint1": "なし：壁が遠隔攻撃を遮ることはありません。",
   "midi-qol.WallsBlockRange.Hint2": "中心点：コマの中心と中心を結ぶラインで判断します。",
   "midi-qol.WallsBlockRange.Hint3": "中心点＋Levels：中心点と同様ですが、壁の判定には「Levels」を使用します。またテンプレートによる目標選択にVolumetric Templatesを用います。",
-  "midi-qol.WallsBlockRange.Hint4": "Levels Auto Cover：完全遮蔽のテストとブロックに「Levels - Automatic Cover Calculator」を使用します。",
+  "midi-qol.WallsBlockRange.Hint4": "AutoCover：完全遮蔽のテストとブロックにAutoCoverを使用します。",
   "midi-qol.WallsBlockRange.Hint5": "Alternative Token Visibility：完全遮蔽のテストとブロックに「Alternative Token Visibility」を使用します。",
   "midi-qol.WallsBlockRangeOptionsNew": {
     "none": "無効",
     "center": "中心点",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover",
     "tokenvisibility": "Alternative Token Visibility（非推奨）"
   },
@@ -350,7 +350,7 @@
   "midi-qol.CoverCalculation.Hint": "選択したモジュールを用いて対象との遮蔽を判断し、ACボーナスを自動で適用します。",
   "midi-qol.CoverCalculationOptions": {
     "none": "無効",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover",
     "tokenvisibility": "Alternative Token Visibility（非推奨）"
   },

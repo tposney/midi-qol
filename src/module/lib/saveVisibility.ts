@@ -14,11 +14,11 @@ import { playersSee, playersSeeFor } from "./playersSee.js";
 
 export type SaveDisplayLevel = "none" | "dice" | "total" | "outcome" | "gm";
 /**
- * How saves are shown: "none" when midi doesn't check them, else Save results (lib/playersSee.ts, a scene's level
- * applied; for a card, its scene and a View as a player copy's unsaved values)
+ * How saves are shown: "none" when midi doesn't check them, else Save results (lib/playersSee.ts; for a card, a View as
+ * a player copy's unsaved values applied)
  */
-export function saveDisplayLevel(scene?: Scene.Implementation | null, card?: ChatMessage.Implementation | null): SaveDisplayLevel {
-  const see = card ? playersSeeFor(card) : playersSee(scene);
+export function saveDisplayLevel(card?: ChatMessage.Implementation | null): SaveDisplayLevel {
+  const see = card ? playersSeeFor(card) : playersSee();
   if (see.autoCheckSaves === "none") return "none";
   return (["dice", "total", "outcome", "gm"].includes(see.saveResults) ? see.saveResults : "total") as SaveDisplayLevel;
 }
@@ -51,7 +51,7 @@ export function canSeeSaveResult(caster: Actor.Implementation | null | undefined
 /** Whether `user` sees a player character's save outcome: as canSeeSaveResult, or its owner unless whisper/gmOnly (as dnd5e shows a roll's challenge to its roller). */
 export function canSeePlayerOutcome(caster: Actor.Implementation | null | undefined, target: Actor.Implementation | null | undefined, user: User.Implementation | null | undefined = game.user, card?: ChatMessage.Implementation): boolean {
   if (canSeeSaveResult(caster, true, user, card)) return true;
-  return !!(target && user && target.testUserPermission(user, "OWNER")) && saveDisplayLevel(undefined, card) !== "gm";
+  return !!(target && user && target.testUserPermission(user, "OWNER")) && saveDisplayLevel(card) !== "gm";
 }
 
 /** How much of a visible save a player sees: the dice for player characters and allShow, else the total or just the outcome. */

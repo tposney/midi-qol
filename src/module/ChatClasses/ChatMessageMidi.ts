@@ -653,7 +653,7 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
 
     private applySaveVisibility(html: HTMLElement, viewer: User.Implementation) {
       const see = playersSeeFor(this);
-      const level = saveDisplayLevel(undefined, this);
+      const level = saveDisplayLevel(this);
 
       // Strip save attribution tooltip and info icons when players can't see save details
       if (!["total", "dice"].includes(level)) {

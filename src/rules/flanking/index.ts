@@ -112,7 +112,7 @@ export function registerCheckFlankingRule() {
     }) });
   const on = () => currentFlankingMode() !== "off";
   rollModifiersService.register(rule.id, advantage, { label: rule.label, available: on });
-  register("rollBonuses", rule.id, bonus, { label: `${rule.label} bonus`, available: on });
+  register("rollBonuses", rule.id, bonus, { label: "midi-qol.FlankingBonus.Name", available: on });
   // Who flanks whom: midi's geometry, while the rule is on
   flankingService.register("midi-qol", {
     flanking: ({ attacker, target }) => attacker.object && target.object ? midiFlankingStatus(attacker.object, target.object) : undefined,

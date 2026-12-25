@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MIDI_SETTINGS } from "../src/module/lib/settingsTable.js";
 import { SETTINGS_SECTIONS } from "../src/module/lib/settingsLayout.js";
-import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue } from "../src/module/lib/settingsFeatures.js";
+import { SETTINGS_FEATURES, SETTINGS_PROFILES, featureHint, levelOf, profileHint, profileOf, sameValue } from "../src/module/lib/settingsFeatures.js";
+import en from "../lang/en.json";
 
 describe("settings overview", () => {
   it("every level's values name settings the panel draws", () => {
@@ -18,6 +19,10 @@ describe("settings overview", () => {
       expect(core.filter(f => !f.levels.some(l => l.id === profile.levels[f.id])).map(f => `${profile.id}:${f.id}`)).toEqual([]);
       expect(Object.keys(profile.levels).filter(id => !core.some(f => f.id === id))).toEqual([]);
     }
+  });
+  it("every row and built-in profile has a hint in the lang file", () => {
+    const keys = [...SETTINGS_FEATURES.map(f => featureHint(f.id)), ...SETTINGS_PROFILES.map(p => profileHint(p.id))];
+    expect(keys.filter(key => !(en as Record<string, unknown>)[key])).toEqual([]);
   });
   it("a row's levels differ, so the settings are at one of them at most", () => {
     for (const feature of SETTINGS_FEATURES) for (const level of feature.levels) {

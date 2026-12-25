@@ -10,18 +10,14 @@
             <button type="button" data-overview-action="apply"><i class="fa-solid fa-check"></i> {{localize "midi-qol.Overview.Profile.Apply"}}</button>
             <button type="button" data-overview-action="undo" disabled><i class="fa-solid fa-rotate-left"></i> {{localize "midi-qol.Overview.Profile.Undo"}}</button>
             <button type="button" data-overview-action="save"><i class="fa-solid fa-floppy-disk"></i> {{localize "midi-qol.Overview.Profile.SaveAs"}}</button>
-            <button type="button" data-overview-action="delete" data-tooltip="{{localize "midi-qol.Overview.Profile.Delete"}}" aria-label="{{localize "midi-qol.Overview.Profile.Delete"}}" hidden><i class="fa-solid fa-trash"></i></button>
+            <button type="button" data-overview-action="delete" data-tooltip="{{localize "midi-qol.Overview.Profile.Delete"}}" aria-label="{{localize "midi-qol.Overview.Profile.Delete"}}" disabled><i class="fa-solid fa-trash"></i></button>
         </div>
         <div class="notes midi-qol-faint" data-overview-now></div>
-    </div>
-    <div class="midi-qol-box midi-qol-overview-files">
-        <div class="midi-qol-settings heading">{{localize "midi-qol.Config.Section.importExport"}}</div>
-        <div class="midi-qol-overview-file-buttons">{{> "modules/midi-qol/templates/apps/ConfigPanel/rows/importExport.hbs"}}</div>
     </div>
     <div class="midi-qol-box midi-qol-overview-features">
         {{#each features}}
         <div class="midi-qol-overview-row{{#if core}} core{{/if}}" data-feature="{{id}}">
-            <label>{{label}}</label>
+            <label data-tooltip="{{hint}}">{{label}}</label>
             <div class="midi-qol-overview-levels">
                 {{#each levels}}<button type="button" data-level="{{id}}">{{label}}</button>{{/each}}
                 <span class="midi-qol-overview-custom" hidden>{{localize "midi-qol.Overview.Level.custom"}}</span>
@@ -29,5 +25,9 @@
             <button type="button" class="midi-qol-overview-goto" data-goto="{{section}}" data-tooltip="{{localize "midi-qol.Overview.Goto"}}" aria-label="{{localize "midi-qol.Overview.Goto"}}"><i class="fa-solid fa-arrow-right"></i></button>
         </div>
         {{/each}}
+    </div>
+    <div class="midi-qol-box midi-qol-overview-files">
+        <div class="midi-qol-settings heading">{{localize "midi-qol.Config.Section.importExport"}}</div>
+        <div class="midi-qol-overview-file-buttons">{{> "modules/midi-qol/templates/apps/ConfigPanel/rows/importExport.hbs"}}</div>
     </div>
 </section>

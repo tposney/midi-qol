@@ -39,8 +39,7 @@ export const SETTINGS_FEATURES: readonly SettingsFeature[] = [
     { id: "card", label: `${L}.cardOnly`, values: { autoApplyDamage: "noCard" } },
     { id: "apply", label: `${L}.applied`, values: { autoApplyDamage: "yesCard" } }] },
   { id: "effects", label: "midi-qol.Overview.Feature.effects", section: "workflow:special", core: true, levels: onOff("autoItemEffects", "off", "applyRemove") },
-  // What players see (not in a profile): midi's own settings only; dnd5e's apply too where stricter. A scene can set one
-  // of these levels for its cards (lib/playersSee.ts)
+  // What players see (not in a profile): midi's own settings only; dnd5e's apply too where stricter
   { id: "playersSee", label: "midi-qol.Config.Tabs.playersSee", section: "playersSee:gmRolls", levels: [
     { id: "all", label: `${L}.all`, values: { gmAttackDisplay: "full", gmDamageDisplay: "full", gmAttackDsn: "show", gmDamageDsn: "show",
       hitResults: "all", saveResults: "dice", playerDamageCard: "npcplayerresults", showReactionAttackRoll: "allCrit" } },
@@ -48,10 +47,10 @@ export const SETTINGS_FEATURES: readonly SettingsFeature[] = [
       hitResults: "hideAC", saveResults: "outcome", playerDamageCard: "playerresults", showReactionAttackRoll: "none" } },
     { id: "hidden", label: `${L}.hidden`, values: { gmAttackDisplay: "hidden", gmDamageDisplay: "hidden", gmAttackDsn: "none", gmDamageDsn: "none",
       hitResults: "none", saveResults: "gm", playerDamageCard: "none", showReactionAttackRoll: "none" } }] },
-  { id: "concentration", label: "midi-qol.Config.Tabs.concentration", section: "concentration:concentration", levels: [
+  { id: "concentration", label: "midi-qol.Config.Tabs.concentration", section: "combat:concentration", levels: [
     { id: "off", label: `${L}.off`, values: { removeConcentration: false, singleConcentrationRoll: false } },
     { id: "on", label: `${L}.on`, values: { removeConcentration: true, singleConcentrationRoll: true } }] },
-  { id: "reactions", label: "midi-qol.Config.Tabs.reactions", section: "reactions:reactions", levels: [
+  { id: "reactions", label: "midi-qol.Config.Tabs.reactions", section: "combat:reactions", levels: [
     { id: "off", label: `${L}.off`, values: { doReactions: "none", gmDoReactions: "none" } },
     { id: "players", label: `${L}.players`, values: { doReactions: "all", gmDoReactions: "none" } },
     { id: "all", label: `${L}.playersAndGM`, values: { doReactions: "all", gmDoReactions: "all" } }] },
@@ -83,6 +82,10 @@ export const SETTINGS_PROFILES: readonly SettingsProfile[] = [
   { id: "playersRoll", label: `${P}.playersRoll`, levels: { gmRolls: "automatic", playerRolls: "byHand", hits: "on", saves: "on", damage: "apply", effects: "on" } },
   { id: "byHand", label: `${P}.byHand`, levels: { gmRolls: "byHand", playerRolls: "byHand", hits: "off", saves: "off", damage: "off", effects: "off" } }
 ];
+
+/** The lang keys of a feature's and a built-in profile's hint (test/settingsFeatures.test.ts: each has one) */
+export const featureHint = (featureId: string) => `midi-qol.Overview.Hint.${featureId}`;
+export const profileHint = (profileId: string) => `midi-qol.Overview.ProfileHint.${profileId}`;
 
 /** Two values as a setting holds them: a list whatever its order, a number whether typed or stored */
 export function sameValue(a: unknown, b: unknown): boolean {

@@ -1,5 +1,5 @@
 import { configSettings } from "../settings.js";
-import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, type LevelValue } from "./settingsFeatures.js";
+import { SETTINGS_FEATURES, SETTINGS_PROFILES, featureHint, levelOf, profileHint, profileOf, type LevelValue } from "./settingsFeatures.js";
 
 /*
  * The Overview's rows for other modules (MidiQOL.settings.overview; the setup wizard asks them): each feature with its
@@ -8,6 +8,8 @@ import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, type LevelVal
 export interface OverviewFeature {
   id: string;
   label: string;
+  /** What the feature does and what its levels mean, in a sentence or two (a lang key) */
+  hint: string;
   /** "<tab>:<section id>" of the Table settings, for MidiQOL.settings.overview.open */
   section: string;
   core: boolean;
@@ -15,7 +17,7 @@ export interface OverviewFeature {
   /** The level the settings are at; undefined: they match none (custom) */
   level: string | undefined;
 }
-export interface OverviewProfile { id: string, label: string, levels: Record<string, string>, current: boolean }
+export interface OverviewProfile { id: string, label: string, /** What the table is like with it (a lang key) */ hint: string, levels: Record<string, string>, current: boolean }
 
 const read = (key: string): unknown => foundry.utils.getProperty(configSettings, key);
 const levelNow = (featureId: string) => {
@@ -25,14 +27,14 @@ const levelNow = (featureId: string) => {
 
 export function overviewFeatures(): OverviewFeature[] {
   return SETTINGS_FEATURES.map(f => ({
-    id: f.id, label: f.label, section: f.section, core: !!f.core,
+    id: f.id, label: f.label, hint: featureHint(f.id), section: f.section, core: !!f.core,
     levels: f.levels.map(l => ({ id: l.id, label: l.label, values: l.values })), level: levelOf(f, read)
   }));
 }
 
 export function overviewProfiles(): OverviewProfile[] {
   const now = profileOf(SETTINGS_PROFILES, levelNow);
-  return SETTINGS_PROFILES.map(p => ({ id: p.id, label: p.label, levels: { ...p.levels }, current: p.id === now }));
+  return SETTINGS_PROFILES.map(p => ({ id: p.id, label: p.label, hint: profileHint(p.id), levels: { ...p.levels }, current: p.id === now }));
 }
 
 /**

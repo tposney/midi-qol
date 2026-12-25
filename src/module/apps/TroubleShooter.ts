@@ -557,9 +557,6 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           foundry.utils.setProperty(data.modules[moduleId], "settings", TroubleShooter.getDetailedSettings(moduleId));
           this.checkItemMacro(data);
           break;
-        case "levels":
-          foundry.utils.setProperty(data.modules[moduleId], "settings", TroubleShooter.getDetailedSettings(moduleId));
-          break;
         case "levelsautocover":
           foundry.utils.setProperty(data.modules[moduleId], "settings", TroubleShooter.getDetailedSettings(moduleId));
           break;
@@ -737,7 +734,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           data.problems.push({
             moduleId: "levelsautocover",
             severity: "Error",
-            problemSummary: "You must enable the 'levelsautocover' module to use the 'Levels Auto Cover' option for 'Walls Block Range'",
+            problemSummary: "You must enable the 'levelsautocover' module to use the 'AutoCover' option for 'Walls Block Range'",
             problemDetail: undefined,
             fixer: "Enable the 'levelsautocover' module"
           });
@@ -763,7 +760,7 @@ export class TroubleShooter extends HandlebarsApplicationMixin(ApplicationV2) {
           data.problems.push({
             moduleId: "levelsautocover",
             severity: "Error",
-            problemSummary: "You must enable the 'levelsautocover' module to use the 'Levels Auto Cover' option for 'Calculate Cover'",
+            problemSummary: "You must enable the 'levelsautocover' module to use the 'AutoCover' option for 'Calculate Cover'",
             problemDetail: undefined,
             fixer: "Enable the 'levelsautocover' module"
           });

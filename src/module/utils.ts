@@ -2951,13 +2951,13 @@ export interface WallCollisionOptions {
   wallsBlockRange: string;
   /** Pre-computed cover visibility (from external modules like levelsautocover) */
   coverVisible?: boolean;
-  /** Origin point elevation (for Levels API) */
+  /** Origin point elevation */
   originElevation?: number;
-  /** Destination point elevation (for Levels API) */
+  /** Destination point elevation */
   destElevation?: number;
-  /** Origin top elevation (for Levels API) */
+  /** Origin top elevation */
   originTopElevation?: number;
-  /** Destination top elevation (for Levels API) */
+  /** Destination top elevation */
   destTopElevation?: number;
 }
 

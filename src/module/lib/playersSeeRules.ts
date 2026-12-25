@@ -2,7 +2,7 @@ import { stricterAttackVisibility, type AttackRollVisibility, type HitResults, t
 
 /*
  * What players see: the rules, free of Foundry. revealPolicy's default provider and the card's masking ask these with
- * the effective settings (lib/playersSee.ts: the world's, with a scene's level over them) and the viewer's relation to
+ * the effective settings (lib/playersSee.ts: the world's) and the viewer's relation to
  * the use. A GM sees everything; the rest is for a player. Where dnd5e has a setting for the same thing, the stricter of
  * midi's and dnd5e's applies.
  */

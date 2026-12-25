@@ -408,13 +408,13 @@
     "midi-qol.WallsBlockRangeOptionsNew": {
         "none": "否",
         "center": "中心檢查",
-        "levelsautocover": "Levels Auto Cover",
+        "levelsautocover": "AutoCover",
         "tokencover": "Alternative Token Cover",
         "simplecover5e": "Simple Cover 5e",
         "expandedHints": {
             "none": "牆壁不會阻擋遠程攻擊檢查。",
             "center": "檢查 Token 中心到目標中心。若有牆壁阻擋，則攻擊失敗。",
-            "levelsautocover": "使用 Levels Auto Cover 模組計算掩體。全面掩護會阻擋攻擊。",
+            "levelsautocover": "使用 AutoCover 模組計算掩體。全面掩護會阻擋攻擊。",
             "tokencover": "使用 Alternative Token Cover 模組計算掩體。",
             "simplecover5e": "使用 Simple Cover 5e 模組計算掩體。"
         }
@@ -425,7 +425,7 @@
     "midi-qol.CoverCalculationOptions": {
         "none": "無",
         "simplecover5e": "Simple Cover 5e",
-        "levelsautocover": "Levels Auto Cover",
+        "levelsautocover": "AutoCover",
         "tokencover": "Alternative Token Cover"
     },
     "midi-qol.NearbyAllyRanged.Hint": "（房規）當目標附近（5 呎）有盟友且目標小於此尺寸 (w*h) 時，遠程攻擊具有劣勢。0 表示禁用",

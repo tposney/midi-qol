@@ -149,7 +149,7 @@
   "midi-qol.PlayerWaits.Title": "Waiting for {name}",
   "midi-qol.PlayerWaits.Offline": "(disconnected)",
   "midi-qol.PlayerWaits.SkipAll": "Answer pending prompts with defaults",
-  "midi-qol.showGM.Name": "GM Sees all whispered messages",
+  "midi-qol.showGM.Name": "GM sees all whispered messages",
   "midi-qol.showGM.Hint": "GM sees all whispered messages sent even if the game settings say the GM won't see them",
   "midi-qol.PreferredGM.Name": "Preferred GM",
   "midi-qol.PreferredGM.Hint": "Preferred GM for socket calls. If 'none' the first gm on the current scene will be used.",
@@ -228,7 +228,7 @@
   "midi-qol.DisplayItemProperties.Name": "Display Item Properties",
   "midi-qol.DisplayItemProperties.Hint": "Display item properties in the chat card. Disabling saves some chat card space.",
   "midi-qol.ConfigButtons": "Roll Dialog",
-  "midi-qol.ConfigTitle": "Midi-QOL: Table settings",
+  "midi-qol.ConfigTitle": "Midi QOL: Table settings",
   "midi-qol.WorkflowSettings": "Table settings",
   "midi-qol.ActivitySheetTabs": {
     "modConditions": "Use",
@@ -324,7 +324,7 @@
   "midi-qol.ChatCardSummaries.Name": "Chat card summaries",
   "midi-qol.ChatCardSummaries.Hint": "Whether a card's saving throws are folded into it (midi's saves section or dnd5e's summaries) or shown as separate messages. Each user's choice follows their dnd5e \"Summarize chat cards\"; Always and Never set it for everyone (each user's own choice comes back when set to Each user's choice).",
   "midi-qol.saveSummaryStyleOptions": {
-    "midi": "midi saves section",
+    "midi": "Midi's saves section",
     "dnd5e": "dnd5e summaries",
     "expandedHints": {
       "midi": "midi's saves section is the card's summary of its saving throws; dnd5e's per-roll summaries are not drawn.",
@@ -399,8 +399,8 @@
   },
   "midi-qol.damageImmunitiesOptions": {
     "none": "Never",
-    "immunityDefault": "apply immunities",
-    "immunityPhysical": "apply immunities + physical"
+    "immunityDefault": "Apply immunities",
+    "immunityPhysical": "Apply immunities + physical"
   },
   "midi-qol.showItemDetailsOptions": {
     "none": "None",
@@ -512,9 +512,9 @@
       "obscured": "The roll card is shown to players but the result is displayed as ?? (and the 3D dice are kept private). The GM sees the real result. Note: the value is hidden on screen but still present in the message data, so a player inspecting the console could read it."
     }
   },
-  "midi-qol.GMRollHiding": "GM Roll Hiding",
+  "midi-qol.GMRollHiding": "The GM's rolls",
   "midi-qol.DiceRolled": "<div>Rolled</div>",
-  "midi-qol.ForceHideRoll.Name": "Really Hide private/blind/self-rolls",
+  "midi-qol.ForceHideRoll.Name": "Really hide private, blind and self rolls",
   "midi-qol.ForceHideRoll.Hint": "Display nothing to non-recipients for private/blind/self-rolls. Thanks to felix.mueller.86@web.de",
   "midi-qol.EnableWorkflow.Name": "Enable roll automation support",
   "midi-qol.playerControlsInvisibleTokens.Name": "Players control owned hidden tokens",
@@ -616,6 +616,28 @@
   "midi-qol.Overview.Feature.playerRolls": "Players' rolls",
   "midi-qol.Overview.Feature.effects": "Effects applied",
   "midi-qol.Overview.Goto": "Show its settings",
+  "midi-qol.Overview.Hint.gmRolls": "The GM's attack and damage rolls: made by clicking the card's buttons, or rolled for you as the item is used.",
+  "midi-qol.Overview.Hint.playerRolls": "The players' attack and damage rolls: made by clicking the card's buttons, or rolled for them as the item is used.",
+  "midi-qol.Overview.Hint.hits": "Attack rolls are compared with each target's AC and the card says who was hit.",
+  "midi-qol.Overview.Hint.saves": "Targets' saving throws are rolled or asked for, and the card says who saved.",
+  "midi-qol.Overview.Hint.damage": "Off: nothing is done with damage. Card only: a damage card the GM applies from. Applied: damage is applied to the targets, with a card to change or undo it.",
+  "midi-qol.Overview.Hint.effects": "An item's effects are put on its targets when it is used, and taken off when they end.",
+  "midi-qol.Overview.Hint.playersSee": "How much of the GM's rolls the players see: everything, only the results (hit or miss, the damage total), or nothing.",
+  "midi-qol.Overview.Hint.concentration": "Taking damage asks for a concentration save, and losing concentration ends the spell's effects.",
+  "midi-qol.Overview.Hint.reactions": "Creatures are offered their reactions (Shield, Hellish Rebuke and the like) when one could be used: nobody, the players' characters, or the GM's creatures too.",
+  "midi-qol.Overview.Hint.economy": "Each creature's action, bonus action and reaction in combat. Off: only shown once used. Enforced: a second use is refused.",
+  "midi-qol.Overview.Hint.multiattack": "Using a creature's Multiattack opens its attacks, which then cost no further action.",
+  "midi-qol.Overview.Hint.legendary": "Legendary actions and lair actions are tracked and offered in combat.",
+  "midi-qol.Overview.Hint.undo": "What each use changed is kept, so the GM can undo it.",
+  "midi-qol.Overview.Hint.movement": "In combat, how far a creature has moved this turn against its speed: not tracked, shown, or held to it.",
+  "midi-qol.Overview.Hint.opportunityAttacks": "In combat, a creature leaving a hostile's reach stops at the edge while the hostile is offered an attack as its reaction.",
+  "midi-qol.Overview.Hint.genericActions": "Hide, Search, Stabilize, Help, Grapple, Shove and other modules' actions on the Token HUD's Generic Actions button.",
+  "midi-qol.Overview.Hint.clickToAttack": "Choose an attack with no target, then click a token to attack it.",
+  "midi-qol.Overview.Hint.flanking": "An optional rule: a creature with an ally on the opposite side of its target has advantage on melee attacks against it.",
+  "midi-qol.Overview.Hint.activeDefence": "An optional rule: players roll to defend against attacks on their characters, in place of the GM rolling to hit.",
+  "midi-qol.Overview.ProfileHint.fullAuto": "Use an item and midi does the rest: attack and damage are rolled, hits and saves checked, damage and effects applied.",
+  "midi-qol.Overview.ProfileHint.playersRoll": "Players click to roll their own attacks and damage; the GM's are rolled automatically. Hits, saves, damage and effects are automatic for everyone.",
+  "midi-qol.Overview.ProfileHint.byHand": "Everyone clicks to roll, and nothing is checked or applied: midi adds its cards and tools, and the table does the rest.",
   "midi-qol.Overview.Level.off": "Off",
   "midi-qol.Overview.Level.on": "On",
   "midi-qol.Overview.Level.custom": "Custom",
@@ -635,7 +657,7 @@
   "midi-qol.Overview.Profile.fullAuto": "Full automation",
   "midi-qol.Overview.Profile.playersRoll": "Players roll, GM automatic",
   "midi-qol.Overview.Profile.byHand": "Rolls by hand",
-  "midi-qol.Overview.Profile.Apply": "Apply",
+  "midi-qol.Overview.Profile.Apply": "Use this profile",
   "midi-qol.Overview.Profile.Undo": "Undo",
   "midi-qol.Overview.Profile.SaveAs": "Save as…",
   "midi-qol.Overview.Profile.Delete": "Delete this profile",
@@ -655,7 +677,8 @@
   "midi-qol.Config.Step.damage": "Damage",
   "midi-qol.Config.Step.use": "Throughout a use",
   "midi-qol.Config.Step.other": "Not part of a use",
-  "midi-qol.Services.SetOn": "Shown here for reference. Set on the tab:",
+  "midi-qol.Services.SetOn": "Set on",
+  "midi-qol.Services.ShowAll": "Show every service (those with nothing to choose too)",
   "midi-qol.Services.Provider": "Provider",
   "midi-qol.Services.Name.deferredTriggers": "Readied uses",
   "midi-qol.Services.About.deferredTriggers": "What sets off a readied use: a creature's turn, use or move matched against readied uses, and the owner asked",
@@ -771,6 +794,7 @@
   "midi-qol.Services.Label.optionalFlags": "Midi-QOL: optional bonus flags",
   "midi-qol.Services.Automatic": "Automatic (the best one that is active)",
   "midi-qol.Services.NotActive": "not active",
+  "midi-qol.Services.SwitchedOff": "switched off by its setting",
   "midi-qol.Services.DeclaredRules": "Rules from other modules",
   "midi-qol.Services.OwnSetting": "Chosen by a setting on another tab",
   "midi-qol.Services.AreaTargets.Midi": "Midi-QOL: the centres of the squares a creature covers",
@@ -842,7 +866,7 @@
   "midi-qol.Choices.Confirm": "Use",
   "midi-qol.Choices.Invalid": "Not a valid answer: {choices}",
   "midi-qol.Targeting": "Targeting",
-  "midi-qol.Special": "Specials",
+  "midi-qol.Special": "Effects, templates and summons",
   "midi-qol.Hits": "Hits",
   "midi-qol.Misses": "Misses",
   "midi-qol.Saves": "Saves",
@@ -906,8 +930,8 @@
   "midi-qol.CheckRange.Name": "Check weapon range when attacking",
   "midi-qol.CheckRangeOptions": {
     "none": "Do not check range",
-    "longfail": "target range > long range: fail",
-    "longdisadv": "target range > long range: disadvantage"
+    "longfail": "Target range > long range: fail",
+    "longdisadv": "Target range > long range: disadvantage"
   },
   "midi-qol.NearbyFoe.Name": "Nearby foe",
   "midi-qol.NearbyFoe.Hint": "Ranged attacks when a foe is closer than this have disadvantage. 0 disables",
@@ -921,13 +945,13 @@
   "midi-qol.WallsBlockRangeOptionsNew": {
     "none": "No",
     "center": "Center Check",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover",
     "simplecover5e": "Simple Cover 5e",
     "expandedHints": {
       "none": "Walls do not block ranged attack checks.",
       "center": "Check the line from token center to target center. If a wall that blocks movement crosses it (total cover), the attack is blocked; darkness and walls that only block sight do not block it. Cross-elevation lines are also tested against region surfaces.",
-      "levelsautocover": "Use the Levels Auto Cover module to calculate cover. Total cover blocks the attack. Requires the Levels Auto Cover module.",
+      "levelsautocover": "Use the AutoCover module to calculate cover. Total cover blocks the attack. Requires the AutoCover module.",
       "tokencover": "Use the Alternative Token Cover module to calculate cover. Total cover blocks the attack. Requires the Alternative Token Cover module.",
       "simplecover5e": "Use the Simple Cover 5e module to calculate cover. Total cover blocks the attack. Requires the Simple Cover 5e module."
     }
@@ -992,7 +1016,7 @@
     "none": "None",
     "dnd5eStatus": "dnd5e cover status only",
     "simplecover5e": "Simple Cover 5e",
-    "levelsautocover": "Levels Auto Cover",
+    "levelsautocover": "AutoCover",
     "tokencover": "Alternative Token Cover"
   },
   "midi-qol.NearbyAllyRanged.Hint": "(House rule) Ranged attacks at a target within 5 feet of one of the attacker's allies have disadvantage, for targets smaller than this (width × height). 0 disables",
@@ -1346,7 +1370,7 @@
   "midi-qol.Hub.ShowRequest": "Show its window",
   "midi-qol.Hub.WaitingFor": "Waiting for {user}",
   "midi-qol.Hub.ActiveHint": "In use: what running spells and items in effect give (a summoned weapon's attack, an enchanted weapon)",
-  "midi-qol.Hub.Title": "midi's hub",
+  "midi-qol.Hub.Title": "Midi's hub",
   "midi-qol.Hub.Dock": "Dock at the bottom",
   "midi-qol.Hub.PopOut": "Pop out as a window",
   "midi-qol.Hub.Collapse": "Hide the hub",
@@ -1499,12 +1523,12 @@
   "midi-qol.GMDoReactionsOptions": {
     "all": "On",
     "allMI": "On + Magic Items",
-    "none": "off"
+    "none": "Off"
   },
   "midi-qol.DoReactionsOptions": {
     "all": "On",
     "allMI": "On + Magic Items",
-    "none": "off"
+    "none": "Off"
   },
   "midi-qol.ShowReactionAttackRoll.Name": "Show attack roll",
   "midi-qol.ShowReactionAttackRollOptions": {
@@ -1513,10 +1537,10 @@
     "all": "Attack Roll Total",
     "allCrit": "Attack Roll Total + Critical"
   },
-  "midi-qol.Reactions": "Prompt For Reactions",
-  "midi-qol.DoReactions.Name": "Check PLAYER reactions",
+  "midi-qol.Reactions": "Reactions",
+  "midi-qol.DoReactions.Name": "Player reactions",
   "midi-qol.DoReactions.Hint": "Give an attacked actor the option to use a reaction before adjudicating the roll. Reactions when hit require auto check hits enabled. Damage reactions if applying damage",
-  "midi-qol.GMDoReactions.Name": "Check NPC/GM reactions",
+  "midi-qol.GMDoReactions.Name": "NPC and GM reactions",
   "midi-qol.ReactionTimeout.Name": "Reaction check timeout",
   "midi-qol.ReactionTimeout.Hint": "How long to wait before assuming no reaction has been taken",
   "midi-qol.RecordAOO.Name": "Record Attacks of Opportunity",
@@ -1614,7 +1638,7 @@
   "midi-qol.GenericActions.ReachRows.hint": "How far each generic action reaches and whether the creature must be able to see what it acts on (walls, darkness, its senses). Search: how far it finds things, and whether only where the searcher could see.",
   "midi-qol.GenericActions.Providers.hint": "Generic actions that can be carried out in more than one way: the built-in way, or another (the creature's own Hide or Search item, another module's).",
   "midi-qol.GenericActions.Providers.own": "Built in",
-  "midi-qol.Config.Box.actionProviders": "Generic actions: carried out by",
+  "midi-qol.Config.Box.actionProviders": "Who carries them out",
   "midi-qol.GenericActions.Provider.item": "The creature's own item",
   "midi-qol.GenericActions.ReachRows.genericAction": "Action",
   "midi-qol.GenericActions.ReachRows.range": "Range",
@@ -1695,7 +1719,7 @@
   "midi-qol.CheckFlanking.Name": "Flanking",
   "midi-qol.CheckFlanking.Hint": "Check if you and your allies flank the opponent. Gives attacker advantage, applies <strong>Flanking</strong> condition to attacker, or applies <strong>Flanked</strong> condition to <em>target</em>. Requires restart if changing to use one of the Midi options.",
   "midi-qol.CheckFlankingOptions": {
-    "off": "none",
+    "off": "None",
     "advonly": "Advantage Only",
     "ceonly": "Convenient Effects Flanking",
     "midiFlanking": "Midi Flanking effect",
@@ -1749,7 +1773,7 @@
   "midi-qol.RollAlternate.Name": "Move roll formula to tooltip",
   "midi-qol.RollAlternate.Hint": "Move the roll formula into the roll's expanded breakdown. The sources of advantage and disadvantage are shown by the info icon on the roll's label.",
   "midi-qol.RollAlternateOptions": {
-    "off": "default tooltip",
+    "off": "Default tooltip",
     "formula": "Formula -> tooltip"
   },
   "midi-qol.OptionalCritRule.Name": "Critical roll margin",
@@ -4745,12 +4769,20 @@
   "midi-qol.FriendlyAsPlayers.Name": "Friendly NPCs count as player characters",
   "midi-qol.FriendlyAsPlayers.Hint": "A friendly NPC's (a companion's, a hireling's) results are shown to players as a player character's are. An actor's flags.midi-qol.playersSeeAsPlayer (true or false) decides for that actor instead.",
   "midi-qol.Config.Tabs.playersSee": "What players see",
+  "midi-qol.Config.TabsShort.playersSee": "Players see",
+  "midi-qol.Config.TabsShort.measurement": "Measurement",
+  "midi-qol.Config.TabsShort.genericActions": "Actions",
+  "midi-qol.Config.TabsShort.chat": "Chat",
   "midi-qol.Config.Section.gmOptions": "GM rolls",
   "midi-qol.PlayersSee.Section.exceptions": "Exceptions and preview",
   "midi-qol.PlayersSee.Stricter": "Where dnd5e has a setting for the same thing, midi uses the stricter of dnd5e's and midi's.",
   "midi-qol.PlayerView.Menu.Name": "View as a player",
   "midi-qol.PlayerView.Menu.Hint": "The latest cards as you see them and as a player sees them, redrawn as you change the settings.",
-  "midi-qol.Config.Apply": "Apply",
+  "midi-qol.Config.Apply": "Save",
+  "midi-qol.Config.SaveClose": "Save and close",
+  "midi-qol.Config.Unsaved": "Changes not saved",
+  "midi-qol.Config.UnsavedAsk": "This window has changes that are not saved. Save them before it closes?",
+  "midi-qol.Config.ShowHints": "Show descriptions",
   "midi-qol.Config.Applied": "Settings saved.",
   "midi-qol.PlayerView.NotShown": "Not shown to this player.",
   "midi-qol.PlayerView.Unsaved": "Shown with the settings panel's values, saved or not.",
@@ -4761,7 +4793,5 @@
   "midi-qol.PlayersSee.Migration.Title": "Midi-QOL: what players see",
   "midi-qol.PlayersSee.Migration.Done": "Auto check hit, Auto check saves and Player damage card no longer decide what players see: that is now on the What players see tab. These settings were changed so players see what they did before:",
   "midi-qol.PlayersSee.Migration.Where": "Settings panel → What players see.",
-  "midi-qol.Overview.Level.resultsOnly": "Results only",
-  "midi-qol.PlayersSee.Scene.Name": "What players see",
-  "midi-qol.PlayersSee.Scene.Hint": "On this scene, a level for every What players see setting instead of the world's."
+  "midi-qol.Overview.Level.resultsOnly": "Results only"
 }

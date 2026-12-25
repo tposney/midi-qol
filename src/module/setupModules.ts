@@ -17,7 +17,6 @@ export const USEFUL_MODULE_VERSIONS = {
   "epic-rolls-5e": "3.1.1",
   "flash-rolls-5e": "1.13.1",
   "gambits-premades": "2.0.1",
-  "levels": "6.0.0",
   "levelsautocover": "5.0.1",
   "levelsvolumetrictemplates": "0.0.0",
   "lib-changelogs": "0.0.0",

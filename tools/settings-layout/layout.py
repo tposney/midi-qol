@@ -53,10 +53,10 @@ layout=[
  ("rules","wounded",L+"wounded",["addWounded",{"part":"deadConditions"}],{}),
  ("rules","use","midi-qol.Config.Step.use",[O+"incapacitated",O+"raging",O+"conditionRules","checkTwoHanded",{"setting":"DispelEndsWholeSpell"},{"setting":"playerControlsInvisibleTokens"}],{}),
  ("rules","declared","midi-qol.Services.DeclaredRules",[{"part":"declaredRules"}],{"when":"hasDeclaredRules"}),
- ("concentration","off",None,[],{"when":"concentrationDisabled","note":"midi-qol.dnd5eConcentrationTrackingDisabled"}),
- ("concentration","concentration",None,["doConcentrationCheck","removeConcentration","concentrationIncapacitatedConditionCheck","singleConcentrationRoll","tempHPDamageConcentrationCheck","removeConcentrationEffects"],{"unless":"concentrationDisabled"}),
- ("reactions","reactions","midi-qol.Reactions",["doReactions","gmDoReactions",{"key":"reactionTimeout","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionChatMessage","shownWhen":"doReactions,gmDoReactions"},{"key":"ignoreSpellReactionRestriction","shownWhen":"doReactions,gmDoReactions"}],{"note":"midi-qol.DoReactions.Hint"}),
  ("combat","economy",L+"economy",["enforceActions","enforceBonusActions","enforceReactions"],{}),
+ ("combat","reactions","midi-qol.Reactions",["doReactions","gmDoReactions",{"key":"reactionTimeout","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionChatMessage","shownWhen":"doReactions,gmDoReactions"},{"key":"ignoreSpellReactionRestriction","shownWhen":"doReactions,gmDoReactions"}],{"note":"midi-qol.DoReactions.Hint"}),
+ ("combat","concentrationOff",None,[],{"when":"concentrationDisabled","note":"midi-qol.dnd5eConcentrationTrackingDisabled"}),
+ ("combat","concentration","midi-qol.Config.Tabs.concentration",["doConcentrationCheck","removeConcentration","concentrationIncapacitatedConditionCheck","singleConcentrationRoll","tempHPDamageConcentrationCheck","removeConcentrationEffects"],{"unless":"concentrationDisabled"}),
  ("combat","multiattack","midi-qol.Config.Box.multiattack",["multiattack",{"key":"multiattackRunSheet","shownWhen":"multiattack"}],{}),
  ("combat","legendary","midi-qol.Config.Box.legendary",["legendaryActions","lairActions","legendaryResistance"],{}),
  ("combat","turns",L+"turns",[O+"autoRerollInitiative"],{}),
@@ -76,7 +76,7 @@ layout=[
  ("chat","authoringWindow",None,[{"open":"authoring"}],{}),
  ("authoring","authoring",None,[{"setting":"OverlayItems"},{"setting":"OverlayCatGuard"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole"],{}),
 ]
-tabs=["overview","rolls","playersSee","workflow","measurement","rules","genericActions","concentration","reactions","combat","movement","chat","services","modules"]
+tabs=["overview","rolls","playersSee","workflow","measurement","rules","genericActions","combat","movement","chat","services","modules"]
 table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]
 for k in ("midiUnconsciousCondition","midiDeadCondition","addDead","markPlayerDefeated","markNonPlayerDefeated"): table[k]["part"]="deadConditions"; placed_extra=True
 for k in ("autoFastForward","gmAutoFastForward"):

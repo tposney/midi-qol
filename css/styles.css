@@ -2699,7 +2699,22 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-overview-levels button.active { border-color: var(--color-border-highlight, #ff6400); box-shadow: 0 0 4px var(--color-shadow-primary, #ff6400); font-weight: bold; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-overview-custom { font-style: italic; opacity: 0.75; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-overview-goto { width: auto; flex: 0 0 auto; }
-:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-box.midi-qol-section-shown { outline: 2px solid var(--color-border-highlight, #ff6400); }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-box.midi-qol-section-shown { outline: 2px solid var(--color-border-highlight, #ff6400); outline-offset: -2px; }
+/* The tabs on one row */
+:is(#midi-qol-settings, #midi-qol-authoring) nav.tabs { gap: 0.2rem 0.55rem; white-space: nowrap; }
+:is(#midi-qol-settings, #midi-qol-authoring) nav.tabs [data-tab][hidden] { display: none; }
+/* Descriptions: one line until clicked, or all open (Show descriptions) */
+:is(#midi-qol-settings, #midi-qol-authoring):not(.midi-qol-hints-open) section.tab .form-group > .notes:not(.midi-qol-hint-open) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+:is(#midi-qol-settings, #midi-qol-authoring):not(.midi-qol-hints-open) section.tab .form-group > .notes:not(.midi-qol-hint-open) :is(ul, p, br) { display: none; }
+:is(#midi-qol-settings, #midi-qol-authoring) section.tab .form-group > .notes { cursor: pointer; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-footer-state { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-footer-state label.checkbox { display: flex; align-items: center; gap: 0.3rem; flex: none; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-unsaved { color: var(--color-level-warning, #ee9b3a); font-weight: bold; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-section-back { width: auto; float: right; line-height: 1.4; padding: 0 0.5rem; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-setting-link button { width: auto; flex: none; margin-left: auto; }
+/* Services with nothing to choose are listed only when asked for, or found by a search */
+:is(#midi-qol-settings, #midi-qol-authoring):not(.midi-qol-services-all):not(.midi-qol-searching) .midi-qol-service-plain { display: none; }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-services-toggle { display: flex; align-items: center; gap: 0.3rem; margin: 0.3rem 0; }
 /* Searching the settings: every tab's matches, one after another, each under its tab's name */
 :is(#midi-qol-settings, #midi-qol-authoring).midi-qol-searching .window-content { overflow-y: auto; }
 :is(#midi-qol-settings, #midi-qol-authoring).midi-qol-searching .window-content > section.tab { display: block; flex: none; max-height: none; overflow: visible; }

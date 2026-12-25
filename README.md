@@ -102,7 +102,7 @@ If you prefer to configure settings manually, here's the recommended full automa
 | Timeout before rolling for players | Workflow › Saves | 30 seconds |
 | Auto apply damage to target | Workflow › Damage | Yes + damage card |
 | Apply Damage immunities | Workflow › Damage | apply immunities + physical |
-| Auto apply item effects | Workflow › Specials | Apply Effects and remove button |
+| Auto apply item effects | Workflow › Effects, templates and summons | Apply Effects and remove button |
 
 > [!tip] Navigation
 > See [Configuration Reference](#configuration-reference) for all available settings.
@@ -242,11 +242,13 @@ midi's settings are in Foundry's **Configure Settings › Midi QOL**:
 | **TroubleShooter** | everyone | Diagnostics, what automates each item, export for bug reports |
 | **Setup Wizard** | GM | Only when the Midi QOL Setup Wizard module is active |
 
-The Table settings window's tabs, left to right: **Overview**, **Rolls**, **What players see**, **Workflow**, **Measurement & Cover**, **Rules**, **Generic Actions**, **Concentration**, **Reactions**, **Combat**, **Movement**, **Chat & Display**, **Services**, **Modules**.
+The Table settings window's tabs, left to right: **Overview**, **Rolls**, **What players see**, **Workflow**, **Measurement & Cover**, **Rules**, **Generic Actions**, **Combat**, **Movement**, **Chat & Display**, **Services**, and **Modules** when a module has registered settings. Four tabs show a shorter name (*Players see*, *Measurement*, *Actions*, *Chat*); hover any tab for its full name and the sections on it.
 
 - **Search Settings**, at the bottom, filters every tab. It also finds a setting by its 14.7 tab's name ("misc", "mechanics").
 - **Rows appear as they apply**: a setting that only matters when another is on (a timeout when players roll saves) is shown when that one is on.
-- **Nothing is stored until Save Settings.** The Overview and profiles only set the window's controls, so a change can be looked at on each tab first.
+- **Nothing is stored until you save.** The Overview and profiles only set the window's controls, so a change can be looked at on each tab first. **Save** stores the settings and keeps the window open; **Save and close** stores them and closes it. While something is changed the footer says *Changes not saved*, and closing the window then asks whether to save or discard.
+- **Descriptions are one line each** until you click one, which opens it. *Show descriptions*, in the footer, opens them all (remembered for each user).
+- **A setting shown on a second tab is a link**: the Rules tab names the cover and range settings at its Targeting step with a button that goes to them on Measurement & Cover. A section reached by such a link, or from the Overview, has a button back.
 - [Settings](/docs/Settings-2026-12-08.md) has the window in more detail and where each 14.7 tab's settings went.
 
 ## Overview tab
@@ -255,7 +257,7 @@ The Table settings window's tabs, left to right: **Overview**, **Rolls**, **What
 
 The Overview is the window's front page: it reads the table's settings back in plain words and sets them a feature at a time.
 
-- **A row per feature**: the GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, generic actions, click to attack, flanking, active defence. Each shows its level (*Off*, *GM only*, *Shown to all*, *Card only*, *Applied*, *Enforced*...). **Custom** means the settings behind it match no level. Picking a level sets those settings; the arrow at the end of a row opens the section that holds them.
+- **A row per feature** (hover its name for what it does): the GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, generic actions, click to attack, flanking, active defence. Each shows its level (*Off*, *GM only*, *Shown to all*, *Card only*, *Applied*, *Enforced*...). **Custom** means the settings behind it match no level. Picking a level sets those settings; the arrow at the end of a row opens the section that holds them.
 - **Profile** sets how automated the table is, a level for each of the first six rows:
 
   | Profile | The GM's rolls | Players' rolls | Hits | Saves | Damage | Effects |
@@ -264,8 +266,8 @@ The Overview is the window's front page: it reads the table's settings back in p
   | Players roll, GM automatic | automatic | by hand | shown to all | shown to all | applied | on |
   | Rolls by hand | by hand | by hand | off | off | off | off |
 
-  **Apply** sets the profile's levels and nothing else (optional rules, roll hiding stay as they are). **Save as…** keeps the whole window as a profile of your own, which applies every setting it holds; **Undo** puts back what was there before a profile was applied. The line under the profile says whether the settings match a profile.
-- **Import and export**: save the table's settings as a JSON file, load them (another world, a bug report), or reset every setting to its default.
+  **Use this profile** sets the profile's levels and nothing else (optional rules, roll hiding stay as they are). **Save as…** keeps the whole window as a profile of your own, which applies every setting it holds; **Undo** puts back what was there before a profile was applied. The line under the profile says whether the settings match a profile.
+- **Import and export**, at the bottom: save the table's settings as a JSON file, load them (another world, a bug report), or reset every setting to its default.
 
 ## Rolls tab
 
@@ -313,9 +315,9 @@ What players see of the GM's rolls is on the **What players see** tab.
 
 What a player learns from a card: one section per thing. Where dnd5e has a setting for the same thing, both are shown side by side and the stricter of the two applies.
 
-### GM Roll Hiding
+### The GM's rolls
 
-![GM Roll Hiding](GettingStartedPics/settings/playersSee-gmRolls.png)
+![The GM's rolls](GettingStartedPics/settings/playersSee-gmRolls.png)
 
 | Setting | Description |
 |---|---|
@@ -403,9 +405,9 @@ What a player learns from a card: one section per thing. Where dnd5e has a setti
 | Weapons attack single target | Weapons with no target specification can only attack one target |
 | Other Activity Default | What Default means in an activity's Other Activity field. Many dnd5e items pair an attack with a save - poison, say - without linking the two. *Auto - roll a single matching activity / None - roll nothing* |
 
-### Specials
+### Effects, templates and summons
 
-![Specials](GettingStartedPics/settings/workflow-special.png)
+![Effects, templates and summons](GettingStartedPics/settings/workflow-special.png)
 
 | Setting | Description |
 |---|---|
@@ -508,8 +510,8 @@ What a player learns from a card: one section per thing. Where dnd5e has a setti
 
 | Setting | Description |
 |---|---|
-| Walls block ranged attacks | If a cover module determines total cover, the attack is blocked. *No / Center Check / Levels Auto Cover / Simple Cover 5e* |
-| Calculate Cover | Calculate AC bonus for targets in cover - settings taken from the selected module. Unless None, a target with total cover (the Total Cover status, or the module's) can't be targeted. *None / dnd5e cover status only / Simple Cover 5e / Levels Auto Cover* |
+| Walls block ranged attacks | If a cover module determines total cover, the attack is blocked. *No / Center Check / AutoCover / Simple Cover 5e* |
+| Calculate Cover | Calculate AC bonus for targets in cover - settings taken from the selected module. Unless None, a target with total cover (the Total Cover status, or the module's) can't be targeted. *None / dnd5e cover status only / Simple Cover 5e / AutoCover* |
 
 ### Heights
 
@@ -660,38 +662,6 @@ How far each generic action reaches and whether the creature must see what it ac
 action can be carried out in more than one way (the built-in way, the creature's own item, another module's), a second
 box chooses which.
 
-## Concentration tab
-
-
-### Concentration
-
-![Concentration](GettingStartedPics/settings/concentration.png)
-
-| Setting | Description |
-|---|---|
-| Force a concentration save when damage taken | Chat Message Only display a chat message with a button (dnd5e default behaviour and required dnd5e concentration)Chat message + Auto Roll display a chat message and auto roll the save (requires dnd5e concentration)Roll Concentration Item roll a concentration item check (midi standard behaviour) *Never / Chat Message Only (dnd5e default behaviour) / Chat Message + Auto Roll / Roll Concentration Item* |
-| Remove concentration on failed concentration save |  |
-| Remove concentration when incapacitated status applied | Incapacitated, Dead, Unconscious, Petrified, Paralysed and Stunned remove concentration |
-| Single Concentration Check | If enabled and the attack is rolling normal damage + a save + other/versatile damage only roll a single concentration check for the combined damage |
-| Temporary HP Concentration Check | If enabled loss of temporary HP will trigger a concentration check. Disabling this is homebrew. Rules as written DND5E is that temp hp damage triggers a concentration check |
-| Remove concentration when effects removed | Check when effects (effects & templates) are removed. If all effects and templates for the concentration spell/feature have been removed remove concentration *Never / Check Effects / Check Effects and Templates* |
-
-## Reactions tab
-
-
-### Prompt For Reactions
-
-![Prompt For Reactions](GettingStartedPics/settings/reactions.png)
-
-| Setting | Description |
-|---|---|
-| Check PLAYER reactions | *On / On + Magic Items / off* |
-| Check NPC/GM reactions | *On / On + Magic Items / off* |
-| Reaction check timeout | How long to wait before assuming no reaction has been taken |
-| Show Chat prompt for reactions |  |
-| Show attack roll | *Attack Hits / d20 roll / Attack Roll Total / Attack Roll Total + Critical* |
-| Allow any reaction spell to be used | Do not require available spell slots or preparation when choosing reaction spells |
-
 ## Combat tab
 
 
@@ -704,6 +674,32 @@ box chooses which.
 | Enforce Actions | Track each creature's action in combat: a status icon once it is used this turn, or also a prompt when a character (or any actor) uses another one. *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
 | Enforce Bonus Actions | Track each creature's bonus action in combat: a status icon once it is used this turn, or also a prompt when a character (or any actor) uses another one. *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
 | Enforce Reactions | Track each creature's reaction: a status icon once it is used (gone at the start of its turn), or also a prompt when a character (or any actor) uses another one before then. *Do not check / Display status icon / Characters: prompt if used / All actors: prompt if used* |
+
+### Reactions
+
+![Reactions](GettingStartedPics/settings/combat-reactions.png)
+
+| Setting | Description |
+|---|---|
+| Player reactions | *On / On + Magic Items / Off* |
+| NPC and GM reactions | *On / On + Magic Items / Off* |
+| Reaction check timeout | How long to wait before assuming no reaction has been taken |
+| Show Chat prompt for reactions |  |
+| Show attack roll | *Attack Hits / d20 roll / Attack Roll Total / Attack Roll Total + Critical* |
+| Allow any reaction spell to be used | Do not require available spell slots or preparation when choosing reaction spells |
+
+### Concentration
+
+![Concentration](GettingStartedPics/settings/combat-concentration.png)
+
+| Setting | Description |
+|---|---|
+| Force a concentration save when damage taken | Chat Message Only display a chat message with a button (dnd5e default behaviour and required dnd5e concentration)Chat message + Auto Roll display a chat message and auto roll the save (requires dnd5e concentration)Roll Concentration Item roll a concentration item check (midi standard behaviour) *Never / Chat Message Only (dnd5e default behaviour) / Chat Message + Auto Roll / Roll Concentration Item* |
+| Remove concentration on failed concentration save |  |
+| Remove concentration when incapacitated status applied | Incapacitated, Dead, Unconscious, Petrified, Paralysed and Stunned remove concentration |
+| Single Concentration Check | If enabled and the attack is rolling normal damage + a save + other/versatile damage only roll a single concentration check for the combined damage |
+| Temporary HP Concentration Check | If enabled loss of temporary HP will trigger a concentration check. Disabling this is homebrew. Rules as written DND5E is that temp hp damage triggers a concentration check |
+| Remove concentration when effects removed | Check when effects (effects & templates) are removed. If all effects and templates for the concentration spell/feature have been removed remove concentration *Never / Check Effects / Check Effects and Templates* |
 
 ### Multiattack
 
@@ -901,9 +897,11 @@ An item that already has its rules text is never changed. Turn *Fill in missing 
 
 The parts of midi another module can provide or add to (area targeting, cover, distance, perception, roll bonus prompts, ...), each with the modules that provide it and which is in use. Where several modules offer the same service there is a choice, *Automatic* taking the best one that is active. An optional rule shown here is the same setting as on the Rules tab.
 
+Only the services with something to choose or set are listed; *Show every service* lists the rest (one provider, always in use), and a search finds them too.
+
 ## Modules tab
 
-Settings other modules register with midi for the services they provide. Empty when no active module registers any.
+Settings other modules register with midi for the services they provide. The tab is shown only when an active module has registered some.
 
 ## Player settings
 
@@ -1406,7 +1404,7 @@ The caster plans their own move; you place the others, and the GM moves tokens y
 
 ## Concentration Automation
 
-Uses dnd5e's concentration tracking (it must be enabled). The Concentration tab sets:
+Uses dnd5e's concentration tracking (it must be enabled). The Combat tab's Concentration box sets:
 
 | Setting | Description |
 |---------|-------------|
@@ -1722,7 +1720,7 @@ Earlier 13.x changes (removed settings, changed defaults, settings moved into th
 Update your dnd5e system to the latest version.
 
 ### Nothing works after upgrade
-Check the Overview tab of Table settings: with *Rolls by hand* (or the GM's and players' rolls at *By hand*) midi only adds its chat cards. Pick a profile, or set the rows you want, and Save Settings. The TroubleShooter lists modules and settings that conflict.
+Check the Overview tab of Table settings: with *Rolls by hand* (or the GM's and players' rolls at *By hand*) midi only adds its chat cards. Pick a profile, or set the rows you want, and save. The TroubleShooter lists modules and settings that conflict.
 
 ### Works for some players, not others
 Look at those players' columns in **Player settings** (a GM can add every player with *Also show*): target confirmation, click to attack and the combat HUD are each player's own. The players' rolls themselves follow the Rolls tab's Player column for everyone.

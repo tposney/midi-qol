@@ -254,6 +254,7 @@ declare module "fvtt-types/configuration" {
     "midi-qol.OverlayCatGuard": boolean;
     "midi-qol.DispelEndsWholeSpell": boolean;
     "midi-qol.ShowAllBonusOffers": boolean;
+    "midi-qol.SettingsHintsOpen": boolean;
     /** Per player, each channel's presenters in the order to try them */
     "midi-qol.PresenterOrder": Partial<Record<"visual" | "sound" | "text", string[]>>;
     "midi-qol.PresentationWait": number;
