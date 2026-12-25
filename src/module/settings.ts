@@ -275,7 +275,7 @@ export class ConfigSettings {
     distanceIncludesHeight: false,
     distanceMeasurement: "center", // "center" = grid square centers, "perimeter" = token perimeters
     mountedUseMountSpace: true,
-    hiddenAdvantage: "none",
+    hiddenAdvantage: "invisible",
     incapacitated: "nothing",
     raging: "warn",
     invisAdvantage: "none",
@@ -846,7 +846,7 @@ export let fetchParams = () => {
   //@ts-expect-error legacy boolean value
   if (configSettings.optionalRules.invisAdvantage === true) configSettings.optionalRules.invisAdvantage = "RAW2014";
   if (configSettings.optionalRules.invisAdvantage === "RAW") configSettings.optionalRules.invisAdvantage = "RAW2014";
-  // "effect" (Check 'Hidden' Status: hidden from everyone) became the per-observer rule (lib/hiding.ts)
+  // "effect" (Check 'Hidden' Status: hidden from everyone) became the per observer choice (lib/hiding.ts)
   if (!configSettings.optionalRules.hiddenAdvantage || configSettings.optionalRules.hiddenAdvantage === "effect") configSettings.optionalRules.hiddenAdvantage = "perObserver";
   //@ts-expect-error legacy nonexistent value
   if (configSettings.optionalRules.activeDefenceShowGM === true) {
@@ -1455,6 +1455,7 @@ export const coverCalculationOptions = keysToExtendedOptionsObj("CoverCalculatio
 
 
 export const hiddenAdvantageOptions = keysToExtendedOptionsObj("HiddenAdvantageOptions", [
+  "invisible",
   "none",
   "perObserver",
   "perObserverPassive",

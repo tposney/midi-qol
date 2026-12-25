@@ -1,34 +1,15 @@
 import { i18n } from "../midi-qol.js";
-import { configSettings, hiddenAdvantageOptions } from "../module/settings.js";
+import { hiddenAdvantageOptions } from "../module/settings.js";
 import { installedModules } from "../module/setupModules.js";
-import { HIDING, hiddenDC, passivePerception, DEFAULT_DC } from "../module/lib/hiding.js";
 import { rollModifiersService, type RollModifier, type RollModifierContributor } from "../module/services/rollModifiers/service.js";
 import { attackContext } from "../module/services/rollModifiers/attackRules.js";
 import { declareRule, ruleId, ruleValue } from "./registry.js";
 
 /*
- * Optional rule hiddenAdvantage. On the map a hiding creature is hidden from each enemy that hasn't found it whatever the
- * rule (midi's perception provider's hiddenFrom), except "perceptive", where the Perceptive module decides (a
- * rollModifiers contributor on attacks: its check is async). For midi's unseen attacker and target rules it counts only
- * with "perObserver" or "perObserverPassive"; "perObserverPassive" also lets a passive Perception at least the DC find it.
+ * The Hidden setting (optionalRules.hiddenAdvantage) says what a hide is: the perception service's (its provider's
+ * hideForm and hiddenFrom, services/perception/service.ts). Its "perceptive" choice is this rule: the Perceptive module
+ * decides who has spotted whom (a rollModifiers contributor on attacks: its check is async).
  */
-
-const PER_OBSERVER = ["perObserver", "perObserverPassive"];
-
-/**
- * Per observer: a hiding target is hidden from an enemy viewer that can see, unless (passive) it beats the hide DC
- * @param forRules midi's rules asking (canSee): Hiding counts only with a per observer choice; the map always
- */
-export function perObserverHidden(target: TokenDocument.Implementation, viewer: TokenDocument.Implementation, forRules = false): boolean {
-  const mode = ruleValue("hiddenAdvantage");
-  if (mode === "perceptive") return false;
-  if (forRules && !PER_OBSERVER.includes(mode as string)) return false;
-  if (target === viewer || !target.actor?.statuses.has(HIDING)) return false;
-  if (target.disposition === viewer.disposition) return false;
-  if (!viewer.sight.enabled && !configSettings.optionalRules.invisVision) return false;
-  if (mode === "perObserverPassive" && passivePerception(viewer.actor) >= (hiddenDC(target.actor) ?? DEFAULT_DC)) return false;
-  return true;
-}
 
 const perceptive: RollModifierContributor = {
   async for(query) {
@@ -58,7 +39,7 @@ const perceptive: RollModifierContributor = {
 export function registerHiddenAdvantageRule() {
   const rule = declareRule({ id: ruleId("hiddenAdvantage", "perceptive"), setting: "hiddenAdvantage", service: "rollModifiers", label: "midi-qol.HiddenAdvantage.Name",
     settings: () => ({
-      hiddenAdvantage: new foundry.data.fields.StringField({ label: "midi-qol.HiddenAdvantage.Name", hint: "midi-qol.HiddenAdvantage.Hint", choices: hiddenAdvantageOptions, initial: "none" }),
+      hiddenAdvantage: new foundry.data.fields.StringField({ label: "midi-qol.HiddenAdvantage.Name", hint: "midi-qol.HiddenAdvantage.Hint", choices: hiddenAdvantageOptions, initial: "invisible" }),
       invisVision: new foundry.data.fields.BooleanField({ label: "midi-qol.InvisVision.Name", hint: "midi-qol.InvisVision.Hint", initial: false })
     }) });
   rollModifiersService.register(rule.id, perceptive, { label: rule.label,

@@ -427,7 +427,7 @@ export const midiLoadApi = {
   // What an automation module's macros (midi-qol-content's CAT macros) use
   applyStatusCondition: applyStatusConditionFn, getTokenDocument: getTokenDocumentFn, shouldDisplaySaveDC, stanchDC,
   /** The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide */
-  hiding: { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, hidingSpot, lightLevelAt, markHidden, passivePerception },
+  hiding: { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, hidingSpot, lightLevelAt, markHidden, passivePerception, perObserver: hidesPerObserver },
   /** The kinds of midi's own card notes, by name: `influence`, the Influence action's check */
   cardNoteKinds: { influence: INFLUENCE_NOTE_KIND },
   addCardNote,
@@ -1493,7 +1493,7 @@ import { setupDialogCountdowns } from "./module/lib/dialogCountdown.js";
 import { addCardNote, cardNoteMessageData, registerCardNoteRenderer, unregisterCardNoteRenderer, removeCardNote, renderLinkedMessage, setupCardContentGuard, visibleRollTotal } from './module/lib/cardNotes.js';
 import { contestedRoll, setupContestNote } from './module/lib/contestedRoll.js';
 import { INFLUENCE_NOTE_KIND, setupInfluenceNote } from './module/lib/influenceNote.js';
-import { endHide, hiddenDC, hiddenFrom, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
+import { endHide, hiddenDC, hiddenFrom, hidesPerObserver, hidingCondition, hidingConditionId, markHidden, passivePerception } from './module/lib/hiding.js';
 import { hidingSpot, lightLevelAt } from './module/lib/hidingSpot.js';
 import { registerHideSearchActions } from './module/lib/entries/hideSearchActions.js';
 import { registerTellAction } from './module/lib/entries/tellAction.js';

@@ -1,6 +1,6 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import { checkRule, configSettings } from "../settings.js";
-import { isHiddenFrom } from "../services/perception/service.js";
+import { hideForm, isHiddenFrom } from "../services/perception/service.js";
 import { applyStatusCondition, getSpeaker } from "../utils.js";
 import { deleteDocuments } from "../GMAction.js";
 import { addCardNote } from "./cardNotes.js";
@@ -10,22 +10,39 @@ import { Workflow } from "../Workflow.js";
 import { effectSourceItem } from "./effectSource.js";
 
 /**
- * dnd5e's Hiding status works as Invisible towards the creatures that don't perceive the hider. While Foundry (or
- * midi's canSee) tests whether a token detects another, a hiding target reports Invisible to that observer, so every
- * detection mode treats it as it treats Invisible: on the map, and in midi's unseen attacker/target rules. A hider is
- * perceived by itself, its allies (same disposition), a token without sight unless Force vision when checking gives it
- * sight (midi's rule for sightless tokens: they see everything), and, with hiddenAdvantage "perObserverPassive" (house
- * rule), by a creature whose passive Perception is at least the hide's DC. On the map always (except with Perceptive
- * deciding); in midi's unseen attacker/target rules only with hiddenAdvantage "perObserver" or "perObserverPassive"
- * (rules/hiddenAdvantage.ts). The hide is the Hiding condition (the fixed-id status effect), which carries its DC
- * (flags.midi-qol.hidden.dc; none, as from the token HUD, is DC 15).
+ * Hiding: dnd5e's Hiding condition (the fixed-id status effect) carrying midi's data: its DC (flags.midi-qol.hidden.dc;
+ * none, as from the token HUD, is DC 15). What it does is the perception service's hideForm (midi's: the Hidden setting):
+ *
+ * - The Invisible condition (the 2024 rules): the hide carries the Invisible status too, so the map and midi's rules
+ *   treat the hider as any Invisible creature, for every other creature alike, its allies included. A hide made by
+ *   something else (the token HUD, CPR's Hide, a macro) is given the status as it is created.
+ * - Per observer: Hiding works as Invisible towards the creatures that don't perceive the hider. While Foundry (or
+ *   midi's canSee) tests whether a token detects another, a hiding target reports Invisible to that observer, so every
+ *   detection mode treats it as it treats Invisible. A hider is perceived by itself, its allies (same disposition), a
+ *   token without sight unless Force vision when checking gives it sight, and, with "perObserverPassive", by a creature
+ *   whose passive Perception is at least the hide's DC. The two patches that do it are registered the first time
+ *   hiding is per observer, and pass every call straight on while it isn't.
  */
 
 let observer: TokenDocument.Implementation | undefined;
+let registered = false;
+let perObserver = false;
 
-export function initHiding() {
+/** Hiding is a matter of who looks */
+export const hidesPerObserver = (): boolean => hideForm() === "perObserver";
+
+/**
+ * The per observer patches: registered the first time hiding is per observer, and doing nothing but pass the call on
+ * while it isn't (never unregistered: libWrapper finds a wrapper by its target's path, and the token document class
+ * that path names can have been replaced since)
+ */
+function applyPerObserverPatches() {
+  perObserver = hidesPerObserver();
+  if (!perObserver || registered) return;
+  registered = true;
   globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.perception.DetectionMode.prototype.testVisibility",
     function (wrapped: Function, visionSource: { object?: unknown }, ...args: unknown[]) {
+      if (!perObserver) return wrapped(visionSource, ...args);
       const previous = observer;
       observer = visionSource?.object instanceof foundry.canvas.placeables.Token ? visionSource.object.document : undefined;
       try {
@@ -40,11 +57,17 @@ export function initHiding() {
       if (result || !observer || statusId !== CONFIG.specialStatusEffects.INVISIBLE) return result;
       return hiddenFrom(this, observer);
     }, "WRAPPER");
+}
+
+export function initHiding() {
+  applyPerObserverPatches();
+  Hooks.on("midi-qol.ConfigSettingsChanged", applyPerObserverPatches);
   registerHidingHooks();
 }
 
 export const HIDING = "hiding";
 export const DEFAULT_DC = 15;
+const INVISIBLE = () => CONFIG.specialStatusEffects.INVISIBLE;
 
 export function hidingConditionId(): string | undefined {
   const id = CONFIG.statusEffects.find(se => se.id === HIDING)?._id;
@@ -75,7 +98,8 @@ export function passivePerception(actor: Actor.Implementation | null | undefined
 }
 
 /**
- * Whether a hiding target is hidden from `viewer`: the perception service's answer
+ * Whether a hiding target is hidden from `viewer`: the perception service's answer (per observer hiding; false when a
+ * hide is the Invisible condition)
  * @param target the hiding creature's token
  * @param viewer the token looking for it
  */
@@ -156,6 +180,7 @@ export async function markHidden(actor: Actor.Implementation, dc: number, option
     specialDuration: ["1Attack"],
     prepare: data => {
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.hidden.dc`, dc);
+      if (hideForm() === "invisible") data.statuses = [...new Set([...(Array.isArray(data.statuses) ? data.statuses as string[] : []), HIDING, INVISIBLE()])];
       // Held to where it stands already (refused above): not checked again as it is created
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.hidden.checked`, true);
       if (options.card) foundry.utils.setProperty(data, `flags.${MODULE_ID}.hidden.card`, options.card);
@@ -168,7 +193,8 @@ export async function markHidden(actor: Actor.Implementation, dc: number, option
 async function reportHide(effect: ActiveEffect.Implementation, dc: number) {
   const actor = effect.parent as Actor.Implementation;
   const token = tokenFor(actor);
-  const perceive = token ? token.parent!.tokens.filter(t => !!t.actor && t.disposition * token.disposition === -1 && !hiddenFrom(token, t)) : [];
+  // Who it doesn't fool: only where hiding is a matter of who looks
+  const perceive = token && hidesPerObserver() ? token.parent!.tokens.filter(t => !!t.actor && t.disposition * token.disposition === -1 && !hiddenFrom(token, t)) : [];
   const why = (t: TokenDocument.Implementation) => t.sight.enabled ? say("Passive", { value: String(passivePerception(t.actor)) }) : say("NoVision");
   const perceivers = perceive.length ? ` ${say("PerceivedBy", { list: perceive.map(t => `${t.name} (${why(t)})`).join(", ") })}` : "";
   await post(actor, `<p>${say("Hidden", { name: actor.name ?? "", dc: String(dc) })}${perceivers}</p>`, hiddenData(effect)?.card ?? useCard(effect), gmIds());
@@ -177,10 +203,14 @@ async function reportHide(effect: ActiveEffect.Implementation, dc: number) {
 const isHide = (effect: ActiveEffect.Implementation) => effect.parent instanceof Actor && effect.id === hidingConditionId();
 
 export function registerHidingHooks() {
+  // A hide made while the setting was changed without its hook (a macro writing configSettings): every client
+  Hooks.on("createActiveEffect", effect => { if (isHide(effect as ActiveEffect.Implementation)) applyPerObserverPatches(); });
   // A hide made elsewhere (CPR's, a macro's) is held to where the creature stands as it is created
   Hooks.on("preCreateActiveEffect", (effect, _data, _options, userId) => {
     const created = effect as ActiveEffect.Implementation;
     if (userId !== game.user?.id || !isHide(created)) return;
+    // The Invisible choice: any hide is the Invisible condition too, whoever makes it (the token HUD, CPR's Hide)
+    if (hideForm() === "invisible" && !created.statuses.has(INVISIBLE())) created.updateSource({ statuses: [...created.statuses, INVISIBLE()] });
     const hidden = hiddenData(created);
     if (hidden?.dc === undefined || hidden.checked) return;
     if (refused(created.parent as Actor.Implementation, hidden.card ?? useCard(created))) return false;

@@ -437,6 +437,36 @@ no console errors. Unit tests 517 pass (midi), 18 (World).
 - Runs (:30005): unit tests 549 pass; batches 74, 167, 198 and World 6: 47 pass, 1 pending, 0 fail (74 rerun alone
   after correcting the test's watcher rule: 23 pass).
 
+### Stage 4b, Hide as the 2024 rules: built 2026-12-25
+
+Revised twice on 2026-12-25 at the user's direction. Per observer hiding stays in midi-next (the released lines have
+had it since 14.6.5, as the default, so a 14.7 world's stored choice must keep working with no other module); the
+2024 hide is one more choice of the Hidden setting. Nothing of it is in Midi QOL World.
+
+- **The perception service says what a hide is** (`services/perception/service.ts`): a provider's `hideForm()`
+  ("invisible", "perObserver", "none") and `hiddenFrom`; the service is `setBy` the Hidden setting and Force vision
+  when checking. midi's provider answers from the Hidden setting (`optionalRules.hiddenAdvantage`): `invisible` (new,
+  a new world's default: the hide carries the Invisible status, for every other creature alike, its allies included),
+  `none` (as stored by the releases: per observer on the map only, now labelled so), `perObserver`,
+  `perObserverPassive`, `perceptive` (form "none": the Perceptive rule, `rules/hiddenAdvantage.ts`). Stored values are
+  untouched and mean what they meant; a world that had the retired Optional rules switch off still gets `none`.
+- **`lib/hiding.ts`**: with the form "invisible", `markHidden` adds the Invisible status, and a hide made by
+  something else (the token HUD, CPR's Hide, a macro) gets it in `preCreateActiveEffect`; with DAE's dependent
+  conditions the actor also gets dnd5e's Invisible condition effect while the hide lasts. The two libWrapper detection
+  patches are registered the first time the form is "perObserver" (looked at on `midi-qol.ConfigSettingsChanged` and
+  as a hide is created) and pass every call straight on while it isn't. They are never unregistered: libWrapper finds
+  a wrapper by its target's path, and unregistering `CONFIG.Token.documentClass.prototype.hasStatusEffect` failed
+  ("no such wrapper has been registered") on the first switch after a load. `MidiQOL.hiding.perObserver()` says
+  whether hiding is per observer.
+- **Tests**: batch 74 as before 4b (per observer), plus 74.37 (the Invisible choice: enemy and ally alike stop seeing
+  the hider). 167.3 left Orc2 Prone (it cancelled a later test's disadvantage): its cleanup removes it.
+- **Runs** (:30005): midi unit tests 549; batches 74, 167, 198, 102, 128, 180 and World 6: 73 pass, 1 pending,
+  0 fail, no console errors.
+- **A 14.7 world moved to midi-next** (settings compared by reading both lines): stored values carry over. Open: 14.7
+  roll statistics (`RollStats`) are not adopted by Midi Roll Statistics; the nearbyFoe fallback after the defaults
+  merge never runs.
+- Not done: a conversion of hides already on tokens when the setting changes; the wiki; the setup wizard.
+
 ### Stage 4 as planned
 
 - **The `acts` event**: called from `runInteraction` after a run (where the hook `midi-qol.interaction` is called now),

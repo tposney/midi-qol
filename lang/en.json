@@ -872,15 +872,17 @@
   },
   "midi-qol.InvisVision.Hint": "<strong>Checked</strong> behaves as if all tokens have vision enabled.<br><strong>Unchecked</strong> tokens without vision can see everything",
   "midi-qol.HiddenAdvantage.Name": "Hidden",
-  "midi-qol.HiddenAdvantage.Hint": "A creature with the Hiding condition (the Hide action) is always hidden on the map from each enemy that hasn't found it. This decides whether it also counts in the unseen attacker and target rules (hidden attackers have advantage, attacks on hidden targets disadvantage), and who finds it:",
+  "midi-qol.HiddenAdvantage.Hint": "What hiding (the Hiding condition, from the Hide action) does: whom the hider is hidden from on the map, and whether it counts in the unseen attacker and target rules (hidden attackers have advantage, attacks on hidden targets disadvantage; the Invisible setting decides what being unseen gives):",
   "midi-qol.HiddenAdvantageChoiceHints": {
-    "none": "Hidden on the map only: the attack rules ignore Hiding.",
+    "invisible": "The 2024 rules: a creature that hides has the Invisible condition while it stays hidden, for every other creature alike, its allies included.",
+    "none": "It is hidden on the map from each enemy that hasn't found it; the attack rules ignore Hiding.",
     "perObserver": "It is Invisible in the unseen attacker and target rules too, to each creature that doesn't perceive it. It is perceived by itself, its allies, a creature with See Invisibility, truesight, blindsight or tremorsense, and a token without sight unless Force vision when checking is on.",
     "perObserverPassive": "As Per observer, and a creature whose passive Perception is at least the hide's DC also perceives it, on the map too (house rule).",
     "perceptive": "The Perceptive module decides who spots whom, on the map and in the attack rules."
   },
   "midi-qol.HiddenAdvantageOptions": {
-    "none": "Do not apply",
+    "invisible": "The Invisible condition (2024 rules)",
+    "none": "Per observer, on the map only",
     "perObserver": "Per observer",
     "perObserverPassive": "Per observer, with passive Perception (house rule)",
     "perceptive": "Perceptive"
