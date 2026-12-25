@@ -664,7 +664,7 @@ export interface WallCollisionOptions {
 /** A token's vision/targeting elevation, from its vision height flag or the setting */
 export declare function getTokenVisionElevation(token: Token.Implementation, flagName: "visionSourceHeight" | "visionTargetHeight"): number;
 /** A token's level, for collision tests: core tests the viewed level unless given one. */
-export declare function collisionLevel(token: Token.Implementation | TokenDocument.Implementation | null | undefined): Level | null;
+export declare function collisionLevel(token: Token.Implementation | TokenDocument.Implementation | null | undefined): Level | undefined;
 /** Whether walls (per the wallsBlockRange setting) or a region surface block the path from origin to dest */
 export declare function checkWallCollision(origin: {
     x: number;
@@ -737,7 +737,20 @@ export declare function spaceToken(token: any): any;
  * and the meaning of a failure agree.
  * @param activity the activity used: its action type and its item's thrown property are read
  */
+/** Sharpshooter's long range benefit: any ranged weapon attack under the legacy rules, only a Ranged weapon under the modern ones. */
+export declare function sharpShooterLongRange(activity: Activity | undefined, attackType: string): boolean;
 export declare function isRangeCheckable(activity: Activity): boolean;
+/** A melee weapon that can also attack at range (dnd5e's attack modes): thrown, or a natural weapon with a range */
+export declare function hasRangedMode(activity: Activity | undefined): boolean;
+/**
+ * The action type the rules for ranged attacks go by: "rwak" for a melee weapon attacking at range, by the attack mode
+ * chosen, else (before the roll) by a target beyond its reach.
+ */
+export declare function rangeActionType(activity: Activity | undefined, { attackMode, attacker, target }?: {
+    attackMode?: string;
+    attacker?: TokenOrDocument | null;
+    target?: TokenOrDocument | null;
+}): string;
 /**
  * The normal and long range of an activity, in its own units. An activity without its own range reports `range.value`
  * as the furthest usable distance (a weapon's long range), which would leave long-range disadvantage unreachable, so
@@ -853,6 +866,8 @@ export declare function computeTargetAC(attacker: Token, target: Token, activity
     entryCover?: EntryCover;
     /** The use, at its hit check */
     workflow?: unknown;
+    /** The attack mode rolled, when known */
+    attackMode?: string;
 }): TargetACResult;
 export type FastForwardRollType = "attack" | "damage" | "check" | "save" | "skill" | "tool";
 export declare function isAutoFastForward(rollType: FastForwardRollType, { workflow, user }?: {
@@ -903,10 +918,10 @@ export declare function getTokenPlayerName(token: TokenOrDocument, checkGM?: boo
  */
 export declare function getTokenPlayerNameForUser(user: User.Implementation, token: TokenOrDocument, checkGM?: boolean): string | undefined;
 /**
- * The name the current user is shown for a token (or an actor's token) on a card: as stored for the GM and the
+ * The name the current user (or `viewer`) is shown for a token (or an actor's token) on a card: as stored for the GM and the
  * token's owners, otherwise as the name-hiding module (Anonymous, Hide NPC Names) or "Hide NPC names" has it.
  */
-export declare function displayTokenName(uuid: string | undefined, name: string): string;
+export declare function displayTokenName(uuid: string | undefined, name: string, viewer?: User.Implementation | null | undefined): string;
 export declare function getSpeaker(actor: Actor.Implementation): ChatMessage.SpeakerData;
 type FindNearbyOptions = {
     maxSize?: number;
@@ -1055,6 +1070,8 @@ export type ReactionResult = {
     offerKeys?: string[];
     saveRoll?: string;
     saveSucceeded?: boolean;
+    /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
+    imposeDisadvantage?: boolean;
 };
 /** A response offer as the reacting client sees it: chosen, its key goes back to the asking client */
 export type ResponseOfferChoice = {
@@ -1276,14 +1293,24 @@ export declare function collectDamageTypes(damageRolls?: {
     };
 };
 /**
+ * The keys of a creature's roll data, which are its type's (read once for each type): what a rule never has at its top
+ * level. No creature given: those of every type read so far
+ */
+export declare function creatureRollDataKeys(actor?: Actor.Implementation | null): string[];
+/** An item as a rule's `entry.item`: the shape of a condition's `item` */
+export declare function itemConditionView(item: Item.Implementation, activity?: Activity): Record<string, unknown>;
+/**
  * A name conditions read before 14.20, still read with a deprecation warning (other modules' items: CPR, MISC,
  * Gambits). Not enumerable: copying or logging the data doesn't read it, so only a condition naming it warns.
  */
 /** The names conditions read before 14.20 that still work with a warning, and what each is now (the condition editor flags them) */
 export declare const DEPRECATED_CONDITION_NAMES: Readonly<Record<string, string>>;
+/** A creature's items in condition data (`items`, `equippedItems`, `identifiedItems`): costly, and few conditions ask (read when first asked for) */
+export declare function itemsConditionData(rollData: Record<string, unknown>, actor: Actor.Implementation | null | undefined): void;
 /**
  * The data a condition is evaluated against (`evalCondition`): roll data of the activity, item or actor, plus the
  * target, workflow, effect, combat and creature details; other modules add theirs on `midi-qol.conditionData`.
+ * A rule's data (`rule`) has the use's own roll data only: no creature's at the top level, each read by its name.
  * Stored as the workflow's `conditionData` when one is given.
  * @param data `workflow`: the use; `actor`, `item`, `activity`, `token`, `tokenUuid`: the user and what it uses (a workflow supplies them); `target`, `targetUuid`: the creature the condition is about; `effect`: the effect the condition is on; `self`: whose condition it is, when not the user's; `origin`: whose use applied `effect`; `extraData`: merged in; `options`: kept as `options`
  */
@@ -1307,6 +1334,11 @@ export declare function createConditionData(data: {
     source?: TokenOrDocument | Actor.Implementation;
     /** A near rule's creature (the one beside its holder): `near` */
     near?: TokenDocument.Implementation;
+    /**
+     * A rule's data (lib/entries/engine.ts conditionDataFor): no creature's data at the top level (roll data keys,
+     * items, the user's identifiers); every creature is read by name (`self`, `source`, `target`, `origin`, `near`)
+     */
+    rule?: boolean;
 }): any;
 export declare function evalAllConditionsAsync(actorRef: TokenOrDocument | Actor | string | undefined | null, flag: string, conditionData: AnyObject, errorReturn?: any): Promise<any>;
 /**
@@ -1700,7 +1732,10 @@ export declare function isEffectExpired(effect: ActiveEffect.Implementation): bo
  * suppresses it (disabled, kept) as its Expiry Mode and DAE's Special Duration Expiry Action say.
  */
 export declare function expireEffects(actor: Actor.Implementation, effects: ActiveEffect.Implementation[], options: any): Promise<any>;
-/** Remove effects: applied effects and enchantments are deleted, an item's own (transfer) effects disabled. */
+/**
+ * Remove effects: applied effects and enchantments are deleted, an item's own (transfer) effects disabled. Through the
+ * actor's effect queue; an effect another delete got to first is left to it (a second delete fails on the server).
+ */
 export declare function deleteAppliedEffects(actor: Actor.Implementation, effects: ActiveEffect.Implementation[], options?: Record<string, unknown>): Promise<{
     deleted: string[];
     disabled: ActiveEffect[];
@@ -1812,13 +1847,13 @@ export declare function convertDuration(durationData: {
 } | undefined, inCombat: boolean): ConvertedDuration;
 /**
  * The message mode a save is rolled with: blind when the `rollSavesBlind` setting lists the ability (or all), else gm,
- * or public when `autoCheckSaves` is allShow
+ * or public when players see saves' dice (Save results)
  * @param abilityId the save's ability
  */
 export declare function getSaveRollModeFor(abilityId: string): "public" | "gm" | "blind";
 /**
  * The message mode a check is rolled with: blind when the `rollChecksBlind` setting lists the ability (or all), else
- * gm, or public when `autoCheckSaves` is allShow
+ * gm, or public when players see saves' dice (Save results)
  * @param abilityId the check's ability
  */
 export declare function getCheckRollModeFor(abilityId: string): "public" | "gm" | "blind";

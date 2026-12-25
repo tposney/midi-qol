@@ -4,6 +4,7 @@ export interface AttackOutcome {
     hit: boolean;
     critical: boolean;
     fumble: boolean;
+    mode: "advantage" | "disadvantage" | "normal";
     natural?: number;
     total?: number;
     ac?: number;

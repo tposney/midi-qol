@@ -28,7 +28,7 @@ import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
-import { registerConfigPart, isOwnSheet } from "../services/interactions/configSection.js";
+import { registerConfigPart, isOwnSheet } from "../services/genericActions/configSection.js";
 import { applyingActivity, effectSourceActor, effectSourceItem } from "../lib/effectSource.js";
 /** Raised when a name here is removed or changes what it means: a module built on another number says so and doesn't load */
 export declare const INTERNALS_VERSION = 1;

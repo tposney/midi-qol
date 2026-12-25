@@ -7,7 +7,7 @@ export type ParsedFlagValue = {
 };
 /**
  * The value of an optional bonus key (`flags.midi-qol.optional.NAME.attack.all` etc.), as the optionalFlags contributor reads it:
- * reroll forms, success/fail/critical, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
+ * reroll forms, success/fail/critical, advantage/disadvantage, `replace <formula>`, `reroll-withBonus <bonus>`, a macro, else a formula to add.
  */
 export declare function parseFlagValue(value: unknown): ParsedFlagValue | undefined;
 /** What a `count`/`countAlt` value draws on, for the cost model. `every`/absent: nothing. */

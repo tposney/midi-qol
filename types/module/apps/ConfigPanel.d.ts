@@ -8,6 +8,8 @@ export declare class ConfigPanel extends ConfigPanel_base {
     #private;
     configHookId: number | undefined;
     activeTab: string;
+    /** Its own Apply is saving */
+    applying: boolean;
     constructor(options?: any);
     static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions;
     static PARTS: {

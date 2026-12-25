@@ -1,3 +1,5 @@
+/** Hiding is a matter of who looks */
+export declare const hidesPerObserver: () => boolean;
 export declare function initHiding(): void;
 export declare const HIDING = "hiding";
 export declare const DEFAULT_DC = 15;
@@ -14,7 +16,8 @@ export declare function hidingCondition(actor: Actor.Implementation | null | und
 export declare function hiddenDC(actor: Actor.Implementation | null | undefined): number | undefined;
 export declare function passivePerception(actor: Actor.Implementation | null | undefined): number;
 /**
- * Whether a hiding target is hidden from `viewer`: the perception service's answer
+ * Whether a hiding target is hidden from `viewer`: the perception service's answer (per observer hiding; false when a
+ * hide is the Invisible condition)
  * @param target the hiding creature's token
  * @param viewer the token looking for it
  */

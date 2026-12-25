@@ -17,11 +17,11 @@ export interface FromOnUse {
     rules: OnUseRule[];
     /** The lines that can't be said as rules, and why */
     problems: string[];
-    /** An effect change that gives the rules: to the effect's creature, or an enchantment's item */
+    /** An effect change that gives the rules: to the effect's creature, or an enchantment's item; its value rule text, as the effect sheet writes it */
     change: {
         key: string;
         type: "add";
-        value: OnUseRule[];
+        value: string;
     };
 }
 /**

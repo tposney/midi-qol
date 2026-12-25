@@ -16,8 +16,11 @@ export declare function whoFields(): Fields;
 export declare function actionFields(type: unknown): Fields | undefined;
 /**
  * What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value
- * its field can't show (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
+ * its field can't show, a creature's data read without naming the creature and a name a rule's data does not have
+ * (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
  * @param entries the document's stored rules: a list; undefined or null has no problems
+ * @param settings the document's settings (its `flags.midi-qol.configSpec`, or the item): a setting text a rule's data
+ *   evaluates is read too, each default and byCreature value
  */
-export declare function ruleProblems(entries: unknown): string[];
+export declare function ruleProblems(entries: unknown, settings?: unknown): string[];
 export {};

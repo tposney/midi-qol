@@ -2,8 +2,9 @@ import { type OverlayChange, type OverlayFlag, type OverlayRemoval } from "./rul
 import type { Entry } from "./types.js";
 export type OverlayMode = "default" | "enable" | "disable";
 export declare function overlayModeOf(item: Item.Implementation): OverlayMode;
-/** The world setting (on unless turned off) */
+/** The world setting (on unless turned off), read once (as storedSources); forgetOverlaysOn: the setting changed */
 export declare function overlaysOn(): boolean;
+export declare function forgetOverlaysOn(): void;
 /** Whether overlays (a source's, when given) apply to the item: its own mode, else the world setting and the source's switch */
 export declare function overlaysApply(item: Item.Implementation, source?: string): boolean;
 /**
@@ -39,7 +40,12 @@ export declare function overlayMisfits(item: Item.Implementation): {
     source: string;
     missing: string[];
 }[];
-/** How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene) */
+/**
+ * How many items in the world the overlay acts on now (actors' items, and unlinked tokens' on any scene). A token's
+ * items are its actor's, less those its delta changes or deletes, plus those its delta holds. Only a token whose delta
+ * holds an item of an identifier the overlay is looked up under is built (token.actor), for that item: building one
+ * costs ~20 ms, and the stored identifier is the built item's.
+ */
 export declare function overlayReach(overlay: Item.Implementation): number;
 type ItemUpkeep = Item.UpdateData & {
     _id: string;
@@ -74,8 +80,11 @@ export declare function applyOverlayDataToWorld(): Promise<void>;
  * data parts brought to the world's items (the active GM, once registrations settle)
  * @param packId the Item compendium's id
  * @param source who provides the overlays: a module's id
+ * @param options `quiet`: no world pass of its own (registerOverlayPacks: one after them all)
  */
-export declare function registerOverlayPack(packId: string, source: string): Promise<number>;
+export declare function registerOverlayPack(packId: string, source: string, options?: {
+    quiet?: boolean;
+}): Promise<number>;
 /**
  * A compendium's overlays no longer registered (the GM unmarked it)
  * @param packId the compendium's id

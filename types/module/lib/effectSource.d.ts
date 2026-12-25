@@ -1,4 +1,6 @@
 import type { Activity } from "../../globals.js";
+/** An item's identifier as dnd5e reads it (`item.identifier`): the stored one, else its name's slug (a hand-made item stores none) */
+export declare function itemIdentifier(item: Item.Implementation | null | undefined): string | undefined;
 /** An effect on an item that is the item's own (worn, or a template it applies), not an applied enchantment */
 export declare function isOwnItemEffect(effect: ActiveEffect.Implementation): effect is ActiveEffect.Implementation & {
     parent: Item.Implementation;

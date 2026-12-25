@@ -13,4 +13,4 @@ export declare function dragCostOf(actor: Actor.Implementation | null | undefine
 export declare function costlyDrags(token: TokenDocument.Implementation): TokenDocument.Implementation[];
 /** Extra feet per foot of the token's own move for the creatures it drags (0 when none costs extra) */
 export declare function dragCostFor(token: TokenDocument.Implementation): number;
-export declare function registerGrappleInteractions(): void;
+export declare function registerGrappleGenericActions(): void;

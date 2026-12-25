@@ -16,6 +16,7 @@ export declare function defineChatMessageMidiClass(baseClass: ChatMessage.Implem
  * What a non-GM sees of a roll message: all of it when they can read it; nothing when it was forced blind or
  * ForceHideRoll is on; otherwise a stand-in saying a roll was made.
  */
-export declare function hiddenRollView(message: ChatMessage.Implementation): "show" | "placeholder" | "none";
+export declare function hiddenRollView(message: ChatMessage.Implementation, viewer?: User.Implementation): "show" | "placeholder" | "none";
 /** A roll midi forced obscured: players see its card with ?? for the result. */
-export declare function isObscured(message: ChatMessage.Implementation): boolean;
+export declare function isObscured(message: ChatMessage.Implementation, viewer?: User.Implementation): boolean;
+export declare function isMidiCard(message: ChatMessage.Implementation | undefined): boolean;

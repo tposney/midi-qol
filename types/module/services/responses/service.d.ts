@@ -34,6 +34,8 @@ export type ResponseAnswer = {
     /** A failed save's roll after the bonuses taken in the same prompt (Roll JSON), and whether it now succeeds */
     saveRoll?: string;
     saveSucceeded?: boolean;
+    /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
+    imposeDisadvantage?: boolean;
 };
 /**
  * A choice that is not a whole activity (an entry's reaction or ask, an AC bonus). Shown in the reaction

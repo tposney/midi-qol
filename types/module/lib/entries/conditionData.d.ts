@@ -4,6 +4,8 @@ import type { EventContext } from "./engine.js";
 export declare function originView(effect: ActiveEffect.Implementation, activity: unknown, actor: Actor.Implementation | undefined): Record<string, unknown>;
 /** Whether two dice of `faces` faces in the roll show the same number (Chromatic Orb's leap) */
 export declare function duplicates(roll: Roll | undefined | null, faces?: number): boolean;
+/** The numbers the dice of `size` faces show in a roll or rolls (every die when no size is given), those that count */
+export declare function faces(rolls: Roll.Any | Roll.Any[] | undefined | null, size?: number): number[];
 /** Added to an entry's condition data (conditionDataFor) */
 export declare function entryConditionExtras(f: FoundEntry, context: EventContext, applyingActivity: unknown, originActor: Actor.Implementation | undefined): {
     extra: Record<string, unknown>;

@@ -78,6 +78,8 @@ export type ActionResult = {
     rolled?: Rolled;
 } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
+/** A number an action made, kept as `rolls.<name>` for the entry's later actions; its rolls' dice for `dice.faces(name)` */
+export declare function keepRoll(run: Pick<ActionRun, "conditionData">, name: string, total: number, rolls?: Roll.Any[]): void;
 /**
  * An event's words, said once for every place it is shown. Each a lang key or text; one not given is read from
  * `midi-qol.Event.<id>.label` / `.sentence` / `.step`.
@@ -238,6 +240,7 @@ export interface ItemEntryView {
 }
 export declare function itemEntryViews(item: Item.Implementation): ItemEntryView[];
 export declare function registerActivityEntryReader(id: string, reader: (activity: Activity) => Entry[]): () => void;
+export declare const readFromOtherForm: (entry: Entry) => boolean;
 export declare function registerEffectEntryReader(id: string, reader: (effect: ActiveEffect.Implementation, actor: Actor.Implementation) => Entry[]): () => void;
 /**
  * An effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
@@ -336,7 +339,34 @@ export declare function keptChoice(f: FoundEntry, context: EventContext): {
  * @returns its new value
  */
 export declare function changeCreatureCount(actor: Actor.Implementation, context: EventContext, key: string, per: unknown, change: (had: number) => number): Promise<number>;
+/**
+ * What a document's rules read that a rule's data does not have (MidiQOL.entries.problems; the same a rule reports when
+ * it first runs): by the keys of every creature type's roll data in the world
+ * @param settings the document's settings (its configSpec, or the item): their defaults and byCreature values are read
+ */
+export declare function nameProblems(entries: unknown, settings?: unknown): string[];
+/**
+ * A formula's references to what a creature's or an item's view does not have (`@self.attributes.hp.vlaue`,
+ * `@item.uses.vlaue`, `@entry.item.uses.vlaue`): each still resolves to 0. Only under a view the data has at this event, and
+ * only a name no creature (item) has; what is merely absent here is not one
+ */
+export declare function missingReferences(formula: string, data: Record<string, unknown>): string[];
+/**
+ * A rule's data: what its conditions and its actions' formulas read (`x` in a condition is `@x` in a formula). The
+ * use's, the rule's and the event's by their bare names (bareNames.ts RULE_NAMES); every creature by its name only.
+ */
 export declare function conditionDataFor(f: FoundEntry, context: EventContext): Record<string, unknown>;
+/**
+ * A formula with its references filled from a rule's data (`@self.prof`, `@rolls.<as>`, `@origin.dc`): for a formula
+ * rolled where the rule's data is not (the use's damage roll, a roll's bonus, an effect's tick). A name the data
+ * lacks is 0; `keep`: heads left as written (`bonus`: filled when the bonus is taken).
+ */
+export declare function ruleFormula(formula: string, data: Record<string, unknown>, keep?: readonly string[]): string;
+/**
+ * The rule's data with one of the use's targets as `target` (an action run for each of them, at an event about none):
+ * what the rule's actions made so far (`rolls.<as>`, their dice) goes with it
+ */
+export declare function targetDataFor(run: Pick<ActionRun, "found" | "context" | "conditionData">, target: TokenDocument.Implementation): Record<string, unknown>;
 export declare function holds(expression: string | undefined, conditionData: Record<string, unknown>): Promise<boolean>;
 export interface EntryRunResult {
     entry: string;

@@ -4,13 +4,19 @@ import { type ActionResult, type ActionRun } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 /** An item given by uuid (a cast choice's: "@choices.<id>"), whose activity an action names or uses the first of */
 export declare const itemByUuid: (item: unknown) => Item.Implementation | undefined;
+/**
+ * A given item's activity (a cast choice's: Glyph of Warding's spell, True Strike's weapon): the one named (id,
+ * identifier or name), else the first of the type named ("attack"); none named ("this" or blank): its first
+ */
+export declare function itemActivity(item: Item.Implementation, ref: unknown): Activity | undefined;
 /** An action naming an activity (`activity`: its id, identifier or name, or "this"; or an item by uuid) */
 export declare function isActivityRef(action: Record<string, unknown>): boolean;
-/** The item an entry's activity refs are on: an effect's applying item, else the entry's own */
 /**
- * An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item of that item's actor (the
- * Ooze Cube's entry using its Engulf's save)
+ * An action's `item`: by uuid, else by identifier, another item of the entry's creature (the Ooze Cube's entry using its
+ * Engulf's save); undefined when none is named or none is found
  */
+export declare function actionItem(f: FoundEntry, item: unknown): Item.Implementation | undefined;
+/** An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item (actionItem) */
 export declare function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined;
 /** A random unoccupied space within `within` feet (default 30) of the creature's token, for a summon's creatures */
 export declare function randomPlace(actor: Actor.Implementation | undefined | null, within: unknown): {

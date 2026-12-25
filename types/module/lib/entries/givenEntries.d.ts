@@ -1,5 +1,7 @@
 import { type Entry } from "./types.js";
 export declare const ENTRIES_KEY = "flags.midi-qol.entries";
+/** A change's value for the rules, as rule text (what the effect sheet's editor shows and writes): one rule as itself, several as a list */
+export declare const givenRulesValue: (rules: readonly unknown[]) => string;
 /** The effect whose change gave the rule */
 export declare const entryGiver: (entry: Entry) => ActiveEffect.Implementation | undefined;
 /** A copy of a rule (its who as the engine names it) was given by the effect that gave the rule */

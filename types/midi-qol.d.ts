@@ -4,7 +4,7 @@ import { answerForm, askOwner, registerOwnerForm } from "./module/lib/askOwner.j
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
-import { compactRow, isOwnSheet, registerConfigPart, statusLine } from "./module/services/interactions/configSection.js";
+import { compactRow, isOwnSheet, registerConfigPart, statusLine } from "./module/services/genericActions/configSection.js";
 import { ObjectSettings } from "./module/apps/ObjectSettings.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
@@ -39,6 +39,7 @@ import { computeDistance } from "./module/services/distance/provider.js";
 import { compatibilityLine } from './module/lib/compatLine.js';
 import { getDistance, measureTokens } from "./module/services/distance/service.js";
 import "./module/damageAbsorption.js";
+import { PlayerView } from './module/apps/PlayerView.js';
 import { checkRule, collectSettingData, exportSettingsToJSON, importSettingsFromJSON, safeGetGameSetting, shouldDisplaySaveDC, resetConfigSettingsToDefaults, setTokenDocumentSets, migrateClientToUserSettings } from './module/settings.js';
 import { registerWorkflowOptionsSchema } from "./module/lib/workflowOptionsCodec.js";
 import { computeAbilityAdvantage, computeSkillAdvantage, computeToolAdvantage, processWoundedStatus, getActorWoundedSemaphore, actorEffectsSettled } from './module/patching.js';
@@ -270,6 +271,7 @@ export declare const midiLoadApi: {
         lightLevelAt: typeof lightLevelAt;
         markHidden: typeof markHidden;
         passivePerception: typeof passivePerception;
+        perObserver: () => boolean;
     };
     /** The kinds of midi's own card notes, by name: `influence`, the Influence action's check */
     cardNoteKinds: {
@@ -649,8 +651,8 @@ export declare const midiLoadApi: {
     actorEffectsSettled: typeof actorEffectsSettled;
     queueActorEffects: typeof queueActorEffects;
     tokenForActor: typeof tokenForActor;
-    /** Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run */
-    interactions: {
+    /** Generic actions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run */
+    genericActions: {
         config: {
             row: typeof compactRow;
             status: typeof statusLine;
@@ -670,22 +672,27 @@ export declare const midiLoadApi: {
             /** Whether an application is one of a document's own sheets that take midi's additions (configSection.ts) */
             isOwnSheet: typeof isOwnSheet;
         };
-        register: typeof import("./module/api/public.js").registerInteraction;
-        unregister: typeof import("./module/api/public.js").unregisterInteraction;
-        available: typeof import("./module/api/public.js").availableInteractions;
-        run: typeof import("./module/api/public.js").runInteraction;
-        list: typeof import("./module/api/public.js").registeredInteractions;
+        register: typeof import("./module/api/public.js").registerGenericAction;
+        unregister: typeof import("./module/api/public.js").unregisterGenericAction;
+        available: typeof import("./module/api/public.js").availableGenericActions;
+        run: typeof import("./module/api/public.js").runGenericAction;
+        list: typeof import("./module/api/public.js").registeredGenericActions;
         searchSkills: typeof import("./module/api/public.js").searchSkills;
-        has: typeof import("./module/api/public.js").hasInteractions;
+        has: typeof import("./module/api/public.js").hasGenericActions;
         registerTargetKind: typeof import("./module/api/public.js").registerTargetKind;
-        targetKind: (subject: Token | PlaceableObject.Any | import("./module/api/public.js").InteractionTarget | null | undefined, ref: Token | PlaceableObject.Any | import("./module/api/public.js").InteractionTarget | null | undefined) => import("./module/api/public.js").InteractionTargetKind | undefined;
+        targetKind: (subject: Token | PlaceableObject.Any | import("./module/api/public.js").GenericActionTarget | null | undefined, ref: Token | PlaceableObject.Any | import("./module/api/public.js").GenericActionTarget | null | undefined) => import("./module/api/public.js").GenericActionTargetKind | undefined;
         reach: {
             rule: typeof import("./module/api/public.js").reachRule;
             defaultRule: typeof import("./module/api/public.js").defaultReachRule;
             set: typeof import("./module/api/public.js").setReachRule;
             reason: typeof import("./module/api/public.js").reachReason;
-        };
             rows: typeof import("./module/api/public.js").reachRows;
+        };
+        providers: {
+            register: typeof import("./module/api/public.js").registerActionProvider;
+            list: typeof import("./module/api/public.js").actionProviders;
+            set: typeof import("./module/api/public.js").setActionProvider;
+        };
     };
     /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
     targets: {
@@ -718,7 +725,7 @@ export declare const midiLoadApi: {
         }[];
         sources: () => string[];
     };
-    /** A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) */
+    /** A creature's reaction offered against another outside a use's own steps (a world generic action it may punish) */
     reactions: {
         offerOpportunity: typeof offerOpportunity;
     };
@@ -903,6 +910,7 @@ export declare const midiLoadApi: {
         MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog;
         MidiRollChoiceDialog: typeof MidiRollChoiceDialog;
         ModuleReviewDialog: typeof ModuleReviewDialog;
+        PlayerView: typeof PlayerView;
         ReactionDialog: typeof ReactionDialog;
         BonusPromptApp: typeof BonusPromptApp;
         SoundConfigPanel: typeof SoundConfigPanel;

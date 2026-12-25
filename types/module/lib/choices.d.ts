@@ -98,6 +98,8 @@ export declare const choiceKinds: () => {
     label: string;
 }[];
 export declare const choiceSources: () => string[];
+/** The names sources give an option's document in a filter or selected condition (`token`, `item`, `effect`) */
+export declare const choiceSourceNames: () => string[];
 /** The declaration with its kind's preset under it (the declaration's own fields win) */
 export declare function resolvedDeclaration(declaration: ChoiceDeclaration): ChoiceDeclaration;
 /** The activity's declarations that are well formed */

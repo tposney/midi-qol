@@ -52,10 +52,18 @@ export declare class ConfigSettings {
     attackPerTarget: boolean;
     autoApplyDamage: string;
     playerDamageCard: string;
+    /** The player damage card has the apply buttons */
+    playerDamageButtons: boolean;
     playerCardDamageDifferent: boolean;
     autoCEEffects: string;
     autoCheckHit: string;
+    /** What players see of hit results (lib/playersSeeRules.ts: the stricter of this and dnd5e's attack roll visibility) */
+    hitResults: string;
     autoCheckSaves: string;
+    /** How much of a visible save players see (lib/playersSeeRules.ts) */
+    saveResults: string;
+    /** A friendly NPC's results are shown to players as a player character's */
+    friendlyAsPlayers: boolean;
     saveSummaryStyle: string;
     chatCardSummaries: string;
     autoFastForward: string[];
@@ -111,11 +119,11 @@ export declare class ConfigSettings {
     forcedMovementProvider: string;
     /** Standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
     proneStanding: string;
-    /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
-    interactions: boolean;
+    /** Generic actions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
+    genericActions: boolean;
     /** Where a creature can hide (lib/hidingSpot.ts): enforce (refused in the open), tell (the GM is told), off */
     hideRequirement: string;
-    /** The skills a Search can be made with (the Search interaction offers them; a search rule with another finds nothing) */
+    /** The skills a Search can be made with (the Search generic action offers them; a search rule with another finds nothing) */
     searchSkills: string[];
     /** The GM confirms what a Search finds before it is revealed */
     searchConfirm: boolean;
@@ -128,7 +136,7 @@ export declare class ConfigSettings {
     legendaryResistance: string;
     /** Who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
     grappleProvider: string;
-    /** Click to attack (a HUD's primed attack, Alt+click, the Attack interaction) */
+    /** Click to attack (a HUD's primed attack, Alt+click, the Attack generic action) */
     clickToAttack: boolean;
     /** The table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
     hudDefaultCombat: string;
@@ -307,10 +315,18 @@ export declare function collectSettingData(): {
         attackPerTarget: boolean;
         autoApplyDamage: string;
         playerDamageCard: string;
+        /** The player damage card has the apply buttons */
+        playerDamageButtons: boolean;
         playerCardDamageDifferent: boolean;
         autoCEEffects: string;
         autoCheckHit: string;
+        /** What players see of hit results (lib/playersSeeRules.ts: the stricter of this and dnd5e's attack roll visibility) */
+        hitResults: string;
         autoCheckSaves: string;
+        /** How much of a visible save players see (lib/playersSeeRules.ts) */
+        saveResults: string;
+        /** A friendly NPC's results are shown to players as a player character's */
+        friendlyAsPlayers: boolean;
         saveSummaryStyle: string;
         chatCardSummaries: string;
         autoFastForward: string[];
@@ -366,11 +382,11 @@ export declare function collectSettingData(): {
         forcedMovementProvider: string;
         /** Standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
         proneStanding: string;
-        /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
-        interactions: boolean;
+        /** Generic actions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
+        genericActions: boolean;
         /** Where a creature can hide (lib/hidingSpot.ts): enforce (refused in the open), tell (the GM is told), off */
         hideRequirement: string;
-        /** The skills a Search can be made with (the Search interaction offers them; a search rule with another finds nothing) */
+        /** The skills a Search can be made with (the Search generic action offers them; a search rule with another finds nothing) */
         searchSkills: string[];
         /** The GM confirms what a Search finds before it is revealed */
         searchConfirm: boolean;
@@ -383,7 +399,7 @@ export declare function collectSettingData(): {
         legendaryResistance: string;
         /** Who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
         grappleProvider: string;
-        /** Click to attack (a HUD's primed attack, Alt+click, the Attack interaction) */
+        /** Click to attack (a HUD's primed attack, Alt+click, the Attack generic action) */
         clickToAttack: boolean;
         /** The table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
         hudDefaultCombat: string;
@@ -560,6 +576,9 @@ export declare const autoTargetOptions: SelectOptions;
 export declare const saveSummaryStyleOptions: SelectOptions;
 export declare const chatCardSummariesOptions: SelectOptions;
 export declare const autoCheckSavesOptions: SelectOptions;
+export declare const saveResultsOptions: SelectOptions;
+/** dnd5e's attack roll visibility labels, and midi's level beyond them */
+export declare const hitResultsOptions: SelectOptions;
 export declare const rangeTargetOptions: SelectOptions;
 export declare const autoApplyDamageOptions: SelectOptions;
 export declare const playerDamageCardOptions: SelectOptions;

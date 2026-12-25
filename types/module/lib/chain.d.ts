@@ -42,6 +42,14 @@ export interface TriggerSpec {
         y: number;
         elevation?: number;
     }[];
+    /** The attack and damage rolls' ability ("spellcasting": the triggering spell's): True Strike's weapon attack */
+    ability?: string;
+    /**
+     * A rule's `use` action: the rule's data, which `condition`, `chain` and `near.max` read; given a target (the
+     * condition's: the first one the activity goes to) when the rule's event has none. Absent: Trigger Activity's own
+     * settings, read with the use's data
+     */
+    data?: (target?: TokenDocument.Implementation) => Record<string, unknown>;
 }
 /** The activity a trigger names: "this" (the triggering activity), on its item by id, then identifier, else by UUID */
 export declare function resolveTriggerActivity(from: Activity | undefined, ref: string): Promise<Activity | undefined>;
@@ -57,8 +65,8 @@ export interface NearQuery {
     /** Only these (the triggered activity's target condition) */
     filter?: (token: TokenDocument.Implementation) => boolean;
 }
-/** A chain's limit or a near count: a formula over the activity's roll data; 0 when it can't be read */
-export declare function evaluateChainLimit(formula: string | undefined, activity: Activity): number;
+/** A chain's limit or a near count: a formula over the data given (a rule's; Trigger Activity's: the activity's roll data); 0 when it can't be read */
+export declare function evaluateChainLimit(formula: string | undefined, data: Record<string, unknown>): number;
 /** The tokens within `within` of the anchor that may be chosen, nearest first */
 export declare function nearCandidates(query: NearQuery): TokenDocument.Implementation[];
 /**

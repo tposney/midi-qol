@@ -9,16 +9,16 @@ export declare class MidiHub extends ApplicationV2 {
         };
         position: {};
         actions: {
-            use: typeof MidiHub.__#409@#onUse;
-            hubTab: typeof MidiHub.__#409@#onTab;
-            filter: typeof MidiHub.__#409@#onFilter;
-            spellLevel: typeof MidiHub.__#409@#onSpellLevel;
-            filterMenu: typeof MidiHub.__#409@#onFilterMenu;
-            drawerPin: typeof MidiHub.__#409@#onDrawerPin;
-            drawerClose: typeof MidiHub.__#409@#onDrawerClose;
-            toggleWindow: typeof MidiHub.__#409@#onToggleWindow;
-            toggleCollapsed: typeof MidiHub.__#409@#onToggleCollapsed;
-            settings: typeof MidiHub.__#409@#onSettings;
+            use: typeof MidiHub.__#410@#onUse;
+            hubTab: typeof MidiHub.__#410@#onTab;
+            filter: typeof MidiHub.__#410@#onFilter;
+            spellLevel: typeof MidiHub.__#410@#onSpellLevel;
+            filterMenu: typeof MidiHub.__#410@#onFilterMenu;
+            drawerPin: typeof MidiHub.__#410@#onDrawerPin;
+            drawerClose: typeof MidiHub.__#410@#onDrawerClose;
+            toggleWindow: typeof MidiHub.__#410@#onToggleWindow;
+            toggleCollapsed: typeof MidiHub.__#410@#onToggleCollapsed;
+            settings: typeof MidiHub.__#410@#onSettings;
         };
     };
     token: TokenDocument.Implementation | undefined;

@@ -1,4 +1,4 @@
-import type { OfferedBonus, RollBonusQuery } from "./service.js";
+import { type OfferedBonus, type RollBonusQuery } from "./service.js";
 export declare const OPTIONAL_FLAGS_CONTRIBUTOR = "midi-qol.optionalFlags";
 /** A flag's candidate: its flag (both values withdrawn when one is used), its name, where its data is and whether it shows its roll */
 export interface FlagCandidateFields {

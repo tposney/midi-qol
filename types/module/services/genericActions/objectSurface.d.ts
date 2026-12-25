@@ -1,4 +1,4 @@
-import type { InteractionTarget } from "./registry.js";
+import type { GenericActionTarget } from "./registry.js";
 type UseActivity = {
     type?: string;
     target?: {
@@ -13,26 +13,26 @@ export interface ObjectTargetsProvider {
     /** The stand-in tokens this use adds to its targets (the user's targeted object's) */
     standIns?(activity: UseActivity, subject?: TokenDocument.Implementation): Promise<TokenDocument.Implementation[]> | TokenDocument.Implementation[];
 }
-export interface InteractionTargetProvider {
-    /** The user's non-token target for the subject's interactions, if any */
-    target(subject?: TokenDocument.Implementation): InteractionTarget | undefined;
+export interface GenericActionTargetProvider {
+    /** The user's non-token target for the subject's generic actions, if any */
+    target(subject?: TokenDocument.Implementation): GenericActionTarget | undefined;
 }
-/** Who may use an object and from how far, over each interaction's own rule */
+/** Who may use an object and from how far, over each generic action's own rule */
 export interface ObjectAccess {
-    /** Only the GM is offered its interactions */
+    /** Only the GM is offered its generic actions */
     gmOnly?: boolean;
-    /** Feet a creature must be within to use it, for every interaction on it */
+    /** Feet a creature must be within to use it, for every generic action on it */
     range?: number;
 }
-export interface InteractionAccessProvider {
+export interface GenericActionAccessProvider {
     /** The object's access (never asked for a creature) */
-    access(target: InteractionTarget, kind: string): ObjectAccess | undefined;
+    access(target: GenericActionTarget, kind: string): ObjectAccess | undefined;
 }
 declare module "../../api/services.js" {
     interface MidiServices {
         objectTargets: ObjectTargetsProvider;
-        interactionTarget: InteractionTargetProvider;
-        interactionAccess: InteractionAccessProvider;
+        genericActionTarget: GenericActionTargetProvider;
+        genericActionAccess: GenericActionAccessProvider;
     }
 }
 export declare function defineObjectSurface(): void;
@@ -40,8 +40,8 @@ export declare function defineObjectSurface(): void;
 export declare function useTargetsObjects(activity: UseActivity): boolean;
 /** The stand-ins a use adds to its targets */
 export declare function useStandIns(activity: UseActivity, subject?: TokenDocument.Implementation): Promise<TokenDocument.Implementation[]>;
-/** What an interaction of the subject acts on: the provider's target, else the user's first token target */
-export declare function interactionTarget(subject: TokenDocument.Implementation | undefined): InteractionTarget | undefined;
+/** What a generic action of the subject acts on: the provider's target, else the user's first token target */
+export declare function genericActionTarget(subject: TokenDocument.Implementation | undefined): GenericActionTarget | undefined;
 /** An object's access; a creature has none (its token's data doesn't limit Help or Grapple) */
-export declare function objectAccess(target: InteractionTarget | undefined, kind: string): ObjectAccess | undefined;
+export declare function objectAccess(target: GenericActionTarget | undefined, kind: string): ObjectAccess | undefined;
 export {};

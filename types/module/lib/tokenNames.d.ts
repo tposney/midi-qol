@@ -18,5 +18,5 @@ export declare function tokenName(uuid: string, fallback?: string): string;
  */
 export declare function tokenNameMarkup(uuid: string, fallback?: string): string;
 /** Rename marked names as this user may see them. */
-export declare function renameMarkedTokens(html: HTMLElement): void;
+export declare function renameMarkedTokens(html: HTMLElement, viewer?: User.Implementation | null | undefined): void;
 export declare function setupTokenNames(): void;

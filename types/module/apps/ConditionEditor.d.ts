@@ -20,6 +20,8 @@ type Completion = {
  * from their registry so a module's are offered as soon as it registers them.
  */
 export declare function entryCompletions(): Record<string, Completion>;
+/** Whether the condition is a rule's: its scope is the rule's events (an activity's or item's own names "activity"; a flag's has none) */
+export declare const isRuleScope: (scope?: readonly string[]) => boolean;
 declare const ConditionEditor_base: import("fvtt-types/src/foundry/client/applications/api/handlebars-application.mjs").default.Mix<typeof import("fvtt-types/src/foundry/client/applications/api/application.mjs").default>;
 export declare class ConditionEditor extends ConditionEditor_base {
     #private;

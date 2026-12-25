@@ -54,6 +54,8 @@ export declare function onAliasesChanged(listener: () => void): void;
 export declare function registerAliases(source: string, table: Record<string, string>): () => void;
 /** The identifier an identifier is an alias of, if any */
 export declare function aliasOf(identifier: string | undefined): string | undefined;
+/** The identifiers rules and overlays are looked up under for an item's identifier: it, then the one it is an alias of */
+export declare function identifierLookups(identifier: string | undefined): string[];
 /** The identifiers an item's rules and overlays are looked up under: its own, then the one it is an alias of */
 export declare function ruleIdentifiers(item: ItemLike | undefined | null): string[];
 export declare function registerRule(source: string, rule: Rule, { appliesTo }?: {

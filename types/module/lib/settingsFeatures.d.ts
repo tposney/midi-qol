@@ -19,7 +19,7 @@ export interface SettingsProfile {
     levels: Readonly<Record<string, string>>;
 }
 export declare const SETTINGS_FEATURES: readonly SettingsFeature[];
-/** How automated the table is: a level for each core row. Nothing else is changed (table rules, secrecy) */
+/** How automated the table is: a level for each core row. Nothing else is changed (table rules, what players see) */
 export declare const SETTINGS_PROFILES: readonly SettingsProfile[];
 /** Two values as a setting holds them: a list whatever its order, a number whether typed or stored */
 export declare function sameValue(a: unknown, b: unknown): boolean;

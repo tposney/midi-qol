@@ -25,6 +25,14 @@ export declare function isEphemeralToken(token: TokenDocument.Implementation | n
  */
 export declare function tokenFor(ref: TokenRef, options?: TokenForOptions): TokenDocument.Implementation | undefined;
 /**
+ * Core registers every TokenDocument with its base actor as it is initialised, the document built while a token is
+ * being created (and any made with a scene for a parent) included, and never unregisters those. dnd5e's related-update
+ * handler then gives one a Token that is never drawn, and core's next special status on the actor (Invisible) reads
+ * that Token's missing mesh and throws inside the actor's data preparation. Before core applies statuses, the actor
+ * forgets its tokens on the viewed scene that are not the scene's own and are not drawn (a drawn preview has a mesh).
+ */
+export declare function forgetUndrawnTokens(actor: Actor.Implementation): void;
+/**
  * The started combat a token is in. Core's `TokenDocument#combatant` looks only in the viewed combat (`game.combat`),
  * which is another one when a world runs several (a scene-less one, another scene's): every started combat is asked.
  */

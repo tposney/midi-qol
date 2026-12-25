@@ -1,5 +1,5 @@
 import { defineService } from "../../api/services.js";
-export type RevealSubject = "challenge" | "saveResult" | "hitResult" | "ac" | "tableResult" | "attacker" | "resistances" | "hpState" | "hiddenAttacker";
+export type RevealSubject = "challenge" | "saveResult" | "hitResult" | "ac" | "hitTargets" | "tableResult" | "attacker" | "resistances" | "hpState" | "hiddenAttacker";
 export type SaveDetail = "outcome" | "total" | "dice";
 export interface RevealQuery {
     subject: RevealSubject;
@@ -18,6 +18,7 @@ export interface SaveDetailQuery {
     user?: User.Implementation;
     caster?: Actor.Implementation;
     playerOwned: boolean;
+    card?: ChatMessage.Implementation;
 }
 export interface RevealPolicyProvider {
     /** May `user` learn this? undefined: leave it to midi's settings */

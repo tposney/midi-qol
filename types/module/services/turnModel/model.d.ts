@@ -4,7 +4,7 @@ import { type AttackGrant, type UseCost } from "../economy/cost.js";
 import { type UseIssue } from "../economy/issues.js";
 import { type BudgetKindId } from "../economy/ledger.js";
 import { type MovementState } from "../economy/movement.js";
-import { type InteractionOffer } from "../interactions/registry.js";
+import { type GenericActionOffer } from "../genericActions/registry.js";
 import { type MultiattackState } from "../multiattack/service.js";
 import { type ChecklistItem } from "../../lib/checklist.js";
 export interface WindowState {
@@ -79,9 +79,9 @@ export interface TurnModel {
         };
     };
     activities: ActivityCell[];
-    interactions: {
-        self: InteractionOffer[];
-        target: InteractionOffer[];
+    genericActions: {
+        self: GenericActionOffer[];
+        target: GenericActionOffer[];
         targetUuid?: string;
     };
     /** Requests waiting on this creature (saves, reactions, offers) */

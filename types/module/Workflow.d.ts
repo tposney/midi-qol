@@ -1217,6 +1217,10 @@ export declare class Workflow {
             whisper: boolean;
             workflowOptions: InexactPartial<{
                 advantage: boolean;
+                /** The generic action this use carries out (a generic action's id): its result is the action's to apply, not the item's rule's */
+                genericAction: string;
+                /** The use is already paid for (the action it carries out was a rule's `act`): it costs no action, bonus action or reaction */
+                costPaid: boolean;
                 /** A preview (MidiQOL.preview): the rules are asked as for a use that has not started; nothing rolls or writes */
                 preview: boolean;
                 /** Every die the use rolls shows this face (tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
@@ -1752,6 +1756,8 @@ export declare class Workflow {
     processAttackRoll(): Promise<void>;
     /** The named contributions' rolled totals (a rule's damage `as`), read by the use's later rules as rolls.<name> */
     get contributionTotals(): Record<string, number>;
+    /** A named contribution's rolls (a rule's damage `as`): their dice, for dice.faces */
+    contributionRolls(name: string): Roll[];
     /**
      * The damageContributions service's damage, each rolled (rollContribution), in the damage roll step.
      */
@@ -1954,6 +1960,8 @@ export declare function reactionOptionsOf(workflow: Workflow): {
     workflow: Workflow;
     workflowOptions: import("fvtt-types/src/foundry/common/utils/helpers.mjs").InsertKeys<{
         advantage?: boolean | undefined;
+        genericAction?: string | undefined;
+        costPaid?: boolean | undefined;
         preview?: boolean | undefined;
         fixedDice?: FixedDice | undefined;
         choices?: Record<string, ChoiceValue> | undefined;
@@ -2125,6 +2133,10 @@ type WorkflowConstructorOptions = InexactPartial<{
 }>;
 export type WorkflowOptions = InexactPartial<{
     advantage: boolean;
+    /** The generic action this use carries out (a generic action's id): its result is the action's to apply, not the item's rule's */
+    genericAction: string;
+    /** The use is already paid for (the action it carries out was a rule's `act`): it costs no action, bonus action or reaction */
+    costPaid: boolean;
     /** A preview (MidiQOL.preview): the rules are asked as for a use that has not started; nothing rolls or writes */
     preview: boolean;
     /** Every die the use rolls shows this face (tests, examples): "min", "average", "max" or a position 0–1 in the die's range */
