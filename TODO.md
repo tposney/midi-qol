@@ -11,7 +11,6 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [ ] **Decision**: foundryvtt.com for midi-next's first non-beta line (14.20.x is on `latest-next-beta`, which `release.yml` never publishes there).
 - [ ] DAE minimum version (now 14.6.12): list every DAE feature midi-next and Content rely on; raise it to the DAE release carrying dae-dnd6 466d60b (conditions may call `getByType`: Content's True Strike), pushed but not released (DAE's last tag is v14.6.13), and release that DAE first.
 - [ ] **Decision**: socketlib required or optional (midi makes no socketlib calls of its own since 9e31ddec; it registers the handler names for other modules).
-- [ ] Who the caller is (security): midi's query takes the user id from the message (`lib/midiQueries.ts`, `data.userId`); a player's client could name another user. Fix: use the handler's second argument, core's `queryContext.user` (Foundry 14.371 `users.mjs:230`).
 - [ ] **Decision**: step 0, the release content.
 - [ ] Step 1: freeze the stored formats.
 - [x] Creature knowledge is midi's (user, 2026-12-11: storing it in the provider was a serious error): `lib/creatureKnowledge.ts`,
@@ -29,7 +28,7 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [ ] Step 2: upgrade test on a played world: the release plan's step 2 checklist (load console, automation report, scripted uses, comparison with 14.7) on tp-game-v5, which runs midi-next on :30004; no result recorded.
 - [ ] Step 3: performance *(partly done)*: perf.mjs pins AC 5 (a tie for actor1's +0 attack; pin 1); a matched back-to-back run with 14.7 on :30003; a count of awaited round trips per use.
 - [ ] **Decision**: step 4, behaviour with no GM connected (proposed: fall back to dnd5e's with a notice).
-- [ ] Step 5: security review (handlers reachable through `midi-qol.call` and the request core; with the caller item above).
+- [ ] Step 5: security review (handlers reachable through `midi-qol.call` and the request core). Trusting the ids a request carries is not part of it: see After the release.
 - [ ] Step 5b: code quality review (user, 2026-12-11): duplicate code, inconsistent ways of doing the same thing,
   hand-rolled helpers, readability refactors, measured against the style guide. Report first; refactors chosen from it
   before the release. The style guide and how to run the review are in the maintainer's local notes.
@@ -48,6 +47,13 @@ Marks: **Decision** needs the maintainer's call; *(partly done)* says what is le
 - [ ] 14.22.0: renames, on-use tables read as lines, everything inherited from 14.7; the area rules' first-form reader.
 - [ ] 14.24.0: step hooks in use and CAT's premades forms, the Complete hooks, attackAttribution, `workflow.<stepMethod>()`, unregistered workflowOptions keys on the card, direct action marker writes, noOnUseMacro / onlyOnUseItemMacros.
 - [ ] Deprecations doc (docs/Deprecations-2026-12-03.md): add the 2026-12-18/19 rule and condition-name deprecations (220dc26a, a7ba23ea; end 14.22), and a warning plus a row for the area rules' first-form reader.
+
+## After the release: security
+
+Not a concern for 14.20.0 (user, 2026-12-25): trusting the ids sent in socket requests is looked at later.
+
+- [ ] Who the caller is (security): midi's query takes the user id from the message (`lib/midiQueries.ts`, `data.userId`); a player's client could name another user. Fix: use the handler's second argument, core's `queryContext.user` (Foundry 14.371 `users.mjs:230`).
+- [ ] Midi QOL World's GM socket actions trust their requests (its `TODO.md`, Security).
 
 ## Decisions waiting
 
