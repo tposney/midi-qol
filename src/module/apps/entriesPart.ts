@@ -1,5 +1,5 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { CONFIG_PARTS, isOwnSheet, registerConfigPart, statusLine } from "../services/interactions/configSection.js";
+import { CONFIG_PARTS, isOwnSheet, registerConfigPart, statusLine } from "../services/genericActions/configSection.js";
 import { convertOvertime, overtimeChangeCount, overtimeConversion, overtimeProgress } from "../lib/entries/overtime.js";
 import { convertOnUse, onUseConversion, onUseLineCount } from "../lib/entries/onUseConvert.js";
 import { canEditEntries, ENTRIES_PATH, entryHomeOf } from "../lib/entries/homes.js";

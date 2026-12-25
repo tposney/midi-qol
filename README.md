@@ -140,7 +140,7 @@ midi-next moves features out of midi into modules of their own, each optional. I
 |--------|--------------|
 | [**Midi QOL Content**](https://github.com/tposney/midi-qol-content) | midi's sample items, overlays and sample effects (the compendiums that were in midi-qol). Overlays add automation to matching items in your world; see [Pre-Built Automations](#pre-built-automations) |
 | [**Midi QOL Editor**](https://github.com/tposney/midi-qol-editor) | The item view: everything an item does (activities, effects, rules) read as sentences in one window and edited there, with recipes and your own named terms. Without it, rules are edited on each sheet with midi's own form |
-| [**Midi QOL World**](https://github.com/tposney/midi-qol-world) | World interactions: loot the fallen (with Item Piles or on its own) and attackable objects, held to midi's reach and sight rules and costing their action in combat |
+| [**Midi QOL World**](https://github.com/tposney/midi-qol-world) | World generic actions: loot the fallen (with Item Piles or on its own) and attackable objects, held to midi's reach and sight rules and costing their action in combat |
 | [**Midi QOL DAS HUD**](https://github.com/tposney/midi-das-hud) | A combat HUD adapted from DAS · Combat UI: action bar, party portraits and initiative strip, running on midi's action economy and movement. Chosen per player in [Player settings](#player-settings) |
 | [**Midi QOL Roll Statistics**](https://github.com/tposney/midi-roll-stats) | Roll statistics per creature and per player, for the session and for all time (attacks, hits, criticals, damage, healing, kills, saves, concentration, death saves) |
 | **Encounter Chronicle** | Combat recaps: a battle report for everyone when a combat ends (outcome, MVP, awards, damage chart, timeline, an optional AI-written chronicle), a history of past fights, each character's career figures, and the combat record behind the hub's "since my last turn" |
@@ -242,7 +242,7 @@ midi's settings are in Foundry's **Configure Settings › Midi QOL**:
 | **TroubleShooter** | everyone | Diagnostics, what automates each item, export for bug reports |
 | **Setup Wizard** | GM | Only when the Midi QOL Setup Wizard module is active |
 
-The Table settings window's tabs, left to right: **Overview**, **Rolls**, **Workflow**, **Measurement & Cover**, **Rules**, **Concentration**, **Reactions**, **Combat**, **Movement & Interactions**, **Chat & Display**, **Services**, **Modules**.
+The Table settings window's tabs, left to right: **Overview**, **Rolls**, **What players see**, **Workflow**, **Measurement & Cover**, **Rules**, **Generic Actions**, **Concentration**, **Reactions**, **Combat**, **Movement**, **Chat & Display**, **Services**, **Modules**.
 
 - **Search Settings**, at the bottom, filters every tab. It also finds a setting by its 14.7 tab's name ("misc", "mechanics").
 - **Rows appear as they apply**: a setting that only matters when another is on (a timeout when players roll saves) is shown when that one is on.
@@ -255,7 +255,7 @@ The Table settings window's tabs, left to right: **Overview**, **Rolls**, **Work
 
 The Overview is the window's front page: it reads the table's settings back in plain words and sets them a feature at a time.
 
-- **A row per feature**: the GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, interactions, click to attack, flanking, active defence. Each shows its level (*Off*, *GM only*, *Shown to all*, *Card only*, *Applied*, *Enforced*...). **Custom** means the settings behind it match no level. Picking a level sets those settings; the arrow at the end of a row opens the section that holds them.
+- **A row per feature**: the GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, generic actions, click to attack, flanking, active defence. Each shows its level (*Off*, *GM only*, *Shown to all*, *Card only*, *Applied*, *Enforced*...). **Custom** means the settings behind it match no level. Picking a level sets those settings; the arrow at the end of a row opens the section that holds them.
 - **Profile** sets how automated the table is, a level for each of the first six rows:
 
   | Profile | The GM's rolls | Players' rolls | Hits | Saves | Damage | Effects |
@@ -287,18 +287,16 @@ Each row has a **GM** and a **Player** column: the GM's choice applies to the GM
 | Remove chat card buttons after roll | *Off / Attack Only / Damage Only / Attack and Damage / All Buttons* |
 | Show every bonus offer | Offer bonuses even when they can't change the result (an attack that already hits, or misses by more than the bonus can make up). Off: such offers are hidden where you can see the target's AC or DC. |
 
-### GM Roll Hiding
+### GM rolls
 
-![GM Roll Hiding](GettingStartedPics/settings/rolls-gmRolls.png)
+![GM rolls](GettingStartedPics/settings/rolls-gmOptions.png)
 
 | Setting | Description |
 |---|---|
 | All damage/critical rolls are 'average' results | *None / NPC only damage rolls / Character ony damage rolls / All damage rolls* |
-| GM Attack Roll Display | What players see for GM attack rolls. *Full Roll / Hide Formula / D20 Only / Attack Total Only / Hit/Miss Only / Hit/Miss/Critical/Fumble / Hidden* |
-| GM Damage Roll Display | What players see for GM damage rolls. *Full Roll / Damage Total Only / Hidden* |
 | Chat card summaries | Whether a card's saving throws are folded into it (midi's saves section or dnd5e's summaries) or shown as separate messages. Each user's choice follows their dnd5e "Summarize chat cards"; Always and Never set it for everyone (each user's own choice comes back when set to Each user's choice). |
-| Show players when the GM rolls privately | When the GM rolls with a private, self or blind roll mode, other players see the card as a 'rolled some dice' stand-in instead of nothing, so they know a roll was made but not what it was. "Really hide private/blind/self rolls" still hides it. |
-| Add fake dice to GM Dice So Nice rolls | Adds random extra dice to the DSN animation so players can't count dice to deduce modifiers. |
+
+What players see of the GM's rolls is on the **What players see** tab.
 
 ### Waiting on players
 
@@ -310,6 +308,85 @@ Each row has a **GM** and a **Player** column: the GM's choice applies to the GM
 | Players see who midi is waiting for | A player always sees a badge on their own row while midi waits for them, and clicking it brings their prompts to the front. With this on, players also see a badge in the player list on each player midi is waiting for, with the kind of prompt (reaction, saving throw, attack roll...) and how long it has waited. They can't answer for each other, and aren't told what the prompt is about. |
 | List Gambit's Premades prompts in the player list | Gambit's reaction prompts mirrored to the GM (Gambit's "Mirror 3rd Party Dialog for GMs" setting) show on their player's row instead of on the GM's screen; Show prompt in the player's popover brings the prompt up to answer it. Needs GM can answer for players. |
 | Preferred GM | Preferred GM for socket calls. If 'none' the first gm on the current scene will be used. *None / Gamemaster* |
+
+## What players see tab
+
+What a player learns from a card: one section per thing. Where dnd5e has a setting for the same thing, both are shown side by side and the stricter of the two applies.
+
+### GM Roll Hiding
+
+![GM Roll Hiding](GettingStartedPics/settings/playersSee-gmRolls.png)
+
+| Setting | Description |
+|---|---|
+| GM Attack Roll Display | What players see for GM attack rolls. *Full Roll / Hide Formula / D20 Only / Attack Total Only / Hit/Miss Only / Hit/Miss/Critical/Fumble / Hidden* |
+| GM Damage Roll Display | What players see for GM damage rolls. *Full Roll / Damage Total Only / Hidden* |
+| Add fake dice to GM Dice So Nice rolls | Adds random extra dice to the DSN animation so players can't count dice to deduce modifiers. |
+| Show players when the GM rolls privately | When the GM rolls with a private, self or blind roll mode, other players see the card as a 'rolled some dice' stand-in instead of nothing, so they know a roll was made but not what it was. "Really hide private/blind/self rolls" still hides it. |
+
+### Hits
+
+![Hits](GettingStartedPics/settings/playersSee-attacks.png)
+
+| Setting | Description |
+|---|---|
+| DND5E Attack Result Visibility | Control visibility of attack roll results in chat cards for players. *Show results & target ACs / Show only results / Hide all* |
+| Hit results | What players see of an attack: hits and the target's AC, hits only, neither, or not even who was attacked. dnd5e's Attack Roll Visibility applies too: the stricter of the two is used. *Show results & target ACs / Show only results / Hide all / Nothing, nor who was attacked* |
+| Show attack roll | *Attack Hits / d20 roll / Attack Roll Total / Attack Roll Total + Critical* |
+
+### Saves
+
+![Saves](GettingStartedPics/settings/playersSee-saves.png)
+
+| Setting | Description |
+|---|---|
+| DND5E Challenge Visibility | Control what roll DCs are visible to the players and whether successes/failures are highlighted. *Show all / Show only from other players / Hide all* |
+| Save results | How much of a save players see. dnd5e's Challenge Visibility decides whose results and DCs they see: the stricter of the two is used. A player always sees their own character's dice unless this is GM only. *Save - All see Result + Rolls / Save - All see result + save total / Save - All see result only / Save - only GM sees results + rolls* |
+
+### Damage
+
+![Damage](GettingStartedPics/settings/playersSee-damage.png)
+
+| Setting | Description |
+|---|---|
+| Show a player's damage card | A simpler version of the damage card. Only displayed if the GM card is displayed. Card is not shown to the GM *Don't show / Show player results / Show player and npc results* |
+| Player damage card has apply buttons | Players can apply or undo the damage from their damage card. |
+| Display the player damage card if the rolled damage does not match the applied damage for some target |  |
+| DND5E Bloodied Status | Configure whether the bloodied status is tracked automatically and its visibility. *Display for Friendly, Neutral, & Hostile Tokens / Only Display for Friendly Tokens / Never Display* |
+
+### Names and portraits
+
+![Names and portraits](GettingStartedPics/settings/playersSee-names.png)
+
+| Setting | Description |
+|---|---|
+| Hide NPC names | The name players see for creatures with no player owner, on chat cards and the damage tray. Blank shows the real name. Hide NPC Names, when active, decides instead. |
+| Chat cards use token name | Chat card titles and target names use the token name rather than the actor name |
+| Show Item details in chat card | If set the item details will be displayed in the chat card. You can use the DND5E system setting to auto hide the description *None / Card Only / Details: PC Only / Details: NPC + PC* |
+| DND5E Conceal NPC Descriptions | Hide the descriptions of NPC items from players when posted to chat by the DM. Will only hide the descriptions for items without a Chat Description set. |
+
+### Blind rolls
+
+![Blind rolls](GettingStartedPics/settings/playersSee-hidden.png)
+
+| Setting | Description |
+|---|---|
+| Which ability checks are rolled blind | * / All / Strength / Dexterity / Constitution / Intelligence / Wisdom / Charisma* |
+| Which ability saves are rolled blind | * / All / Death Saves / Strength / Dexterity / Constitution / Intelligence / Wisdom / Charisma* |
+| Which skill checks are rolled blind |  |
+| Blind roll display | How rolls forced blind (by the settings above) appear to players. Hidden keeps the current behaviour (players see nothing); Obscured shows the roll card but replaces the result with ?? for players. *Hidden (players see nothing) / Obscured (card shown, result ??)* |
+| Really Hide private/blind/self-rolls | Display nothing to non-recipients for private/blind/self-rolls. Thanks to felix.mueller.86@web.de |
+| GM Sees all whispered messages | GM sees all whispered messages sent even if the game settings say the GM won't see them |
+| Players see who midi is waiting for | A player always sees a badge on their own row while midi waits for them, and clicking it brings their prompts to the front. With this on, players also see a badge in the player list on each player midi is waiting for, with the kind of prompt (reaction, saving throw, attack roll...) and how long it has waited. They can't answer for each other, and aren't told what the prompt is about. |
+
+### Exceptions and preview
+
+![Exceptions and preview](GettingStartedPics/settings/playersSee-exceptions.png)
+
+| Setting | Description |
+|---|---|
+| Friendly NPCs count as player characters | A friendly NPC's (a companion's, a hireling's) results are shown to players as a player character's are. An actor's flags.midi-qol.playersSeeAsPlayer (true or false) decides for that actor instead. |
+| View as a player | The latest cards as you see them and as a player sees them, redrawn as you change the settings. |
 
 ## Workflow tab
 
@@ -561,6 +638,28 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 | Dispel ends the whole spell | When Dispel Magic (or another effect that ends spells) ends a spell on one creature, the caster's Concentration on it ends too, ending it for every creature. Off: it ends on that creature only (Sage Advice SA183). |
 | Players control owned hidden tokens | Experimental - might work |
 
+## Generic Actions tab
+
+### Generic Actions
+
+![Generic actions](GettingStartedPics/settings/genericActions-genericActions.png)
+
+| Setting | Description |
+|---|---|
+| Generic actions | Hide, Search, Stabilize, Help, Grapple and Shove (and other modules' generic actions) on the Token HUD's Generic Actions button and to macros (MidiQOL.genericActions). |
+| Grapples made by | Automatic: CAT's grapple when CAT is active (with its own Escape), else midi's (dnd5e's Grappled status, Escape and Release generic actions, dragging). *Automatic / Midi-QOL / CAT* |
+| Where a creature can hide | A hide with a DC (midi's Hide, CPR's, a rule's) needs the creature unseen by every enemy, or behind three-quarters or total cover from it. A feature can widen that: flags.midi-qol.hide.dimLight (dim light or darkness is enough), flags.midi-qol.hide.behindLarger (a creature at least one size larger is enough), flags.midi-qol.hide.plainSight (anywhere, even in sight). A hide set from the Token HUD is never checked. *Enforced: a hide in the open fails / Reported to the GM: the hide goes ahead / Not checked* |
+| Skills a Search uses | The skills a creature can search with: the Search generic action offers these, and a Search item's check with another skill finds nothing. Each hidden thing also says which skills can find it (a hiding creature: Perception). |
+| The GM confirms what a Search finds | Before a Search reveals what it found (hiding creatures, secret doors, traps), the GM is asked. Off: revealed at once. |
+
+### Reach and sight
+
+![Reach and sight](GettingStartedPics/settings/genericActions-genericActionReach.png)
+
+How far each generic action reaches and whether the creature must see what it acts on, one row per action. When an
+action can be carried out in more than one way (the built-in way, the creature's own item, another module's), a second
+box chooses which.
+
 ## Concentration tab
 
 
@@ -654,12 +753,12 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 | Turn order HUD | The turn order across the screen in combat, alongside Foundry's combat tracker. *DAS HUD: initiative strip / None (Foundry's combat tracker)* |
 | Your HUDs and their settings |  |
 
-## Movement & Interactions tab
+## Movement tab
 
 
 ### Movement
 
-![Movement](GettingStartedPics/settings/interactions-movement.png)
+![Movement](GettingStartedPics/settings/movement-movement.png)
 
 | Setting | Description |
 |---|---|
@@ -669,44 +768,32 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 
 ### Opportunity attacks
 
-![Opportunity attacks](GettingStartedPics/settings/interactions-opportunityAttacks.png)
+![Opportunity attacks](GettingStartedPics/settings/movement-opportunityAttacks.png)
 
 | Setting | Description |
 |---|---|
 | Opportunity attacks | In combat, a creature leaving a hostile's reach by its own movement stops at the edge while the hostile is offered a melee attack as its reaction. Forced movement, teleports, Disengaged and flags.midi-qol.noOpportunityAttacks don't provoke. *Not offered / Offer the attack* |
 | Record Attacks of Opportunity | When an actor makes an attack and it is not their turn in the combat tracker - mark their reaction used *Do not check / Characters only / All actors* |
 
-### Interactions
-
-![Interactions](GettingStartedPics/settings/interactions-interactions.png)
-
-| Setting | Description |
-|---|---|
-| Interactions | Hide, Search, Stabilize, Help, Grapple and Shove (and other modules' interactions) on the Token HUD's Interactions button and to macros (MidiQOL.interactions). |
-| Grapples made by | Automatic: CAT's grapple when CAT is active (with its own Escape), else midi's (dnd5e's Grappled status, Escape and Release interactions, dragging). *Automatic / Midi-QOL / CAT* |
-| Where a creature can hide | A hide with a DC (midi's Hide, CPR's, a rule's) needs the creature unseen by every enemy, or behind three-quarters or total cover from it. A feature can widen that: flags.midi-qol.hide.dimLight (dim light or darkness is enough), flags.midi-qol.hide.behindLarger (a creature at least one size larger is enough), flags.midi-qol.hide.plainSight (anywhere, even in sight). A hide set from the Token HUD is never checked. *Enforced: a hide in the open fails / Reported to the GM: the hide goes ahead / Not checked* |
-| Skills a Search uses | The skills a creature can search with: the Search interaction offers these, and a Search item's check with another skill finds nothing. Each hidden thing also says which skills can find it (a hiding creature: Perception). |
-| The GM confirms what a Search finds | Before a Search reveals what it found (hiding creatures, secret doors, traps), the GM is asked. Off: revealed at once. |
-
 ### Click to attack
 
-![Click to attack](GettingStartedPics/settings/interactions-interactionReach.png)
+![Click to attack](GettingStartedPics/settings/movement-clickToAttack.png)
 
 | Setting | Description |
 |---|---|
-| Click to attack | Allow click to attack at this table (each player can turn it off for themselves in the Turn HUD window). Choose an attack, saving throw, damage or healing use in your HUD with no target (not an area or a self use), then click a token to target it (Esc or a right click cancels). Alt+click a token, with one of yours selected, attacks it with your last attack (else your equipped weapon). An Attack offer is added to a targeted creature's interactions. |
+| Click to attack | Allow click to attack at this table (each player can turn it off for themselves in the Turn HUD window). Choose an attack, saving throw, damage or healing use in your HUD with no target (not an area or a self use), then click a token to target it (Esc or a right click cancels). Alt+click a token, with one of yours selected, attacks it with your last attack (else your equipped weapon). An Attack offer is added to a targeted creature's generic actions. |
 
 ### Doors, locks, traps and objects
 
-![Doors, locks, traps and objects](GettingStartedPics/settings/interactions-clickToAttack.png)
+![Doors, locks, traps and objects](GettingStartedPics/settings/movement-objects.png)
 
 | Setting | Description |
 |---|---|
-| Free object interaction | Track the free object interaction: one each turn, a second costs the action. Interactions that use it (doors, picking up) come from Midi QOL World or another module. |
+| Free object interaction | Track the free object interaction: one each turn, a second costs the action. Generic actions that use it (doors, picking up) come from Midi QOL World or another module. |
 
 ### Tokens that overlap
 
-![Tokens that overlap](GettingStartedPics/settings/interactions-objects.png)
+![Tokens that overlap](GettingStartedPics/settings/movement-overlap.png)
 
 | Setting | Description |
 |---|---|
@@ -733,29 +820,7 @@ On dnd5e 6 midi's advantage and disadvantage sources (flanking, unseen/invisible
 | Show before and after optional bonus chat card | Display a chat card with the before and after roll when an optional bonus is applied |
 | Add Item/Activity Buttons | Add quick roll buttons (Info, Attack, Damage) to items and activities on character sheets |
 | Chat messages read at load | How many of the latest chat messages each client reads once when it loads, to find uses still waiting (held uses, saves). Older messages are not read. 0 reads none. |
-
-### Names and portraits
-
-![Names and portraits](GettingStartedPics/settings/chat-names.png)
-
-| Setting | Description |
-|---|---|
-| Chat cards use token name | Chat card titles and target names use the token name rather than the actor name |
-| Hide NPC names | The name players see for creatures with no player owner, on chat cards and the damage tray. Blank shows the real name. Hide NPC Names, when active, decides instead. |
 | Use Actor portrait in chat cards | For Actors of type character use the actor portrait instead of the token image in midi-qol chat cards |
-
-### Blind rolls
-
-![Blind rolls](GettingStartedPics/settings/chat-blind.png)
-
-| Setting | Description |
-|---|---|
-| Which ability checks are rolled blind |  |
-| Which ability saves are rolled blind |  |
-| Which skill checks are rolled blind |  |
-| Blind roll display | How rolls forced blind (by the settings above) appear to players. Hidden keeps the current behaviour (players see nothing); Obscured shows the roll card but replaces the result with ?? for players. *Hidden (players see nothing) / Obscured (card shown, result ??)* |
-| Really Hide private/blind/self-rolls | Display nothing to non-recipients for private/blind/self-rolls. Thanks to felix.mueller.86@web.de |
-| GM Sees all whispered messages | GM sees all whispered messages sent even if the game settings say the GM won't see them |
 
 ### Sounds and visuals
 

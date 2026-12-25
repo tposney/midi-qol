@@ -507,3 +507,28 @@ more prominent than today's Interactions tab (their own tab, or a place in Mecha
 - **Identifier lookups** (`identifiedItems`, `effectSource.ts` `itemIdentifier`) fall back to the slugged name for an
   item with no stored identifier. `services/interactions/registry.ts` `ownChecks` was left alone on purpose (a
   hand-made "Hide" would start matching `hide`): to decide in stage 3.
+
+### Stage 5 done (2026-12-25, not committed when written)
+
+The rename, by the user's choices: code name `genericActions`; one word everywhere, Midi QOL World's entries included;
+the settings on their own tab, moved forward.
+
+- **midi-next**: `services/genericActions/` (was `services/interactions/`), `MidiQOL.genericActions`, the services
+  `genericActionReach` / `genericActionAccess` / `genericActionTarget`, the hooks `midi-qol.genericAction` and
+  `midi-qol.genericActionTargetChanged`, the config setting `genericActions`, the world settings `genericActionReach`
+  and `genericActionProviders`, lang keys `midi-qol.GenericActions.*`. `MIDI_API_VERSION` was not raised (2.0.0,
+  unreleased).
+- **Settings window**: the old Movement & Interactions tab is two tabs. *Generic Actions* comes straight after Rules
+  (the switch, Grapple / Hide / Search settings, how each action is carried out, reach and sight); *Movement* keeps
+  movement, opportunity attacks, click to attack, the free object interaction and overlapping tokens. Changed in
+  `tools/settings-layout/layout.py` and `table.json`, never in the generated files.
+- **Not renamed**: the rules' free object interaction (`objectInteractions`, the economy's `objectInteraction`
+  counter), World's stored `interactable` record, core's own names.
+- **Stored settings**: `tools/world-generic-actions.js`, run once per world with the renamed midi loaded (lists by
+  default; `globalThis.__dryRun = false` converts). Run on quench-test (:30005). tp-game-v5 needs it when the rename is
+  staged there.
+- **Other repos**: Midi QOL World (`src/genericActions/`, strings, README), DAS HUD (the model's `genericActions`), both
+  test modules (166, 167, 198 renamed), Content's batch 212, the setup wizard's README, the wiki.
+- **Open**: the settings pictures in `GettingStartedPics/settings/` were renamed to the new tab ids but still show the
+  old tab; French strings for the renamed keys are the old translations; DAS HUD has two failing unit tests about its
+  manifest addresses that are not from this work.

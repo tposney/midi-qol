@@ -7,7 +7,7 @@ import { applyTokenDamage, updateUserTargets } from "../../utils.js";
 import { takenByType } from "../../damage/application.js";
 import { TokenDocumentSet } from "../tokenDocumentSet.js";
 import { tokenFor } from "../tokenResolver.js";
-import { insideOf } from "../../services/interactions/carried.js";
+import { insideOf } from "../../services/genericActions/carried.js";
 import { offerCastReactions } from "./castReactions.js";
 import { Workflow } from "../../Workflow.js";
 import type { Activity } from "../../../globals.js";
@@ -310,7 +310,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
       if (!actor) warnOnce(found.entry.id, `"source" at ${run.eventId}: the event has no source`);
       return actor ? [actor as Actor.Implementation] : [];
     }
-    // The creatures inside the entry's creature (swallowed, engulfed: interactions/carried.ts)
+    // The creatures inside the entry's creature (swallowed, engulfed: genericActions/carried.ts)
     case "inside": {
       const token = tokenFor(found.actor ?? context.actor);
       return token ? insideOf(token).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];

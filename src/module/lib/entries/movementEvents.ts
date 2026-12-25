@@ -3,7 +3,7 @@ import { addRollNoteMove } from "./rollNotes.js";
 import { doReactions } from "../../utils.js";
 import { forcedMovement, type Point } from "../../services/forcedMovement/service.js";
 import { isForcedAction } from "../../services/economy/movement.js";
-import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/interactions/carried.js";
+import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/genericActions/carried.js";
 import { spacesEntered, type Rect } from "../spaceEntry.js";
 import { collectEntries, eventSource, keepRoll, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
@@ -30,7 +30,7 @@ import { effectSourceActor } from "../effectSource.js";
  *   teleports; near entries hear it): event.travelled, event.cost, event.movementAction, event.from, event.to. In a running combat its reaction items
  *   with `reaction === "isMoved"` are then offered (the reactionmoved trigger, the same event as `event`).
  * - `{ type: "move", place: "inside" | "beside", from?, to? }`: the subjects put centred in `from`'s space, or on the nearest
- *   free space next to it (services/interactions/carried.ts), at once and through anything.
+ *   free space next to it (services/genericActions/carried.ts), at once and through anything.
  * - `{ type: "move", place: "outside", to? }`: the creatures partly in the use's area (not fully contained: some of their
  *   spaces in it), or `to`, put on the nearest unoccupied space wholly outside it (Protective Field).
  * - `{ type: "opportunityAttack" }`: the bearer is offered its melee attacks against the source (the mover) as its reaction.
@@ -226,7 +226,7 @@ async function moveAction(run: ActionRun) {
 
 /**
  * One creature's reaction offered against another: its melee attacks at it and its reaction items for an opportunity
- * (the rule action, a world interaction it may punish: a failed pickpocket). The usual checks: incapacitated, reaction
+ * (the rule action, a world generic action it may punish: a failed pickpocket). The usual checks: incapacitated, reaction
  * used, its owner's reaction setting.
  */
 export async function offerOpportunity(reactor: TokenDocument.Implementation, against: TokenDocument.Implementation, cause?: string): Promise<{ taken: boolean, name?: string }> {

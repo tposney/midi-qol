@@ -40,7 +40,7 @@ export interface PerceptionProvider {
   imprecise?(modeId: string): boolean | undefined;
   /**
    * Whether the observer could see any of the points (a place, not a token: nothing there is tested, so a hiding or
-   * invisible creature at it doesn't matter): walls, darkness it can't see through, its sight modes. Interactions ask
+   * invisible creature at it doesn't matter): walls, darkness it can't see through, its sight modes. Generic actions ask
    * it for their sight rule (a door, a chest, where a hidden creature is), Search included.
    */
   seesPoints?(observer: TokenDocument.Implementation, points: ScenePoint[]): boolean | undefined;

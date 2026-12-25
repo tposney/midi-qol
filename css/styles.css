@@ -2732,20 +2732,20 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-player-settings .midi-qol-ps-cell select, .midi-qol-player-settings .midi-qol-ps-cell input[type="text"], .midi-qol-player-settings .midi-qol-ps-cell range-picker { width: 100%; min-width: 0; }
 .midi-qol-player-settings .midi-qol-ps-cell range-picker input[type="number"] { flex: 0 0 3rem; }
 
-/* M9: the Midi QOL Interactions section of a placeable's config (services/interactions/configSection.ts) */
-.midi-qol-interactions .midi-qol-part-toggles { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
-.midi-qol-interactions .midi-qol-part-toggles label.checkbox { display: flex; align-items: center; gap: 0.25rem; }
-.midi-qol-interactions fieldset.midi-qol-part { border: none; border-top: 1px solid var(--color-border, #7a7971); margin: 0.25rem 0 0; padding: 0.25rem 0 0; }
-.midi-qol-interactions fieldset.midi-qol-part[hidden], .midi-qol-interactions .form-group[hidden] { display: none; }
-.midi-qol-interactions .midi-qol-compact .form-fields { flex-wrap: wrap; gap: 0.25rem 0.75rem; justify-content: flex-start; }
-.midi-qol-interactions .midi-qol-cell { display: flex; align-items: center; gap: 0.25rem; }
-.midi-qol-interactions .midi-qol-cell input[type="number"] { width: 3.5rem; flex: none; }
-.midi-qol-interactions details > summary { cursor: pointer; margin: 0.25rem 0; }
-.midi-qol-interactions .midi-qol-status { display: flex; align-items: center; gap: 0.5rem; }
-.midi-qol-interactions fieldset.midi-qol-part > legend { font-size: var(--font-size-13, 0.8125rem); padding: 0 0.25rem; }
+/* M9: the Midi QOL Generic Actions section of a placeable's config (services/genericActions/configSection.ts) */
+.midi-qol-generic-actions .midi-qol-part-toggles { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.midi-qol-generic-actions .midi-qol-part-toggles label.checkbox { display: flex; align-items: center; gap: 0.25rem; }
+.midi-qol-generic-actions fieldset.midi-qol-part { border: none; border-top: 1px solid var(--color-border, #7a7971); margin: 0.25rem 0 0; padding: 0.25rem 0 0; }
+.midi-qol-generic-actions fieldset.midi-qol-part[hidden], .midi-qol-generic-actions .form-group[hidden] { display: none; }
+.midi-qol-generic-actions .midi-qol-compact .form-fields { flex-wrap: wrap; gap: 0.25rem 0.75rem; justify-content: flex-start; }
+.midi-qol-generic-actions .midi-qol-cell { display: flex; align-items: center; gap: 0.25rem; }
+.midi-qol-generic-actions .midi-qol-cell input[type="number"] { width: 3.5rem; flex: none; }
+.midi-qol-generic-actions details > summary { cursor: pointer; margin: 0.25rem 0; }
+.midi-qol-generic-actions .midi-qol-status { display: flex; align-items: center; gap: 0.5rem; }
+.midi-qol-generic-actions fieldset.midi-qol-part > legend { font-size: var(--font-size-13, 0.8125rem); padding: 0 0.25rem; }
 /* The tabs and Save stay put; the panel between them scrolls once the window reaches the screen's height */
 .midi-qol-object-settings .window-content { display: flex; flex-direction: column; }
-.midi-qol-object-settings section.midi-qol-interactions { flex: 1; min-height: 0; }
+.midi-qol-object-settings section.midi-qol-generic-actions { flex: 1; min-height: 0; }
 .midi-qol-object-settings .midi-qol-part-tabs, .midi-qol-object-settings .form-footer { flex: none; }
 /* A tab and its "in use" tick never split; tabs that don't fit go to a second row */
 .midi-qol-object-settings .midi-qol-part-tabs { margin-bottom: 0.5rem; flex-wrap: wrap; row-gap: 0.25rem; }
@@ -2757,7 +2757,7 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 .midi-qol-object-settings fieldset.midi-qol-part { border-top: none; min-width: 0; }
 .midi-qol-object-settings-row .form-fields { justify-content: flex-start; gap: 0.5rem; }
 .midi-qol-object-settings-row .form-fields button { flex: none; width: auto; }
-:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-interaction-reach tr.midi-qol-reach-section > th { text-align: left; padding-top: 0.6rem; border-bottom: 1px solid var(--color-border-light-2, #999); }
+:is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-generic-action-reach tr.midi-qol-reach-section > th { text-align: left; padding-top: 0.6rem; border-bottom: 1px solid var(--color-border-light-2, #999); }
 /* A reach row on one line; the feet box only for a range in feet */
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range { display: flex; gap: 0.4rem; align-items: center; }
 :is(#midi-qol-settings, #midi-qol-authoring) .midi-qol-reach-range > select { width: max-content; }

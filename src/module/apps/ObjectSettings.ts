@@ -1,9 +1,9 @@
 import { i18n } from "../../midi-qol.js";
 import { rulesTabFor } from "./rulesSummary.js";
-import { clearFields, configPartsFor, isOwnSheet, type ConfigPart } from "../services/interactions/configSection.js";
+import { clearFields, configPartsFor, isOwnSheet, type ConfigPart } from "../services/genericActions/configSection.js";
 
 /*
- * A document's Midi QOL Interactions settings (configSection.ts): a tab per registered part, each with its "Use"
+ * A document's Midi QOL Generic Actions settings (configSection.ts): a tab per registered part, each with its "Use"
  * checkbox, saved to the document by the window's own Save. Opened from the button midi adds to the document's config
  * (or a part's own way in: an item's first rule, from its sheet's header menu).
  */
@@ -49,7 +49,7 @@ export class ObjectSettings extends ApplicationV2 {
   get title(): string {
     const doc = this.document as Settable & { documentName?: string };
     const name = doc.name || i18n(`DOCUMENT.${doc.documentName ?? ""}`);
-    return `${i18n("midi-qol.Interactions.Config.legend")}: ${name}`;
+    return `${i18n("midi-qol.GenericActions.Config.legend")}: ${name}`;
   }
 
   async _renderHTML(): Promise<HTMLElement> {
@@ -69,8 +69,8 @@ export class ObjectSettings extends ApplicationV2 {
     const nav = document.createElement("nav");
     nav.className = "sheet-tabs tabs midi-qol-part-tabs";
     const section = document.createElement("section");
-    section.className = "midi-qol-interactions scrollable";
-    section.dataset.midiInteractions = "true";
+    section.className = "midi-qol-generic-actions scrollable";
+    section.dataset.midiGenericActions = "true";
     const panels = new Map<string, HTMLElement>();
     const show = (id: string) => {
       this.#tab = id;
@@ -105,7 +105,7 @@ export class ObjectSettings extends ApplicationV2 {
         link.classList.toggle("midi-qol-part-on", box.checked);
         if (!box.checked) clearFields(fieldset);
       });
-      use.append(box, document.createTextNode(` ${i18n("midi-qol.Interactions.Config.use").replace("{part}", part.label)}`));
+      use.append(box, document.createTextNode(` ${i18n("midi-qol.GenericActions.Config.use").replace("{part}", part.label)}`));
       if (part.hint) panel.append(Object.assign(document.createElement("p"), { className: "hint", textContent: part.hint }));
       if (part.toggle !== false) panel.prepend(use);
       else fieldset.hidden = false;
@@ -126,9 +126,9 @@ export class ObjectSettings extends ApplicationV2 {
 
   _replaceHTML(result: HTMLElement, content: HTMLElement) {
     // Drawn again (a document changed): the panel stays where the reader had scrolled it
-    const scrolled = content.querySelector<HTMLElement>("section.midi-qol-interactions")?.scrollTop ?? 0;
+    const scrolled = content.querySelector<HTMLElement>("section.midi-qol-generic-actions")?.scrollTop ?? 0;
     content.replaceChildren(...Array.from(result.childNodes));
-    const section = content.querySelector<HTMLElement>("section.midi-qol-interactions");
+    const section = content.querySelector<HTMLElement>("section.midi-qol-generic-actions");
     if (section) section.scrollTop = scrolled;
   }
 
@@ -198,12 +198,12 @@ function onRenderDocumentSheet(app: { document?: unknown }, html: HTMLElement) {
   row.className = "form-group midi-qol-object-settings-row";
   row.dataset.midiObjectSettings = "true";
   const label = document.createElement("label");
-  label.textContent = i18n("midi-qol.Interactions.Config.legend");
+  label.textContent = i18n("midi-qol.GenericActions.Config.legend");
   const fields = document.createElement("div");
   fields.className = "form-fields";
   const button = document.createElement("button");
   button.type = "button";
-  button.innerHTML = `<i class="fa-solid fa-sliders"></i> ${i18n("midi-qol.Interactions.Config.open")}`;
+  button.innerHTML = `<i class="fa-solid fa-sliders"></i> ${i18n("midi-qol.GenericActions.Config.open")}`;
   button.addEventListener("click", event => { event.preventDefault(); ObjectSettings.open(doc); });
   const inUse = document.createElement("span");
   inUse.className = "hint";

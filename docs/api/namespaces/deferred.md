@@ -4,7 +4,7 @@
 
 Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them
 
-Defined in `midi-qol.ts:615`
+Defined in `midi-qol.ts:620`
 
 ## Index
 
@@ -76,7 +76,7 @@ matches(trigger: DeferredTrigger, readier: TokenDocument.Implementation, subject
 
 **Returns** `boolean`
 
-Defined in `module/lib/deferredTriggers.ts:76`
+Defined in `module/lib/deferredTriggers.ts:77`
 
 ### offer
 
@@ -97,7 +97,7 @@ Ask the readier's owner whether to release now; released at the creature (or the
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/deferredTriggers.ts:120`
+Defined in `module/lib/deferredTriggers.ts:115`
 
 ### readier
 
@@ -115,7 +115,7 @@ The readier's token: its card's speaker, else the actor's
 
 **Returns** `TokenDocument.Implementation | undefined`
 
-Defined in `module/lib/deferredTriggers.ts:70`
+Defined in `module/lib/deferredTriggers.ts:71`
 
 ### ready
 
@@ -165,4 +165,4 @@ watchesTriggers: boolean
 
 A provider watches readied uses' triggers (the deferredTriggers service: midi's by default)
 
-Defined in `midi-qol.ts:618`
+Defined in `midi-qol.ts:623`

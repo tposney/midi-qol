@@ -8019,7 +8019,7 @@ type WorkflowConstructorOptions = InexactPartial<{
 // `workflowOptions`
 export type WorkflowOptions = InexactPartial<{
   advantage: boolean;
-  /** The generic action this use carries out (an interaction's id): its result is the action's to apply, not the item's rule's */
+  /** The generic action this use carries out (a generic action's id): its result is the action's to apply, not the item's rule's */
   genericAction: string;
   /** The use is already paid for (the action it carries out was a rule's `act`): it costs no action, bonus action or reaction */
   costPaid: boolean;

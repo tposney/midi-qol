@@ -13,7 +13,7 @@ import { skillTooltip } from "./outOfCombat.js";
 
 /*
  * midi's hub: where a creature's turn is run from, for players and (for the selected NPC) the GM. It only displays and
- * launches: it reads the turn model, and every button goes through `activity.use` or an interaction, so other modules'
+ * launches: it reads the turn model, and every button goes through `activity.use` or a generic action, so other modules'
  * hooks fire as for any use. Its parts are sections (sections.ts). Docked at the bottom (a HUD provider replacing the
  * hotbar) or popped out as a window (a user flag).
  */

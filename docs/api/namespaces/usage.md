@@ -4,7 +4,7 @@
 
 What using an activity spends, chosen without dnd5e's dialog: its slot options as dnd5e offers them, dnd5e's usage config for one, spent by dnd5e (lib/usage.ts)
 
-Defined in `midi-qol.ts:456`
+Defined in `midi-qol.ts:461`
 
 ## Index
 

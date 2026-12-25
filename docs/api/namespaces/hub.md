@@ -4,7 +4,7 @@
 
 midi's hub, the HUD a creature's turn is run from: its sections, showing it for a token, whether it runs, docked or popped out
 
-Defined in `module/apps/hub/setup.ts:125`
+Defined in `module/apps/hub/setup.ts:136`
 
 ## Namespaces
 
@@ -33,7 +33,7 @@ The hub runs for this user (chosen as their combat HUD and shown)
 
 **Returns** `boolean`
 
-Defined in `module/apps/hub/setup.ts:18`
+Defined in `module/apps/hub/setup.ts:19`
 
 ### show
 
@@ -51,7 +51,7 @@ show(token?: TokenDocument.Implementation): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/apps/hub/setup.ts:127`
+Defined in `module/apps/hub/setup.ts:138`
 
 ### switchMode
 
@@ -63,7 +63,7 @@ switchMode(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/apps/hub/setup.ts:129`
+Defined in `module/apps/hub/setup.ts:140`
 
 ### validTargets
 

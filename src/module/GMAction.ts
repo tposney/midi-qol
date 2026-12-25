@@ -2330,7 +2330,7 @@ async function _applyDamageToActor(data: { actorUuid: string, damages: { value: 
   await (actor as unknown as { applyDamage?(d: object[]): Promise<unknown> } | null)?.applyDamage?.(data.damages);
 }
 
-/** Several tokens of one scene moved in one update (a grappler and the creature it drags: interactions/grapple.ts) */
+/** Several tokens of one scene moved in one update (a grappler and the creature it drags: genericActions/grapple.ts) */
 async function _moveTokensTogether(data: { sceneUuid: string, instructions: Record<string, object>, options?: object }): Promise<Record<string, boolean> | undefined> {
   const scene = fromUuidSync(data.sceneUuid) as Scene.Implementation | null;
   if (!scene) return undefined;

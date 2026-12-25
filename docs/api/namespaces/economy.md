@@ -31,7 +31,7 @@ Defined in `module/services/economy/api.ts:15`
 | [kinds](#kinds) | Every budget kind: midi's three, then the registered ones; given an actor, whether each is tracked for it |
 | [ledger](#ledger) | The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledger) |
 | [maxCastLevel](#maxcastlevel) | The highest level the actor has a slot left for (pact slots too); 0 for none |
-| [movement](#movement) | The token's movement this turn, while its combat is running (none outside combat: Foundry records no history) |
+| [movement](#movement) | The token's movement this turn, from the movement service (midi's: while its combat is running) |
 | [openAttacks](#openattacks) | The creature's open attacks, in the order they pay: a Multiattack's plan, granted attacks, then the Attack action's |
 | [policy](#policy) | The actor's economy policy for a budget kind: from Enforce actions / reactions / bonus actions |
 | [refund](#refund) | Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the window closed at none |
@@ -83,7 +83,7 @@ The Attack action's attacks: flags.midi-qol.actions.attacksMax (a number from 1;
 
 **Returns** `number`
 
-Defined in `module/services/economy/cost.ts:81`
+Defined in `module/services/economy/cost.ts:82`
 
 ### budget
 
@@ -102,7 +102,7 @@ A kind's budget for an actor (or a token's actor)
 
 **Returns** `BudgetState`
 
-Defined in `module/services/economy/ledger.ts:219`
+Defined in `module/services/economy/ledger.ts:227`
 
 ### checkMovement
 
@@ -122,7 +122,7 @@ A move checked against the budget: free (not counted), within it, or past it (wa
 
 **Returns** `MoveVerdict`
 
-Defined in `module/services/economy/movement.ts:141`
+Defined in `module/services/economy/movement.ts:183`
 
 ### cost
 
@@ -141,7 +141,7 @@ What `activity` costs `actor` (MidiQOL.economy.cost)
 
 **Returns** `UseCost`
 
-Defined in `module/services/economy/cost.ts:58`
+Defined in `module/services/economy/cost.ts:59`
 
 ### grantAttacks
 
@@ -160,7 +160,7 @@ grantAttacks(actor: Actor.Implementation, grant: AttackGrant): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/cost.ts:118`
+Defined in `module/services/economy/cost.ts:119`
 
 ### grantedAttacks
 
@@ -178,7 +178,7 @@ The granted attacks open on the actor's windows
 
 **Returns** `(AttackGrant & { key: string })[]`
 
-Defined in `module/services/economy/cost.ts:129`
+Defined in `module/services/economy/cost.ts:130`
 
 ### isDisengaged
 
@@ -196,7 +196,7 @@ Disengaged: midi's status, or Gambit's Premades' flag (CPR's Disengage items set
 
 **Returns** `boolean`
 
-Defined in `module/services/economy/movement.ts:88`
+Defined in `module/services/economy/movement.ts:130`
 
 ### isForcedAction
 
@@ -215,7 +215,7 @@ Forced movement, in dnd5e's form: a movement action that uses none of the creatu
 
 **Returns** `boolean`
 
-Defined in `module/services/economy/movement.ts:112`
+Defined in `module/services/economy/movement.ts:154`
 
 ### issues
 
@@ -252,7 +252,7 @@ Every budget kind: midi's three, then the registered ones; given an actor, wheth
 
 **Returns** `{ id: BudgetKindId, label: string, img?: string, core: boolean, tracked?: boolean }[]`
 
-Defined in `module/services/economy/ledger.ts:92`
+Defined in `module/services/economy/ledger.ts:93`
 
 ### ledger
 
@@ -270,7 +270,7 @@ The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledg
 
 **Returns** `Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>`
 
-Defined in `module/services/economy/ledger.ts:238`
+Defined in `module/services/economy/ledger.ts:248`
 
 ### maxCastLevel
 
@@ -288,25 +288,26 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4432`
+Defined in `module/utils.ts:4471`
 
 ### movement
 
 ```ts
-movement(ref: MovementRef): MovementState | undefined
+movement(ref: MovementRef, action?: string): MovementState | undefined
 ```
 
-The token's movement this turn, while its combat is running (none outside combat: Foundry records no history)
+The token's movement this turn, from the movement service (midi's: while its combat is running)
 
 **Parameters**
 
 | Name | Type | Description |
 |---|---|---|
 | `ref` | `MovementRef` | the token, or an actor for its token |
+| `action?` | `string` | the movement action (default: the token's) |
 
 **Returns** `MovementState | undefined`
 
-Defined in `module/services/economy/movement.ts:48`
+Defined in `module/services/economy/movement.ts:99`
 
 ### openAttacks
 
@@ -362,7 +363,7 @@ Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the win
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:313`
+Defined in `module/services/economy/ledger.ts:323`
 
 ### registerKind
 
@@ -380,7 +381,7 @@ Adds a budget kind (MidiQOL.economy.registerKind); returns its removal
 
 **Returns** `() => void`
 
-Defined in `module/services/economy/ledger.ts:77`
+Defined in `module/services/economy/ledger.ts:78`
 
 ### reset
 
@@ -399,7 +400,7 @@ Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(acto
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:333`
+Defined in `module/services/economy/ledger.ts:343`
 
 ### spellSlots
 
@@ -417,7 +418,7 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4419`
+Defined in `module/utils.ts:4458`
 
 ### spend
 
@@ -437,7 +438,7 @@ Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `co
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:274`
+Defined in `module/services/economy/ledger.ts:284`
 
 ### standUp
 
@@ -473,7 +474,7 @@ A Dash taken: counted on the turn window and the Dashing status set
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/movement.ts:70`
+Defined in `module/services/economy/movement.ts:112`
 
 ### takeDisengage
 
@@ -491,7 +492,7 @@ A Disengage taken: the Disengaged status until the turn's end
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/movement.ts:80`
+Defined in `module/services/economy/movement.ts:122`
 
 ### usableNow
 

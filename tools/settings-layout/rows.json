@@ -698,7 +698,7 @@
    "dtype": "String"
   },
   "enforceMovement": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.EnforceMovement.Name",
    "hint": "midi-qol.EnforceMovement.Hint",
    "control": "select",
@@ -708,7 +708,7 @@
    "dtype": "String"
   },
   "proneStanding": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.ProneStanding.Name",
    "hint": "midi-qol.ProneStanding.Hint",
    "control": "select",
@@ -718,7 +718,7 @@
    "dtype": "String"
   },
   "forcedMovementProvider": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.ForcedMovementProvider.Name",
    "hint": "midi-qol.ForcedMovementProvider.Hint",
    "control": "select",
@@ -728,7 +728,7 @@
    "dtype": "String"
   },
   "opportunityAttacks": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.OpportunityAttacks.Name",
    "hint": "midi-qol.OpportunityAttacks.Hint",
    "control": "select",
@@ -737,15 +737,15 @@
    "localize": true,
    "dtype": "String"
   },
-  "interactions": {
-   "tab": "interactions",
-   "label": "midi-qol.InteractionsSetting.Name",
-   "hint": "midi-qol.InteractionsSetting.Hint",
+  "genericActions": {
+   "tab": "genericActions",
+   "label": "midi-qol.GenericActionsSetting.Name",
+   "hint": "midi-qol.GenericActionsSetting.Hint",
    "control": "checkbox",
    "dtype": "Boolean"
   },
   "grappleProvider": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.GrappleProvider.Name",
    "hint": "midi-qol.GrappleProvider.Hint",
    "control": "select",
@@ -755,14 +755,14 @@
    "dtype": "String"
   },
   "clickToAttack": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.ClickToAttack.Name",
    "hint": "midi-qol.ClickToAttack.Hint",
    "control": "checkbox",
    "dtype": "Boolean"
   },
   "objectInteractions": {
-   "tab": "interactions",
+   "tab": "genericActions",
    "label": "midi-qol.ObjectInteractions.Name",
    "hint": "midi-qol.ObjectInteractions.Hint",
    "control": "checkbox",
@@ -1383,12 +1383,12 @@
    "html": "<div class=\"form-group\">\n      <label>DND5E {{{localize \"SETTINGS.DND5E.VISIBILITY.Challenge.Name\"}}}</label>\n      <select name=\"dnd5eChallengeVisibility\" data-dtype=\"String\">\n        {{selectOptions challengeVisibilityOptions selected=challengeVisibilityValue localize=true}}\n      </select>\n      <div class=\"notes midi-qol-faint\">{{{localize \"SETTINGS.DND5E.VISIBILITY.Challenge.Hint\"}}}</div>\n    </div>"
   },
   {
-   "tab": "interactions",
+   "tab": "genericActions",
    "names": [],
    "html": "<div class=\"form-group\">\n            <label>{{label}}</label>\n            <select name=\"{{name}}\" data-dtype=\"String\">\n                {{selectOptions choices selected=selected}}\n            </select>\n            <div class=\"notes midi-qol-faint\">{{hint}}</div>\n        </div>"
   },
   {
-   "tab": "interactions",
+   "tab": "genericActions",
    "names": [],
    "html": "<div class=\"form-group\">\n            <label>{{localize \"midi-qol.Hud.PlayersChoose\"}}</label>\n            <div class=\"form-fields\"><button type=\"button\" data-midi-open-turnhud><i class=\"fa-solid fa-table-cells\"></i> {{localize \"midi-qol.Hud.OpenWindow\"}}</button></div>\n        </div>"
   },

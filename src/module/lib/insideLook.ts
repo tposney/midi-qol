@@ -1,8 +1,8 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { insideWhom } from "../services/interactions/carried.js";
+import { insideWhom } from "../services/genericActions/carried.js";
 
 /*
- * How a creature inside another (swallowed, engulfed: services/interactions/carried.ts) is drawn. Only how the token
+ * How a creature inside another (swallowed, engulfed: services/genericActions/carried.ts) is drawn. Only how the token
  * is drawn on each client, nothing stored, so it follows being inside and ends with it:
  *  - users who don't own it don't see its token (it is in the creature's belly: nobody outside targets it);
  *  - its owner and the GM see it (world setting insideGhost) small and faded over the creature it is in, else as it is.
@@ -53,7 +53,7 @@ export function registerInsideLookSetting() {
   game.settings?.register(MODULE_ID, "insideGhost", {
     name: i18n("midi-qol.InsideGhost.Name"),
     hint: i18n("midi-qol.InsideGhost.Hint"),
-    // The table's, in midi's settings panel (Movement & Interactions)
+    // The table's, in midi's settings panel (Movement)
     scope: "world",
     config: false,
     type: Boolean,

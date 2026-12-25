@@ -6,7 +6,7 @@ Kept at the top level as well as in apps: users are told to open it as MidiQOL.T
 
 Extends `HandlebarsApplicationMixin(ApplicationV2)`: only its own members are listed here.
 
-Defined in `module/apps/TroubleShooter.ts:30`
+Defined in `module/apps/TroubleShooter.ts:29`
 
 ## Index
 
@@ -51,7 +51,7 @@ static data: TroubleShooterData
 
 *No comment in the source.*
 
-Defined in `module/apps/TroubleShooter.ts:34`
+Defined in `module/apps/TroubleShooter.ts:33`
 
 ### static DEFAULT_OPTIONS
 
@@ -61,7 +61,7 @@ static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions
 
 *No comment in the source.*
 
-Defined in `module/apps/TroubleShooter.ts:56`
+Defined in `module/apps/TroubleShooter.ts:55`
 
 ### static errors
 
@@ -71,7 +71,7 @@ static errors: { timestamp: number, timeString: string, error: any, message: str
 
 *No comment in the source.*
 
-Defined in `module/apps/TroubleShooter.ts:31`
+Defined in `module/apps/TroubleShooter.ts:30`
 
 ### static MAX_ERRORS
 
@@ -81,7 +81,7 @@ static MAX_ERRORS: number
 
 *No comment in the source.*
 
-Defined in `module/apps/TroubleShooter.ts:32`
+Defined in `module/apps/TroubleShooter.ts:31`
 
 ### static PARTS
 
@@ -91,7 +91,7 @@ static PARTS: { tabs: { template: string; }; summary: { template: string; }; com
 
 *No comment in the source.*
 
-Defined in `module/apps/TroubleShooter.ts:83`
+Defined in `module/apps/TroubleShooter.ts:82`
 
 ### nextFixerId
 
@@ -101,7 +101,7 @@ nextFixerId: number
 
 *No comment in the source.*
 
-Defined in `module/apps/TroubleShooter.ts:40`
+Defined in `module/apps/TroubleShooter.ts:39`
 
 ### tabGroups
 
@@ -111,7 +111,7 @@ tabGroups: { sheet: string; }
 
 If this Application uses tabbed navigation groups, this mapping is updated whenever the changeTab method is called. Reports the active tab for each group, with a value of `null` indicating no tab is active. Subclasses may override this property to define default tabs for each group.
 
-Defined in `module/apps/TroubleShooter.ts:94`
+Defined in `module/apps/TroubleShooter.ts:93`
 
 ## Methods
 
@@ -131,7 +131,7 @@ checkAutoAnimations(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:978`
+Defined in `module/apps/TroubleShooter.ts:977`
 
 ### static checkCommonProblems
 
@@ -149,7 +149,7 @@ checkCommonProblems(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:911`
+Defined in `module/apps/TroubleShooter.ts:910`
 
 ### static checkConcentrationStatusEffects
 
@@ -167,7 +167,7 @@ checkConcentrationStatusEffects(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:697`
+Defined in `module/apps/TroubleShooter.ts:696`
 
 ### static checkInvalidMidiMessages
 
@@ -185,7 +185,7 @@ Chat messages of midi's types that fail their data model (a stored shape no long
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:930`
+Defined in `module/apps/TroubleShooter.ts:929`
 
 ### static checkItemMacro
 
@@ -203,7 +203,7 @@ checkItemMacro(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:872`
+Defined in `module/apps/TroubleShooter.ts:871`
 
 ### static checkMidiCoverSettings
 
@@ -221,7 +221,7 @@ checkMidiCoverSettings(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:730`
+Defined in `module/apps/TroubleShooter.ts:729`
 
 ### static checkMidiSaveSettings
 
@@ -239,7 +239,7 @@ checkMidiSaveSettings(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:812`
+Defined in `module/apps/TroubleShooter.ts:811`
 
 ### static checkNoActorTokens
 
@@ -257,7 +257,7 @@ checkNoActorTokens(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:981`
+Defined in `module/apps/TroubleShooter.ts:980`
 
 ### static checkRollBonusPrompts
 
@@ -275,7 +275,7 @@ CAT prompts for its own optional bonuses unless it offers them through midi's ro
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:717`
+Defined in `module/apps/TroubleShooter.ts:716`
 
 ### static checkRulesText
 
@@ -293,7 +293,7 @@ checkRulesText(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:954`
+Defined in `module/apps/TroubleShooter.ts:953`
 
 ### static checkVolumetricTemplates
 
@@ -311,7 +311,7 @@ checkVolumetricTemplates(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:895`
+Defined in `module/apps/TroubleShooter.ts:894`
 
 ### static checkWalledTemplates
 
@@ -329,7 +329,7 @@ checkWalledTemplates(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:824`
+Defined in `module/apps/TroubleShooter.ts:823`
 
 ### static clearErrors
 
@@ -341,7 +341,7 @@ clearErrors(): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:110`
+Defined in `module/apps/TroubleShooter.ts:109`
 
 ### static collectTroubleShooterData
 
@@ -353,7 +353,7 @@ collectTroubleShooterData(): TroubleShooterData
 
 **Returns** `TroubleShooterData`
 
-Defined in `module/apps/TroubleShooter.ts:379`
+Defined in `module/apps/TroubleShooter.ts:378`
 
 ### static exportTroubleShooterData
 
@@ -365,7 +365,7 @@ exportTroubleShooterData(): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:116`
+Defined in `module/apps/TroubleShooter.ts:115`
 
 ### static getDetailedSettings
 
@@ -383,7 +383,7 @@ getDetailedSettings(moduleId: string): any
 
 **Returns** `any`
 
-Defined in `module/apps/TroubleShooter.ts:149`
+Defined in `module/apps/TroubleShooter.ts:148`
 
 ### static importTroubleShooterDataFromJSONDialog
 
@@ -395,7 +395,7 @@ importTroubleShooterDataFromJSONDialog(): Promise<boolean>
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/apps/TroubleShooter.ts:121`
+Defined in `module/apps/TroubleShooter.ts:120`
 
 ### static logErrors
 
@@ -407,7 +407,7 @@ logErrors(): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:113`
+Defined in `module/apps/TroubleShooter.ts:112`
 
 ### static recordError
 
@@ -426,7 +426,7 @@ recordError(err: any, message?: string | undefined): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:98`
+Defined in `module/apps/TroubleShooter.ts:97`
 
 ### static troubleShooter
 
@@ -444,7 +444,7 @@ troubleShooter(app: any): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/apps/TroubleShooter.ts:161`
+Defined in `module/apps/TroubleShooter.ts:160`
 
 ### overWriteMidiSettings
 
@@ -456,4 +456,4 @@ overWriteMidiSettings(): Promise<boolean>
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/apps/TroubleShooter.ts:256`
+Defined in `module/apps/TroubleShooter.ts:255`

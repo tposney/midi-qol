@@ -63,13 +63,13 @@ export const SETTINGS_FEATURES: readonly SettingsFeature[] = [
     { id: "off", label: `${L}.off`, values: { legendaryActions: false, lairActions: false } },
     { id: "on", label: `${L}.on`, values: { legendaryActions: true, lairActions: true } }] },
   { id: "undo", label: "midi-qol.Config.Section.undo", section: "combat:undo", levels: onOff("undoWorkflow") },
-  { id: "movement", label: "midi-qol.Config.Box.movement", section: "interactions:movement", levels: [
+  { id: "movement", label: "midi-qol.Config.Box.movement", section: "movement:movement", levels: [
     { id: "off", label: `${L}.off`, values: { enforceMovement: "none" } },
     { id: "shown", label: `${L}.shown`, values: { enforceMovement: "displayOnly" } },
     { id: "enforced", label: `${L}.enforced`, values: { enforceMovement: "enforce" } }] },
-  { id: "opportunityAttacks", label: "midi-qol.Config.Box.opportunityAttacks", section: "interactions:opportunityAttacks", levels: onOff("opportunityAttacks", "none", "prompt") },
-  { id: "interactions", label: "midi-qol.Config.Box.interactions", section: "interactions:interactions", levels: onOff("interactions") },
-  { id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", section: "interactions:clickToAttack", levels: onOff("clickToAttack") },
+  { id: "opportunityAttacks", label: "midi-qol.Config.Box.opportunityAttacks", section: "movement:opportunityAttacks", levels: onOff("opportunityAttacks", "none", "prompt") },
+  { id: "genericActions", label: "midi-qol.Config.Box.genericActions", section: "genericActions:genericActions", levels: onOff("genericActions") },
+  { id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", section: "movement:clickToAttack", levels: onOff("clickToAttack") },
   { id: "flanking", label: "midi-qol.Flanking", section: "rules:flanking", levels: [
     { id: "off", label: `${L}.off`, values: { [`${OR}.checkFlanking`]: "off" } },
     { id: "advantage", label: `${L}.advantage`, values: { [`${OR}.checkFlanking`]: "advonly" } }] },

@@ -109,7 +109,7 @@ export function hiddenFrom(target: TokenDocument.Implementation, viewer: TokenDo
 
 /*
  * A hide is dnd5e's Hiding status with midi's data on it: the find DC (the Stealth total) and the card it was made on
- * (a uuid). Whoever applies it (midi's hide action or interaction, CPR's generic hide, a macro), a hide with a DC is held
+ * (a uuid). Whoever applies it (midi's hide action or generic action, CPR's generic hide, a macro), a hide with a DC is held
  * to where the creature stands as it is created (hidingSpot, the Hide Requirement setting) and the GM is told of it.
  * It ends on the hider's attack roll (DAE's 1Attack), a spell it casts with a Verbal component, or being found (Search).
  * A hide without a DC (the token HUD) is the GM's: never checked or reported.

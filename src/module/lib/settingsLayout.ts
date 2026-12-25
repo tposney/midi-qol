@@ -36,7 +36,7 @@ export interface SettingSectionLayout {
 export const SETTINGS_WINDOWS = ["authoring"] as const;
 
 /** The tabs, in order; overview (lib/settingsFeatures.ts) and modules have templates of their own */
-export const SETTINGS_TABS = ["overview", "rolls", "playersSee", "workflow", "measurement", "rules", "concentration", "reactions", "combat", "interactions", "chat", "services", "modules"] as const;
+export const SETTINGS_TABS = ["overview", "rolls", "playersSee", "workflow", "measurement", "rules", "genericActions", "concentration", "reactions", "combat", "movement", "chat", "services", "modules"] as const;
 
 export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "rolls", id: "rolling", label: "midi-qol.Config.Section.rolling", rows: [{ setting: "ShowAllBonusOffers" }], pairs: [["gmAutoFastForward", "autoFastForward"], ["gmAutoAttack", "autoRollAttack"], ["gmAutoDamage", "autoRollDamage"], ["gmConsumeResource", "consumeResource"], ["gmConfirmAmmunition", "confirmAmmunition"], ["gmRequireAmmunition", "playerRequireAmmunition"], ["gmRemoveButtons", "removeButtons"]] },
@@ -79,15 +79,15 @@ export const SETTINGS_SECTIONS: readonly SettingSectionLayout[] = [
   { tab: "combat", id: "turns", label: "midi-qol.Config.Section.turns", rows: ["optionalRules.autoRerollInitiative"] },
   { tab: "combat", id: "undo", label: "midi-qol.Config.Section.undo", rows: ["undoWorkflow", { key: "playerUndo", shownWhen: "undoWorkflow" }, { key: "undoChatColor", shownWhen: "undoWorkflow" }] },
   { tab: "combat", id: "hud", label: "midi-qol.Config.Box.hud", note: "midi-qol.Hud.TableHint", rows: [{ part: "hudRoles" }] },
-  { tab: "interactions", id: "interactions", label: "midi-qol.Config.Box.interactions", rows: ["interactions", { key: "grappleProvider", shownWhen: "interactions" }, { key: "hideRequirement", shownWhen: "interactions" }, { key: "searchSkills", shownWhen: "interactions" }, { key: "searchConfirm", shownWhen: "interactions" }] },
-  { tab: "interactions", id: "actionProviders", label: "midi-qol.Config.Box.actionProviders", shownWhen: "interactions", when: "hasActionProviders", rows: [{ part: "actionProviders" }] },
-  { tab: "interactions", id: "interactionReach", label: "midi-qol.Config.Box.interactionReach", shownWhen: "interactions", rows: [{ part: "interactionReach" }] },
-  { tab: "interactions", id: "movement", label: "midi-qol.Config.Box.movement", rows: ["enforceMovement", "proneStanding", "forcedMovementProvider"] },
-  { tab: "interactions", id: "opportunityAttacks", label: "midi-qol.Config.Box.opportunityAttacks", rows: ["opportunityAttacks", "recordAOO"] },
-  { tab: "interactions", id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", rows: ["clickToAttack"] },
+  { tab: "genericActions", id: "genericActions", label: "midi-qol.Config.Box.genericActions", rows: ["genericActions", { key: "grappleProvider", shownWhen: "genericActions" }, { key: "hideRequirement", shownWhen: "genericActions" }, { key: "searchSkills", shownWhen: "genericActions" }, { key: "searchConfirm", shownWhen: "genericActions" }] },
+  { tab: "genericActions", id: "actionProviders", label: "midi-qol.Config.Box.actionProviders", shownWhen: "genericActions", when: "hasActionProviders", rows: [{ part: "actionProviders" }] },
+  { tab: "genericActions", id: "genericActionReach", label: "midi-qol.Config.Box.genericActionReach", shownWhen: "genericActions", rows: [{ part: "genericActionReach" }] },
+  { tab: "movement", id: "movement", label: "midi-qol.Config.Box.movement", rows: ["enforceMovement", "proneStanding", "forcedMovementProvider"] },
+  { tab: "movement", id: "opportunityAttacks", label: "midi-qol.Config.Box.opportunityAttacks", rows: ["opportunityAttacks", "recordAOO"] },
+  { tab: "movement", id: "clickToAttack", label: "midi-qol.ClickToAttack.Name", rows: ["clickToAttack"] },
   { tab: "services", id: "services", note: "midi-qol.Services.Blurb", rows: [{ part: "services" }] },
-  { tab: "interactions", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions"] },
-  { tab: "interactions", id: "overlap", label: "midi-qol.Config.Section.overlap", rows: [{ setting: "stackPicker" }, { setting: "insideGhost" }] },
+  { tab: "movement", id: "objects", label: "midi-qol.Config.Box.objects", rows: ["objectInteractions"] },
+  { tab: "movement", id: "overlap", label: "midi-qol.Config.Section.overlap", rows: [{ setting: "stackPicker" }, { setting: "insideGhost" }] },
   { tab: "chat", id: "cards", label: "midi-qol.Config.Section.cards", rows: ["usePlayerPortrait", "displayProperties", "mergeCardCondensed", "mergeCardMulti", "collapsibleTargets", "coloredBorders", "showFastForward", "rollAlternate", "optionalRules.displayBonusRolls", "addSheetButtons", "chatScanLimit"] },
   { tab: "chat", id: "extras", label: "midi-qol.Config.Section.extras", rows: ["useCustomSounds", { open: "sounds", shownWhen: "useCustomSounds" }, { setting: "TokenVisualsOff" }, { setting: "PresentationWait" }] },
   { tab: "chat", id: "authoringWindow", rows: [{ open: "authoring" }] },

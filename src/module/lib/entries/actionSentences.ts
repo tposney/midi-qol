@@ -1,6 +1,6 @@
 import type { ActionSentence, ActionWords } from "./engine.js";
 import { changeSpec } from "./actionFields.js";
-import { registeredInteractions } from "../../services/interactions/registry.js";
+import { registeredGenericActions } from "../../services/genericActions/registry.js";
 
 /*
  * midi's actions in words: each a sentence over its own fields, given the words a sentence is made of (ActionWords).
@@ -78,7 +78,7 @@ export const MIDI_ACTION_SENTENCES: Readonly<Record<string, ActionSentence>> = {
   }),
   // The action by its catalogue name
   act: sentence(a => {
-    const action = registeredInteractions().find(entry => entry.id === a.action)?.label ?? String(a.action ?? "?");
+    const action = registeredGenericActions().find(entry => entry.id === a.action)?.label ?? String(a.action ?? "?");
     return a.to ? say("Action.actOn", { action, to: target(a.to, "target") }) : say("Action.act", { action });
   }),
   table: sentence(a => {

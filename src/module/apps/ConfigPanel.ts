@@ -3,7 +3,7 @@ import { declaredRuleRows, serviceBlocks, storedServiceChoices } from "../lib/se
 import { optionalRulesApi, ruleSchemaControl } from "../../rules/registry.js";
 import { applyAutomationPreference } from "../automationPreference.js";
 import { overlaySources, setOverlaySources } from "../lib/entries/overlays.js";
-import { providerChoices, reachRows, storedReach, type ReachRange } from "../services/interactions/registry.js";
+import { providerChoices, reachRows, storedReach, type ReachRange } from "../services/genericActions/registry.js";
 import { SETTINGS_FEATURES, SETTINGS_PROFILES, levelOf, profileOf, sameValue, type SettingsFeature, type SettingsProfile } from "../lib/settingsFeatures.js";
 import { MIDI_SETTINGS } from "../lib/settingsTable.js";
 import { SETTINGS_SECTIONS, SETTINGS_TABS, type SettingRowLayout } from "../lib/settingsLayout.js";
@@ -323,12 +323,12 @@ function wireOverview(app: ConfigPanel) {
   refresh();
 }
 
-/** The Interactions tab's reach rows in sections: on itself, on a creature, on an object */
+/** The Generic Actions tab's reach rows in sections: on itself, on a creature, on an object */
 function reachSections() {
   const rows = reachRows().map(({ id, label, targets, rule }, index) => ({ id, label, index, mode: typeof rule.range === "number" ? "feet" : rule.range,
     feet: typeof rule.range === "number" ? rule.range : "", sight: rule.sight,
     section: targets.includes("self") ? "self" : targets.includes("creature") ? "creature" : "object" }));
-  return ["self", "creature", "object"].map(section => ({ label: `midi-qol.Interactions.ReachRows.section.${section}`, rows: rows.filter(row => row.section === section) }))
+  return ["self", "creature", "object"].map(section => ({ label: `midi-qol.GenericActions.ReachRows.section.${section}`, rows: rows.filter(row => row.section === section) }))
     .filter(section => section.rows.length);
 }
 
@@ -508,14 +508,14 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         return { role, name: ROLE_DEFAULT_KEY[role], label: i18n(`midi-qol.Hud.Role.${role}`), hint: i18n(`midi-qol.Hud.RoleHint.${role}`),
           choices: stored in choices ? choices : { ...choices, [stored]: stored }, selected: stored };
       }),
-      // Each interaction's range and sight (the interactionReach setting), with what it defaults to
-      InteractionReach: reachSections(),
+      // Each generic action's range and sight (the genericActionReach setting), with what it defaults to
+      GenericActionReach: reachSections(),
       // How each generic action with more than one way is carried out: a choice field each, drawn from the field
       ActionProviders: providerChoices(),
       // Who overlays and rules come from: each source's switch and priority (the RuleSources setting)
       OverlaySources: overlaySources(),
       catActive: !!game.modules.get("cat")?.active,
-      InteractionReachModes: { feet: "midi-qol.Interactions.ReachRows.feet", reach: "midi-qol.Interactions.ReachRows.reach", any: "midi-qol.Interactions.ReachRows.any" },
+      GenericActionReachModes: { feet: "midi-qol.GenericActions.ReachRows.feet", reach: "midi-qol.GenericActions.ReachRows.reach", any: "midi-qol.GenericActions.ReachRows.any" },
       OpportunityAttacksOptions: OpportunityAttacksOptions,
       ForcedMovementProviderOptions: ForcedMovementProviderOptions,
       ProneStandingOptions: ProneStandingOptions,
@@ -791,8 +791,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     delete realData.midiRule;
     delete realData.midiServiceSetting;
     for (const path of Object.keys(realData)) if (path.startsWith("midiServices.") || path.startsWith("midiRule.") || path.startsWith("midiServiceSetting.")) delete realData[path];
-    // The interactions' rows, stored apart (the interactionReach setting); a row left at its default is not stored
-    const reachForm = (foundry.utils.expandObject(realData) as { midiInteractionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiInteractionReach;
+    // The generic actions' rows, stored apart (the genericActionReach setting); a row left at its default is not stored
+    const reachForm = (foundry.utils.expandObject(realData) as { midiGenericActionReach?: Record<string, { id?: string, mode?: string, feet?: number | string, sight?: boolean }> }).midiGenericActionReach;
     if (reachForm && game.user?.can("SETTINGS_MODIFY")) {
       const stored = { ...storedReach() };
       const defaults = new Map(reachRows().map(row => [row.id, row.fallback]));
@@ -804,18 +804,18 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         if (!fallback) continue;
         if (range !== fallback.range || !!row.sight !== fallback.sight) stored[row.id] = { range, sight: !!row.sight };
       }
-      await game.settings?.set("midi-qol", "interactionReach" as never, stored as never);
+      await game.settings?.set("midi-qol", "genericActionReach" as never, stored as never);
     }
-    // How each action is carried out (the interactionProviders setting): the fields in the order they were drawn
+    // How each action is carried out (the genericActionProviders setting): the fields in the order they were drawn
     const byForm = (foundry.utils.expandObject(realData) as { midiActionProvider?: Record<string, string> }).midiActionProvider;
     if (byForm && game.user?.can("SETTINGS_MODIFY"))
-      await game.settings?.set("midi-qol", "interactionProviders" as never, Object.fromEntries(providerChoices().flatMap(({ id }, index) => byForm[index] ? [[id, byForm[index]]] : [])) as never);
+      await game.settings?.set("midi-qol", "genericActionProviders" as never, Object.fromEntries(providerChoices().flatMap(({ id }, index) => byForm[index] ? [[id, byForm[index]]] : [])) as never);
     const sourceRows = (foundry.utils.expandObject(realData) as { midiOverlaySources?: Record<string, { id?: string, priority?: number | string, on?: boolean }> }).midiOverlaySources;
     if (sourceRows && game.user?.can("SETTINGS_MODIFY")) await setOverlaySources(Object.values(sourceRows));
     delete realData.midiOverlaySources;
     for (const path of Object.keys(realData)) if (path.startsWith("midiOverlaySources.")) delete realData[path];
-    delete realData.midiInteractionReach;
-    for (const path of Object.keys(realData)) if (path.startsWith("midiInteractionReach.")) delete realData[path];
+    delete realData.midiGenericActionReach;
+    for (const path of Object.keys(realData)) if (path.startsWith("midiGenericActionReach.")) delete realData[path];
     for (const path of Object.keys(realData)) if (path === "midiActionProvider" || path.startsWith("midiActionProvider.")) delete realData[path];
     realData.itemTypeList = configSettings.itemTypeList;
     if (realData.enforceReactions !== "none" && configSettings.enforceReactions !== realData.enforceReactions) {

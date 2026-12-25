@@ -19,7 +19,7 @@ Defined in `module/services/hands.ts:381`
 | [pickUp](#pickup) | A thrown weapon picked up: back in its hand (in combat, the object interaction) |
 | [place](#place) | An item put in a hand of a set: a two-handed weapon takes both hands, a shield goes to the off hand, the main hand is filled first; moved, not copied, within the set. |
 | [save](#save) | *no comment* |
-| [switch](#switch) | Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at once and free |
+| [switch](#switch) | Switch to a set: the generic action (its cost in combat); with midi's generic actions or Free object interaction off, at once and free |
 
 ## Functions
 
@@ -206,7 +206,7 @@ Defined in `module/services/hands.ts:115`
 switch(token: TokenDocument.Implementation, index: number): Promise<{ done: boolean, reason?: string }>
 ```
 
-Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at once and free
+Switch to a set: the generic action (its cost in combat); with midi's generic actions or Free object interaction off, at once and free
 
 **Parameters**
 

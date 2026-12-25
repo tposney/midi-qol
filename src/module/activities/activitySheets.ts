@@ -1,6 +1,6 @@
 import { mountEntries, type EntriesView } from "../apps/entriesForm.js";
 import { areaRulesOf, convertRegionRules, regionRuleCount } from "../lib/entries/areaEvents.js";
-import { statusLine } from "../services/interactions/configSection.js";
+import { statusLine } from "../services/genericActions/configSection.js";
 import { triggersFor, triggerTypeOf } from "../lib/entries/triggerTypes.js";
 import type { AnyMutableObject } from "fvtt-types/utils";
 import { onActivityTypeAdopted } from "./activityPrototype.js";

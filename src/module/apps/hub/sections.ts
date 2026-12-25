@@ -2,7 +2,7 @@ import type { TurnModel } from "../../services/turnModel/model.js";
 
 /*
  * midi's hub is made of sections. A section renders its HTML
- * from the creature's turn model; its buttons carry core's `data-action` (its own actions, or the hub's: use, interaction,
+ * from the creature's turn model; its buttons carry core's `data-action` (its own actions, or the hub's: use, generic action,
  * dash, disengage, endTurn...). midi's own are sections like any other: a module adds one, replaces one (the same id)
  * or a table turns one off (hub settings).
  *

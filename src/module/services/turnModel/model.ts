@@ -10,15 +10,15 @@ import { cost, grantedAttacks, type AttackGrant, type UseCost } from "../economy
 import { economyPolicy, issues, type UseIssue } from "../economy/issues.js";
 import { budget, budgetKinds, isTracked, type BudgetKindId } from "../economy/ledger.js";
 import { movementState, type MovementState } from "../economy/movement.js";
-import { availableInteractions, type InteractionOffer } from "../interactions/registry.js";
-import { interactionTarget } from "../interactions/objectSurface.js";
+import { availableGenericActions, type GenericActionOffer } from "../genericActions/registry.js";
+import { genericActionTarget } from "../genericActions/objectSurface.js";
 import { multiattackState, type MultiattackState } from "../multiattack/service.js";
 import { checklistFor, type ChecklistItem } from "../../lib/checklist.js";
 import { legendaryState } from "../multiattack/legendary.js";
 
 /*
  * The turn model: one read of what a HUD
- * shows for a creature, computed by midi's services (the ledger, movement, cost and issues, interactions, the request
+ * shows for a creature, computed by midi's services (the ledger, movement, cost and issues, generic actions, the request
  * core) and cached: midi's bar, an Argon adapter, any HUD reads the same legality. Recomputed lazily after a change
  * that matters (the actor, its items and effects, the combat's turn, targets, the token's position), announced once per
  * change burst with `midi-qol.turnModelChanged` (the actor's uuid); a model already read is rebuilt before the
@@ -90,7 +90,7 @@ export interface TurnModel {
     legendary?: { max: number, value: number };
   };
   activities: ActivityCell[];
-  interactions: { self: InteractionOffer[], target: InteractionOffer[], targetUuid?: string };
+  genericActions: { self: GenericActionOffer[], target: GenericActionOffer[], targetUuid?: string };
   /** Requests waiting on this creature (saves, reactions, offers) */
   pending: number;
   /** The turn checklist: `start` items (now), `end` items (before ending) */
@@ -171,7 +171,7 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
     const covering = activity ? open.find(o => allows(o, activity, actor)) : undefined;
     if (covering) cell.openAttack = covering.source;
   }
-  const target = interactionTarget(token);
+  const target = genericActionTarget(token);
   return {
     actorUuid: actor.uuid ?? "", ...(token?.uuid ? { tokenUuid: token.uuid } : {}),
     inCombat, isTurn,
@@ -187,9 +187,9 @@ export async function buildTurnModel(ref: TokenRef): Promise<TurnModel | undefin
       ...(legendaryState(actor) ? { legendary: legendaryState(actor)! } : {})
     },
     activities,
-    interactions: {
-      self: token ? availableInteractions(token) : [],
-      target: token && target ? availableInteractions(token, target) : [],
+    genericActions: {
+      self: token ? availableGenericActions(token) : [],
+      target: token && target ? availableGenericActions(token, target) : [],
       ...(target?.uuid ? { targetUuid: target.uuid } : {})
     },
     pending: actor.uuid ? requestsFor(actor.uuid).length : 0,
@@ -259,9 +259,9 @@ const actorOfDoc = (doc: { parent?: unknown, actor?: unknown }): Actor.Implement
   return undefined;
 };
 
-/** Whether a change to the document may change what can be done with this user's interaction target */
+/** Whether a change to the document may change what can be done with this user's generic action target */
 function concernsTarget(doc: object): boolean {
-  const target = interactionTarget(undefined);
+  const target = genericActionTarget(undefined);
   if (!target) return false;
   if (doc === target) return true;
   if (target instanceof TokenDocument && doc === target.actor) return true;
@@ -273,12 +273,12 @@ export function setupTurnModel() {
   for (const hook of ["createItem", "updateItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect"] as const)
     Hooks.on(hook, (doc: object) => invalidate(actorOfDoc(doc as { parent?: unknown })?.uuid));
   Hooks.on("updateToken", (token: TokenDocument.Implementation) => invalidate(token.actor?.uuid));
-  // The turn, the round, targets and interactions in reach change every creature's model
+  // The turn, the round, targets and generic actions in reach change every creature's model
   Hooks.on("updateCombat", () => invalidateAll());
   Hooks.on("deleteCombat", () => invalidateAll());
   Hooks.on("targetToken", () => invalidateAll());
-  Hooks.on("midi-qol.interactionTargetChanged", () => invalidateAll());
-  // The interaction target's state changed (a door opened, a lock picked; a ground container's, kept on its world
+  Hooks.on("midi-qol.genericActionTargetChanged", () => invalidateAll());
+  // The generic action target's state changed (a door opened, a lock picked; a ground container's, kept on its world
   // item; a targeted creature's actor): what can be done with it changes
   for (const hook of ["updateWall", "updateTile", "updateRegion", "updateToken", "updateActor", "updateItem"] as const)
     Hooks.on(hook, (doc: object) => { if (concernsTarget(doc)) invalidateAll(); });

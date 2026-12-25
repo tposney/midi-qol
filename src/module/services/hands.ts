@@ -1,6 +1,6 @@
 import { MODULE_ID, i18n } from "../../midi-qol.js";
 import { combatOfToken } from "../lib/tokenResolver.js";
-import { registerInteraction, runInteraction } from "./interactions/registry.js";
+import { registerGenericAction, runGenericAction } from "./genericActions/registry.js";
 import { configSettings } from "../settings.js";
 import { budget, spend } from "./economy/ledger.js";
 import { attacksMax } from "./economy/cost.js";
@@ -11,7 +11,7 @@ import { atUsePass } from "../steps/usePoints.js";
  * active set is what it holds. Stored on the actor (`flags.midi-qol.hands`, item ids), seeded until first changed: a
  * character's equipped weapons and shield, then a ranged weapon; an NPC's action and bonus-action weapons, one set per pair.
  *
- * Switching is the interaction `midi-qol.hands`. A character's switch equips the set's items and unequips the other
+ * Switching is the generic action `midi-qol.hands`. A character's switch equips the set's items and unequips the other
  * sets' items; an NPC's only changes which set is shown. Cost: donning or doffing a shield is the Utilize action;
  * changing a single weapon during the Attack action is free while an attack has a draw or stow left (2024 rules);
  * otherwise the free object interaction.
@@ -31,7 +31,7 @@ export const MIN_SETS = 2;
 export const MAX_SETS = 4;
 export const MAIN = 0;
 export const OFF = 1;
-const HANDS_INTERACTION = "midi-qol.hands";
+const HANDS_ACTION = "midi-qol.hands";
 
 type Wieldable = Item.Implementation & { system: { identifier?: string, equipped?: boolean, type?: { value?: string },
   properties?: Set<string>, armor?: { value?: number }, activities?: Iterable<{ type?: string, activation?: { type?: string } }> } };
@@ -224,7 +224,7 @@ function switchCost(actor: Actor.Implementation, index: number): { action?: numb
 }
 
 /**
- * Switch to a set: the interaction (its cost in combat); with midi's interactions or Free object interaction off, at
+ * Switch to a set: the generic action (its cost in combat); with midi's generic actions or Free object interaction off, at
  * once and free
  * @param token the creature's token
  * @param index the set switched to
@@ -232,7 +232,7 @@ function switchCost(actor: Actor.Implementation, index: number): { action?: numb
 export async function switchHands(token: TokenDocument.Implementation, index: number): Promise<{ done: boolean, reason?: string }> {
   // What a switch costs (the free object interaction, a shield's action) is counted only with Free object interaction
   // on (off by default): without it a switch is made at once and costs nothing
-  if (configSettings.interactions !== false && configSettings.objectInteractions === true) return runInteraction(HANDS_INTERACTION, token, undefined, { index });
+  if (configSettings.genericActions !== false && configSettings.objectInteractions === true) return runGenericAction(HANDS_ACTION, token, undefined, { index });
   const actor = token.actor as Actor.Implementation | null;
   const hands = actor ? handsOf(actor) : undefined;
   if (!actor || !hands?.sets[index]) return { done: false, reason: i18n("midi-qol.Hands.NoSet") };
@@ -272,7 +272,7 @@ async function equipActive(actor: Actor.Implementation, hands: Hands): Promise<v
 }
 
 export function registerHands() {
-  registerInteraction(HANDS_INTERACTION, {
+  registerGenericAction(HANDS_ACTION, {
     label: "midi-qol.Hands.Switch",
     icon: "fa-solid fa-shuffle",
     targets: "self",
@@ -304,7 +304,7 @@ export function registerHands() {
   });
 }
 
-const PICK_UP_INTERACTION = "midi-qol.handsPickUp";
+const PICK_UP_ACTION = "midi-qol.handsPickUp";
 
 /**
  * A thrown weapon picked up: back in its hand (in combat, the object interaction)
@@ -312,11 +312,11 @@ const PICK_UP_INTERACTION = "midi-qol.handsPickUp";
  * @param itemId the thrown weapon's id
  */
 export function pickUpThrown(token: TokenDocument.Implementation, itemId: string) {
-  if (configSettings.interactions === false) {
+  if (configSettings.genericActions === false) {
     const actor = token.actor as Actor.Implementation | null;
     return actor ? returnThrown(actor, itemId).then(() => ({ done: true })) : Promise.resolve({ done: false });
   }
-  return runInteraction(PICK_UP_INTERACTION, token, undefined, { itemId });
+  return runGenericAction(PICK_UP_ACTION, token, undefined, { itemId });
 }
 
 async function returnThrown(actor: Actor.Implementation, itemId?: string) {
@@ -347,7 +347,7 @@ export function watchThrownWeapons() {
       if (actor && handsOf(actor).thrown?.length) void returnThrown(actor).catch(err => console.warn("midi-qol | hands", err));
     }
   });
-  registerInteraction(PICK_UP_INTERACTION, {
+  registerGenericAction(PICK_UP_ACTION, {
     label: "midi-qol.Hands.PickUp",
     icon: "fa-solid fa-hand",
     targets: "self",

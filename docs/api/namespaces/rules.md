@@ -4,7 +4,7 @@
 
 Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report
 
-Defined in `midi-qol.ts:512`
+Defined in `midi-qol.ts:517`
 
 ## Namespaces
 
@@ -50,7 +50,7 @@ Add (or replace, for a new version) the data part of the overlay matching the it
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/overlays.ts:292`
+Defined in `module/lib/entries/overlays.ts:348`
 
 ### automation
 
@@ -62,7 +62,7 @@ For the TroubleShooter: the world's actors and the viewed scene's unlinked token
 
 **Returns** `Promise<{ actors: { name: string, rows: AutomationRow[] }[], overlays: OverlayRow[] }>`
 
-Defined in `module/lib/entries/overlays.ts:1085`
+Defined in `module/lib/entries/overlays.ts:1300`
 
 ### for
 
@@ -80,7 +80,7 @@ For MidiQOL.rules.for(item): the rule automating it and its source, or what auto
 
 **Returns** `{ source: string, identifier: string, alias?: string } | { automatedBy: string } | undefined`
 
-Defined in `module/lib/entries/rules.ts:256`
+Defined in `module/lib/entries/rules.ts:244`
 
 ### overlayDiff
 
@@ -99,7 +99,7 @@ What an overlay of the item against its base carries; nothing is written. A part
 
 **Returns** `OverlayDiff`
 
-Defined in `module/lib/entries/overlays.ts:764`
+Defined in `module/lib/entries/overlays.ts:966`
 
 ### overlaySources
 
@@ -111,7 +111,7 @@ Every source with an overlay or a rule, highest priority first, for the settings
 
 **Returns** `OverlaySourceRow[]`
 
-Defined in `module/lib/entries/overlays.ts:622`
+Defined in `module/lib/entries/overlays.ts:824`
 
 ### overlayToEdit
 
@@ -129,7 +129,7 @@ Edit an item as an overlay: the world's overlay for its identifier (made empty w
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:942`
+Defined in `module/lib/entries/overlays.ts:1157`
 
 ### register
 
@@ -149,7 +149,7 @@ register(source: string, rule: Rule, options?: { appliesTo?: (item: ItemLike) =>
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/rules.ts:106`
+Defined in `module/lib/entries/rules.ts:110`
 
 ### registerCreatureSettings
 
@@ -187,12 +187,12 @@ An overlay item as a rule, and its data part kept for the items it overlays
 
 **Returns** `(() => void) | undefined`
 
-Defined in `module/lib/entries/overlays.ts:73`
+Defined in `module/lib/entries/overlays.ts:77`
 
 ### registerOverlays
 
 ```ts
-registerOverlays(packId: string, source: string): Promise<number>
+registerOverlays(packId: string, source: string, options?: { quiet?: boolean }): Promise<number>
 ```
 
 The overlays in a compendium, registered as rules of `source` (a module's id; midi's own pack at ready), and their data parts brought to the world's items (the active GM, once registrations settle)
@@ -203,10 +203,11 @@ The overlays in a compendium, registered as rules of `source` (a module's id; mi
 |---|---|---|
 | `packId` | `string` | the Item compendium's id |
 | `source` | `string` | who provides the overlays: a module's id |
+| `options?` | `{ quiet?: boolean }` | `quiet`: no world pass of its own (registerOverlayPacks: one after them all). Default `{}` |
 
 **Returns** `Promise<number>`
 
-Defined in `module/lib/entries/overlays.ts:543`
+Defined in `module/lib/entries/overlays.ts:740`
 
 ### report
 
@@ -224,7 +225,7 @@ For the TroubleShooter: what automates each of the actor's items (a rule's sourc
 
 **Returns** `{ item: string, identifier?: string, rule?: string, automatedBy?: string }[]`
 
-Defined in `module/lib/entries/rules.ts:341`
+Defined in `module/lib/entries/rules.ts:329`
 
 ### saveAsOverlay
 
@@ -242,7 +243,7 @@ The difference between an item and its base (its compendium source) as a world o
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:969`
+Defined in `module/lib/entries/overlays.ts:1184`
 
 ### sources
 
@@ -254,7 +255,7 @@ sources(): { source: string; identifier: string; rules: "2014" | "2024" | undefi
 
 **Returns** `{ source: string; identifier: string; rules: "2014" | "2024" | undefined; type: string | undefined; }[]`
 
-Defined in `module/lib/entries/rules.ts:355`
+Defined in `module/lib/entries/rules.ts:343`
 
 ### unregisterOverlays
 
@@ -272,4 +273,4 @@ A compendium's overlays no longer registered (the GM unmarked it)
 
 **Returns** `number`
 
-Defined in `module/lib/entries/overlays.ts:570`
+Defined in `module/lib/entries/overlays.ts:769`

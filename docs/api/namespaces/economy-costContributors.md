@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `module/services/economy/cost.ts:248`
+Defined in `module/services/economy/cost.ts:249`
 
 ## Index
 
@@ -25,7 +25,7 @@ entries(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/services/economy/cost.ts:248`
+Defined in `module/services/economy/cost.ts:249`
 
 ### register
 
@@ -45,4 +45,4 @@ register(id: string, contributor: CostContributor, options?: { priority?: number
 
 **Returns** `() => void`
 
-Defined in `module/services/economy/cost.ts:34`
+Defined in `module/services/economy/cost.ts:35`

@@ -1,6 +1,6 @@
 import { takenByType } from "../../damage/application.js";
 import { tokenFor } from "../tokenResolver.js";
-import { insideWhom, fitsInside } from "../../services/interactions/carried.js";
+import { insideWhom, fitsInside } from "../../services/genericActions/carried.js";
 import { movementState } from "../../services/economy/movement.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import type { Workflow } from "../../Workflow.js";
@@ -206,7 +206,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
     bearing: bearingHelper,
     holding: holdingHelper,
     hasEffect: hasEffectHelper,
-    // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: interactions/carried.ts)
+    // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: genericActions/carried.ts)
     inside: insideHelper,
     // fitsInside(a, b): a fits in the room left inside b
     fitsInside: (a: TokenLike, b: TokenLike) => { const inner = tokenDocumentOf(a), outer = tokenDocumentOf(b); return !!inner && !!outer && fitsInside(inner, outer); },

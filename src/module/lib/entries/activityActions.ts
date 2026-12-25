@@ -19,7 +19,7 @@ import { withRuleValues } from "./namedValues.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
-import { randomFreeSpot } from "../../services/interactions/carried.js";
+import { randomFreeSpot } from "../../services/genericActions/carried.js";
 import { evaluateChainLimit, nearCandidates, pickNearTargets } from "../chain.js";
 import { activityTargetFilter } from "../targetFilter.js";
 import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote } from "./rollNotes.js";

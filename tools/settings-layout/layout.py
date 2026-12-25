@@ -62,21 +62,21 @@ layout=[
  ("combat","turns",L+"turns",[O+"autoRerollInitiative"],{}),
  ("combat","undo",L+"undo",["undoWorkflow",{"key":"playerUndo","shownWhen":"undoWorkflow"},{"key":"undoChatColor","shownWhen":"undoWorkflow"}],{}),
  ("combat","hud","midi-qol.Config.Box.hud",[{"part":"hudRoles"}],{"note":"midi-qol.Hud.TableHint"}),
- ("interactions","interactions","midi-qol.Config.Box.interactions",["interactions",{"key":"grappleProvider","shownWhen":"interactions"},{"key":"hideRequirement","shownWhen":"interactions"},{"key":"searchSkills","shownWhen":"interactions"},{"key":"searchConfirm","shownWhen":"interactions"}],{}),
- ("interactions","actionProviders","midi-qol.Config.Box.actionProviders",[{"part":"actionProviders"}],{"shownWhen":"interactions","when":"hasActionProviders"}),
- ("interactions","interactionReach","midi-qol.Config.Box.interactionReach",[{"part":"interactionReach"}],{"shownWhen":"interactions"}),
- ("interactions","movement","midi-qol.Config.Box.movement",["enforceMovement","proneStanding","forcedMovementProvider"],{}),
- ("interactions","opportunityAttacks","midi-qol.Config.Box.opportunityAttacks",["opportunityAttacks","recordAOO"],{}),
- ("interactions","clickToAttack","midi-qol.ClickToAttack.Name",["clickToAttack"],{}),
+ ("genericActions","genericActions","midi-qol.Config.Box.genericActions",["genericActions",{"key":"grappleProvider","shownWhen":"genericActions"},{"key":"hideRequirement","shownWhen":"genericActions"},{"key":"searchSkills","shownWhen":"genericActions"},{"key":"searchConfirm","shownWhen":"genericActions"}],{}),
+ ("genericActions","actionProviders","midi-qol.Config.Box.actionProviders",[{"part":"actionProviders"}],{"shownWhen":"genericActions","when":"hasActionProviders"}),
+ ("genericActions","genericActionReach","midi-qol.Config.Box.genericActionReach",[{"part":"genericActionReach"}],{"shownWhen":"genericActions"}),
+ ("movement","movement","midi-qol.Config.Box.movement",["enforceMovement","proneStanding","forcedMovementProvider"],{}),
+ ("movement","opportunityAttacks","midi-qol.Config.Box.opportunityAttacks",["opportunityAttacks","recordAOO"],{}),
+ ("movement","clickToAttack","midi-qol.ClickToAttack.Name",["clickToAttack"],{}),
  ("services","services",None,[{"part":"services"}],{"note":"midi-qol.Services.Blurb"}),
- ("interactions","objects","midi-qol.Config.Box.objects",["objectInteractions"],{}),
- ("interactions","overlap",L+"overlap",[{"setting":"stackPicker"},{"setting":"insideGhost"}],{}),
+ ("movement","objects","midi-qol.Config.Box.objects",["objectInteractions"],{}),
+ ("movement","overlap",L+"overlap",[{"setting":"stackPicker"},{"setting":"insideGhost"}],{}),
  ("chat","cards",L+"cards",["usePlayerPortrait","displayProperties","mergeCardCondensed","mergeCardMulti","collapsibleTargets","coloredBorders","showFastForward","rollAlternate",O+"displayBonusRolls","addSheetButtons","chatScanLimit"],{}),
  ("chat","extras",L+"extras",["useCustomSounds",{"open":"sounds","shownWhen":"useCustomSounds"},{"setting":"TokenVisualsOff"},{"setting":"PresentationWait"}],{}),
  ("chat","authoringWindow",None,[{"open":"authoring"}],{}),
  ("authoring","authoring",None,[{"setting":"OverlayItems"},{"setting":"OverlayCatGuard"},{"part":"overlaySources"},{"setting":"EntryEditorPlayers"},"conditionEditorEnabled","rulesTextFill","rulesTextCompendium","midiPropertiesTabRole"],{}),
 ]
-tabs=["overview","rolls","playersSee","workflow","measurement","rules","concentration","reactions","combat","interactions","chat","services","modules"]
+tabs=["overview","rolls","playersSee","workflow","measurement","rules","genericActions","concentration","reactions","combat","movement","chat","services","modules"]
 table=json.load(open(S+"/table.json")); [table.pop(k,None) for k in ("optionalRulesEnabled","rollStatistics")]
 for k in ("midiUnconsciousCondition","midiDeadCondition","addDead","markPlayerDefeated","markNonPlayerDefeated"): table[k]["part"]="deadConditions"; placed_extra=True
 for k in ("autoFastForward","gmAutoFastForward"):
@@ -126,7 +126,7 @@ for k,e in table.items():
     more="".join(f",\n    {f}: {ts(e[f])}" for f in order if f in e and own(e,f))
     lines.append(f"  {ts(k)}: {{ {body}{more} }},")
 src=open("src/module/lib/settingsTable.ts").read(); head=src[:src.index("export const MIDI_SETTINGS")]
-head=head.replace(''' * Groups: the panel's tabs (gm, player, workflow, concentration, reactions, interactions, combat, misc, mechanics, rules); "rollStats" (the''',''' * Groups: the panel's tabs (lib/settingsLayout.ts: rolls, workflow, measurement, rules, concentration, reactions, combat, interactions, chat); "rollStats" (the''')
+head=head.replace(''' * Groups: the panel's tabs (gm, player, workflow, concentration, reactions, genericActions, combat, misc, mechanics, rules); "rollStats" (the''',''' * Groups: the panel's tabs (lib/settingsLayout.ts: rolls, workflow, measurement, rules, concentration, reactions, combat, interactions, chat); "rollStats" (the''')
 if 'control?:' not in head: head=head.replace('''  /** Edited by its own window, not a panel field */''','''  /** The tab it was on before the 2026-11 reorganisation (the panel's search finds it by that tab's name) */
   was?: string;
   /** How the panel draws it (absent: no row of its own) */

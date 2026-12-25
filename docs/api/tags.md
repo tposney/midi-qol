@@ -6,24 +6,24 @@ Named facts about a use or target that conditions read (`tags.<name>`).
 
 | Id | Description | Defined in |
 |---|---|---|
-| `relation.alliesAdjacent` | The source's allies within 5 ft of the target (the source excepted) | module/lib/tags.ts:373 |
-| `relation.canSee` | The source sees the target | module/lib/tags.ts:367 |
-| `relation.canSense` | The source senses the target | module/lib/tags.ts:369 |
-| `relation.distance` | Distance to the target | module/lib/tags.ts:365 |
-| `relation.sizeDifference` | Target's size rank minus the source's | module/lib/tags.ts:381 |
-| `relation.targetCanSee` | The target sees the source | module/lib/tags.ts:371 |
-| `result.critical` | Critical | module/lib/tags.ts:391 |
-| `result.damaged` | Took damage | module/lib/tags.ts:394 |
-| `result.droppedToZero` | Dropped to 0 hit points | module/lib/tags.ts:395 |
-| `result.fumble` | Fumble | module/lib/tags.ts:392 |
-| `result.hit` | Hit | module/lib/tags.ts:390 |
-| `result.saved` | Saved | module/lib/tags.ts:393 |
+| `relation.alliesAdjacent` | The source's allies within 5 ft of the target (the source excepted) | module/lib/tags.ts:371 |
+| `relation.canSee` | The source sees the target | module/lib/tags.ts:365 |
+| `relation.canSense` | The source senses the target | module/lib/tags.ts:367 |
+| `relation.distance` | Distance to the target | module/lib/tags.ts:363 |
+| `relation.sizeDifference` | Target's size rank minus the source's | module/lib/tags.ts:379 |
+| `relation.targetCanSee` | The target sees the source | module/lib/tags.ts:369 |
+| `result.critical` | Critical | module/lib/tags.ts:389 |
+| `result.damaged` | Took damage | module/lib/tags.ts:392 |
+| `result.droppedToZero` | Dropped to 0 hit points | module/lib/tags.ts:393 |
+| `result.fumble` | Fumble | module/lib/tags.ts:390 |
+| `result.hit` | Hit | module/lib/tags.ts:388 |
+| `result.saved` | Saved | module/lib/tags.ts:391 |
 | `target.armor` | Armour worn | module/lib/tags.ts:267 |
 | `target.bloodied` | Bloodied | module/lib/tags.ts:259 |
 | `target.charge` | Feet the source moved straight toward it just before | module/lib/tags.ts:253 |
 | `target.concentrating` | Concentrating | module/lib/tags.ts:275 |
-| `target.cover` | Cover from the use (none, half, threeQuarters, total) | module/lib/tags.ts:355 |
-| `target.flying` | Flying (the fly status, or a hover/fly speed while not prone) | module/lib/tags.ts:357 |
+| `target.cover` | Cover from the use (none, half, threeQuarters, total) | module/lib/tags.ts:353 |
+| `target.flying` | Flying (the fly status, or a hover/fly speed while not prone) | module/lib/tags.ts:355 |
 | `target.fromSource` | *no description* | module/lib/tags.ts:257 |
 | `target.hpPercent` | Hit points (percent) | module/lib/tags.ts:263 |
 | `target.shield` | Shield | module/lib/tags.ts:274 |
@@ -32,7 +32,7 @@ Named facts about a use or target that conditions read (`tags.<name>`).
 | `target.statuses` | Statuses (conditions) | module/lib/tags.ts:255 |
 | `target.type` | Creature type | module/lib/tags.ts:240 |
 | `use.activation` | Activation (action, bonus, reaction...) | module/lib/tags.ts:317 |
-| `use.added` | Items whose activities are added to the use (its other activity's, the ammunition's, a smite taken on the hit), by identifier: tags.use.added.has('searing-smite') | module/lib/tags.ts:353 |
+| `use.added` | Items whose activities are added to the use (its other activity's, the ammunition's, a smite taken on the hit), by identifier: tags.use.added.has('searing-smite') | module/lib/tags.ts:351 |
 | `use.ammunition` | The ammunition's identifier | module/lib/tags.ts:348 |
 | `use.area` | Has an area | module/lib/tags.ts:334 |
 | `use.attack` | Attack (mwak, rwak, msak, rsak) | module/lib/tags.ts:281 |

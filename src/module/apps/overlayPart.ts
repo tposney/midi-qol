@@ -1,7 +1,7 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { overlayItemFor, overlayModeOf, overlaysOn, type OverlayMode } from "../lib/entries/overlays.js";
 import { canEditEntries } from "../lib/entries/homes.js";
-import { CONFIG_PARTS, registerConfigPart } from "../services/interactions/configSection.js";
+import { CONFIG_PARTS, registerConfigPart } from "../services/genericActions/configSection.js";
 
 /*
  * An item an overlay matches: in its Midi QOL settings, the overlay's name and whether it applies to this item

@@ -145,7 +145,7 @@ The Overview reads the table's settings back in plain words, a row per feature, 
 
 **Import and export.** Save the table's settings to a JSON file or load them (another world, a bug report), or reset every setting to its default.
 
-**The feature rows.** The GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, interactions, click to attack, flanking and active defence. Each shows its levels, with the current one highlighted:
+**The feature rows.** The GM's rolls, players' rolls, hits, saves, damage, effects applied, GM roll hiding, concentration, reactions, actions/bonus actions/reactions, multiattack, legendary creatures, undo, movement, opportunity attacks, generic actions, click to attack, flanking and active defence. Each shows its levels, with the current one highlighted:
 
 - Pick a level to set the settings behind it (*Hits: Shown to all* turns on hit checking with the result shown to everyone).
 - **Custom** means those settings match no level, usually because something was set by hand on a tab. That's fine; it is just a reminder that the row is not one of the standard levels.
@@ -178,9 +178,9 @@ Each row has a **GM** column (the GM's uses) and a **Player** column (every play
 
 Fast forwarding and auto rolling can always be reversed for one roll: hold the **Roll Toggle** key (default F, changeable in Configure Controls) when clicking the item. Alt and Ctrl work as in dnd5e (advantage, disadvantage, no dialog); Shift+Alt+Ctrl forces a normal roll.
 
-![GM Roll Hiding](GettingStartedPics/settings/rolls-gmRolls.png)
+![GM Roll Hiding](GettingStartedPics/settings/playersSee-gmRolls.png)
 
-**GM Roll Hiding** decides what players see of the GM's rolls: *GM Attack Roll Display* (Full Roll down to Hidden) and *GM Damage Roll Display*, each with a Dice So Nice choice (*Show Dice*, *Ghost Dice*, *No Dice*); *Show players when the GM rolls privately* (a "rolled some dice" stand-in); fake dice for Dice So Nice; *All damage/critical rolls are 'average' results* for statblock-style average damage.
+**GM Roll Hiding** (on the **What players see** tab) decides what players see of the GM's rolls: *GM Attack Roll Display* (Full Roll down to Hidden) and *GM Damage Roll Display*, each with a Dice So Nice choice (*Show Dice*, *Ghost Dice*, *No Dice*); *Show players when the GM rolls privately* (a "rolled some dice" stand-in); fake dice for Dice So Nice; *All damage/critical rolls are 'average' results* for statblock-style average damage.
 
 **Waiting on players**: when midi waits for a player (a save, a reaction), the GM sees it in the player list and can answer for them; players can see who midi is waiting for.
 
@@ -285,13 +285,13 @@ Each rule is off or at its standard setting until you change it; the README's [O
 - **Undo**: keep what each use did so it can be undone, by the GM or (optionally) the player.
 - **HUDs**: the table's default combat HUD, party portraits and turn order HUD (each player chooses their own combat HUD in Player settings).
 
-### Movement & Interactions
+### Movement, and Generic Actions
 
-![Movement](GettingStartedPics/settings/interactions-movement.png)
+![Movement](GettingStartedPics/settings/movement-movement.png)
 
 - **Movement budget**: in combat, show the movement left, warn past a creature's speed, or refuse the move (one more speed per Dash; the GM's moves, forced movement and teleports are never limited). Also standing up from prone, and who handles pushes and pulls.
 - **Opportunity attacks**: a creature leaving a hostile's reach by its own movement stops at the edge while the hostile is offered a melee attack as its reaction.
-- **Interactions**: Hide, Search, Stabilize, Help, Grapple and Shove on the Token HUD's Interactions button, with their reach, rules and skills.
+- **Generic actions**: Hide, Search, Stabilize, Help, Grapple and Shove on the Token HUD's Generic Actions button, with their reach, rules and skills.
 - **Click to attack**: allowed at the table here; a player picks an attack in their HUD and clicks the target (each player can turn it off for themselves in Player settings).
 - Doors, locks, traps and objects; picking a token from a stack.
 
@@ -355,7 +355,7 @@ To have CPR and CAT supply as much as possible:
 4. **Choose CAT for the features both modules have.** Where both do the same job midi makes sure only one acts: a CAT feature you switch on (most are off by default) wins and midi's steps aside, without either module's settings being changed behind your back.
    - **Legendary actions** (CAT 0.1.14): turn on CAT's *Legendary Actions Prompt* and midi's legendary action offers (Combat › Legendary creatures) stay closed, so only CAT asks at the end of each turn. Lair actions and Legendary Resistance stay midi's; CAT has neither.
    - **Weapon masteries** (Services tab): choose Coven's Automation Toolkit. midi's masteries then never fire, and CAT's own weapon mastery setting is turned back on as it was (choosing midi's turns it off, so they never both apply).
-   - **Pushes and pulls made by** and **Grapples made by** (Movement & Interactions): *Automatic* already uses CAT's while CAT is active (midi's Grapple and Shove interactions then call CAT's); choose CAT to make it explicit.
+   - **Pushes and pulls made by** and **Grapples made by** (the Movement and Generic Actions tabs): *Automatic* already uses CAT's while CAT is active (midi's Grapple and Shove generic actions then call CAT's); choose CAT to make it explicit.
    - **Sounds**: for a player who turns on CAT's *Enable Sound FX* (a per-user setting), midi's own sounds don't play for an item whose CAT animation has a sound, so it is heard once. Other items keep midi's sounds.
    - **Attacks through obscured areas and magical darkness**: CAT applies its own Advantage/Disadvantage on every attack. Leave midi's *Unseen or invisible* (Rules › Attack) off, or both are listed on the roll (the result is the same). midi's flanking needs the attacker to see its target, so an obscured area cancels flanking as CAT intends.
    - **Animations**: CAT's *CAT Animations* setting decides between CAT's animations and Automated Animations; midi has no animations of its own.

@@ -2,7 +2,7 @@ import { i18n } from "../../../midi-qol.js";
 import type { Activity } from "../../../globals.js";
 import { configSettings } from "../../settings.js";
 import { completeActivityUse } from "../../utils.js";
-import { registerInteraction } from "../interactions/registry.js";
+import { registerGenericAction } from "../genericActions/registry.js";
 import { atUsePass } from "../../steps/usePoints.js";
 
 /*
@@ -13,12 +13,12 @@ import { atUsePass } from "../../steps/usePoints.js";
  *   click cancels;
  * - Alt+click on a token, with one of your tokens controlled, attacks it with your last attack (else your first equipped
  *   weapon's);
- * - "Attack" among the interactions offered on a targeted creature (the Token HUD's palette).
+ * - "Attack" among the generic actions offered on a targeted creature (the Token HUD's palette).
  * Another module takes a click first through `midi-qol.claimClick` ({ target, attacker, activity, event }: return false to
  * claim it, midi then does nothing).
  */
 
-const ATTACK_INTERACTION = "midi-qol.attack";
+const ATTACK_ACTION = "midi-qol.attack";
 
 /** The attack waiting for a target */
 let primed: { activity: Activity, actorUuid: string, attackMode?: string } | undefined;
@@ -148,7 +148,7 @@ export function setupClickToAttack() {
   atUsePass("rollComplete", "midi-qol.clickToAttack", (workflow: { activity?: Activity, actor?: Actor.Implementation }) => {
     if (isAttack(workflow.activity) && workflow.actor?.uuid && workflow.activity.uuid) lastAttack.set(workflow.actor.uuid, workflow.activity.uuid);
   });
-  registerInteraction(ATTACK_INTERACTION, {
+  registerGenericAction(ATTACK_ACTION, {
     label: "midi-qol.ClickToAttack.Attack",
     icon: "fa-solid fa-sword",
     hint: "midi-qol.ClickToAttack.AttackHint",

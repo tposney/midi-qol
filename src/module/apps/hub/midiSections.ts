@@ -15,8 +15,8 @@ import { bonusActionHint, isCastingOption } from "../../lib/entries/castingOffer
 import { i18n, i18nFormat, MODULE_ID } from "../../../midi-qol.js";
 import type { ActivityCell, TurnModel } from "../../services/turnModel/model.js";
 import { escape, hubNote, hubRow, iconLink, isList, LISTS, registerHubSection, type HubContext, type List } from "./sections.js";
-import { runInteraction } from "../../services/interactions/registry.js";
-import { interactionTarget } from "../../services/interactions/objectSurface.js";
+import { runGenericAction } from "../../services/genericActions/registry.js";
+import { genericActionTarget } from "../../services/genericActions/objectSurface.js";
 import { deferredUses, dropDeferred, releaseDeferred } from "../../lib/deferred.js";
 import { heldUses } from "../../lib/holds.js";
 import { HoldPanel } from "../HoldPanel.js";
@@ -532,11 +532,11 @@ function handsHtml(ctx: HubContext): string {
     ${slot(MAIN, mainBody, !!main, main)}${slot(OFF, offBody, !!off && !blocked, off)}${menu}</span>`;
 }
 
-/** The Actions tab: the creature's interactions (its own run with no target, the rest against the interaction target;
+/** The Actions tab: the creature's generic actions (its own run with no target, the rest against the generic action target;
  * Dash, Disengage and Dodge are among its own), and out of combat the exploration actions with their skills */
 function actionsHtml(ctx: HubContext): string {
-  const offers = [...ctx.model.interactions.self.map(o => ({ ...o, self: true })), ...ctx.model.interactions.target.map(o => ({ ...o, self: false }))].map(o =>
-    `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-action="interaction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
+  const offers = [...ctx.model.genericActions.self.map(o => ({ ...o, self: true })), ...ctx.model.genericActions.target.map(o => ({ ...o, self: false }))].map(o =>
+    `<button type="button" class="midi-hub-action${o.reason ? " midi-hub-unusable" : ""}" data-action="genericAction" data-id="${escape(o.id)}"${o.self ? " data-self" : ""} data-tooltip="${escape(o.reason ?? o.hint ?? "")}">${o.icon ? `<i class="${escape(o.icon)}"></i> ` : ""}${escape(i18n(o.label))}</button>`);
   return `<div class="midi-hub-actions">${offers.join("")}</div>${ctx.model.inCombat ? "" : explorationHtml()}`;
 }
 
@@ -687,8 +687,8 @@ export function registerMidiHubSections() {
       return `<nav class="midi-hub-tabs">${tabs}${filterMenu(ctx)}</nav>${drawer}${bar}`;
     },
     actions: {
-      interaction: async ({ token }, target, event) => {
-        if (token && target.dataset.id) warnUnlessDone(await runInteraction(target.dataset.id, token, "self" in target.dataset ? undefined : interactionTarget(token), { event }));
+      genericAction: async ({ token }, target, event) => {
+        if (token && target.dataset.id) warnUnlessDone(await runGenericAction(target.dataset.id, token, "self" in target.dataset ? undefined : genericActionTarget(token), { event }));
       },
       choose: async (ctx, target) => { await openChoices(ctx, target); },
       handsSwitch: async ({ token }, target) => { if (token) warnUnlessDone(await switchHands(token, Number(target.dataset.index))); },

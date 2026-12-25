@@ -1,5 +1,5 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
-import { insideWhom } from "../services/interactions/carried.js";
+import { insideWhom } from "../services/genericActions/carried.js";
 
 /*
  * Picking one of a stack of tokens (a creature swallowed by another, a rider, a crowded square), those inside another
@@ -125,7 +125,7 @@ export function registerStackPicker() {
   game.settings?.register(MODULE_ID, "stackPicker", {
     name: i18n("midi-qol.StackPicker.Name"),
     hint: i18n("midi-qol.StackPicker.SettingHint"),
-    // The table's, in midi's settings panel (Movement & Interactions)
+    // The table's, in midi's settings panel (Movement)
     scope: "world",
     config: false,
     type: Boolean,

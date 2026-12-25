@@ -565,28 +565,28 @@
   "choices": "LegendaryResistanceOptions",
   "control": "select"
  },
- "interactions": {
-  "group": "interactions",
-  "label": "midi-qol.InteractionsSetting.Name",
-  "hint": "midi-qol.InteractionsSetting.Hint",
+ "genericActions": {
+  "group": "genericActions",
+  "label": "midi-qol.GenericActionsSetting.Name",
+  "hint": "midi-qol.GenericActionsSetting.Hint",
   "control": "checkbox"
  },
  "grappleProvider": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.GrappleProvider.Name",
   "hint": "midi-qol.GrappleProvider.Hint",
   "choices": "ForcedMovementProviderOptions",
   "control": "select"
  },
  "hideRequirement": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.HideRequirement.Name",
   "hint": "midi-qol.HideRequirement.Hint",
   "choices": "HideRequirementOptions",
   "control": "select"
  },
  "searchSkills": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.SearchSkills.Name",
   "hint": "midi-qol.SearchSkills.Hint",
   "control": "multiselect",
@@ -594,61 +594,61 @@
   "plain": true
  },
  "searchConfirm": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.SearchConfirm.Name",
   "hint": "midi-qol.SearchConfirm.Hint",
   "control": "checkbox"
  },
  "clickToAttack": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.ClickToAttack.Name",
   "hint": "midi-qol.ClickToAttack.Hint",
   "control": "checkbox"
  },
  "hudDefaultCombat": {
-  "group": "interactions",
+  "group": "combat",
   "label": "midi-qol.Hud.Role.combat",
   "hint": "midi-qol.Hud.RoleHint.combat"
  },
  "hudDefaultParty": {
-  "group": "interactions",
+  "group": "combat",
   "label": "midi-qol.Hud.Role.party",
   "hint": "midi-qol.Hud.RoleHint.party"
  },
  "hudDefaultTurnOrder": {
-  "group": "interactions",
+  "group": "combat",
   "label": "midi-qol.Hud.Role.turnOrder",
   "hint": "midi-qol.Hud.RoleHint.turnOrder"
  },
  "objectInteractions": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.ObjectInteractions.Name",
   "hint": "midi-qol.ObjectInteractions.Hint",
   "control": "checkbox"
  },
  "proneStanding": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.ProneStanding.Name",
   "hint": "midi-qol.ProneStanding.Hint",
   "choices": "ProneStandingOptions",
   "control": "select"
  },
  "forcedMovementProvider": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.ForcedMovementProvider.Name",
   "hint": "midi-qol.ForcedMovementProvider.Hint",
   "choices": "ForcedMovementProviderOptions",
   "control": "select"
  },
  "opportunityAttacks": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.OpportunityAttacks.Name",
   "hint": "midi-qol.OpportunityAttacks.Hint",
   "choices": "OpportunityAttacksOptions",
   "control": "select"
  },
  "enforceMovement": {
-  "group": "interactions",
+  "group": "genericActions",
   "label": "midi-qol.EnforceMovement.Name",
   "hint": "midi-qol.EnforceMovement.Hint",
   "choices": "EnforceMovementOptions",

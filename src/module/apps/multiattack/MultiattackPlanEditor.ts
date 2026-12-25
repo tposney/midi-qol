@@ -1,4 +1,4 @@
-import { registerConfigPart } from "../../services/interactions/configSection.js";
+import { registerConfigPart } from "../../services/genericActions/configSection.js";
 import { i18n } from "../../../midi-qol.js";
 import { activityRef, planRefs, slug, type MultiattackPlan, type PlanGroup, type PlanOption, type PlanReplace } from "../../lib/multiattack.js";
 import { isMultiattackItem, multiattackPlan, planKey, setGmPlan, spellInfo } from "../../services/multiattack/plans.js";

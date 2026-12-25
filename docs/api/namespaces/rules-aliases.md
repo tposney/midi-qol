@@ -4,7 +4,7 @@
 
 Other identifiers of the same items: `register(source, { <other identifier>: <identifier> })`, `of(identifier)`, `registered()` by source
 
-Defined in `module/lib/entries/rules.ts:354`
+Defined in `module/lib/entries/rules.ts:342`
 
 ## Index
 
@@ -63,4 +63,4 @@ registered(): { [k: string]: { [x: string]: string; }; }
 
 **Returns** `{ [k: string]: { [x: string]: string; }; }`
 
-Defined in `module/lib/entries/rules.ts:354`
+Defined in `module/lib/entries/rules.ts:342`

@@ -6,69 +6,73 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 
 | Id | Description | Defined in |
 |---|---|---|
-| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:485 |
-| `area.cover` | A use's line to a target crosses the area the activity placed: the target's cover from that use | module/lib/entries/areaEvents.ts:397 |
-| `area.ended` | The area the activity placed ends | module/lib/entries/areaEvents.ts:396 |
-| `area.entered` | A creature enters the area the activity placed (the caster the source, the creature the target) | module/lib/entries/areaEvents.ts:391 |
-| `area.left` | A creature leaves the area the activity placed | module/lib/entries/areaEvents.ts:392 |
-| `area.moved` | A creature moves into or within the area the activity placed (event.travelled: feet inside) | module/lib/entries/areaEvents.ts:395 |
-| `area.turnEnd` | A creature ends its turn in the area the activity placed | module/lib/entries/areaEvents.ts:394 |
-| `area.turnStart` | A creature starts its turn in the area the activity placed | module/lib/entries/areaEvents.ts:393 |
-| `attacked` | The bearer is attacked: the roll is made, the result not yet known | module/lib/entries/useEvents.ts:863 |
-| `attacks` | The bearer makes an attack | module/lib/entries/bearerEvents.ts:106 |
-| `bloodied` | The bearer drops to half its hit points or fewer | module/lib/entries/bearerEvents.ts:103 |
-| `casts` | The bearer casts a spell | module/lib/entries/bearerEvents.ts:107 |
+| `action` | An action a creature can take (the bearer, or one near it): listed at the bearer's turn start | module/lib/entries/activityActions.ts:510 |
+| `acts` | The creature takes a generic action (event.action: its id; event.provider: what carried it out, none for the built in way) | module/lib/entries/hideSearchActions.ts:63 |
+| `area.cover` | A use's line to a target crosses the area the activity placed: the target's cover from that use | module/lib/entries/areaEvents.ts:398 |
+| `area.ended` | The area the activity placed ends | module/lib/entries/areaEvents.ts:397 |
+| `area.entered` | A creature enters the area the activity placed (the caster the source, the creature the target) | module/lib/entries/areaEvents.ts:392 |
+| `area.left` | A creature leaves the area the activity placed | module/lib/entries/areaEvents.ts:393 |
+| `area.moved` | A creature moves into or within the area the activity placed (event.travelled: feet inside) | module/lib/entries/areaEvents.ts:396 |
+| `area.turnEnd` | A creature ends its turn in the area the activity placed | module/lib/entries/areaEvents.ts:395 |
+| `area.turnStart` | A creature starts its turn in the area the activity placed | module/lib/entries/areaEvents.ts:394 |
+| `attacked` | The bearer is attacked: the roll is made, the result not yet known | module/lib/entries/useEvents.ts:872 |
+| `attacks` | The bearer makes an attack | module/lib/entries/bearerEvents.ts:132 |
+| `bloodied` | The bearer drops to half its hit points or fewer | module/lib/entries/bearerEvents.ts:129 |
+| `casts` | The bearer casts a spell | module/lib/entries/bearerEvents.ts:133 |
+| `combatEnd` | The combat ends (for each creature in it) | module/lib/entries/engine.ts:1880 |
+| `combatStart` | The combat starts (for each creature in it) | module/lib/entries/engine.ts:1879 |
 | `cover` | The cover question for a use: a target's cover from it, or cover the use ignores | module/lib/entries/serviceEvents.ts:80 |
-| `damaged` | The bearer took damage (applied: a use's, a damage card's, another module's) | module/lib/entries/useEvents.ts:871 |
-| `damaging` | The bearer is about to take a use's damage (event.damage: worked out, not applied) | module/lib/entries/useEvents.ts:869 |
-| `dealsDamage` | The bearer's use deals damage | module/lib/entries/bearerEvents.ts:108 |
-| `dies` | The bearer dies (the dead status) | module/lib/entries/bearerEvents.ts:104 |
-| `droppedToZero` | The bearer drops to 0 hit points | module/lib/entries/bearerEvents.ts:102 |
-| `ended` | The effect holding the entry ends (deleted or disabled) | module/lib/entries/bearerEvents.ts:115 |
-| `entersDistance` | The creature's own move comes within the rule's distance | module/lib/entries/movementEvents.ts:280 |
-| `entersSpace` | The creature's own move entered another creature's space (once each per move) | module/lib/entries/movementEvents.ts:282 |
-| `gainsCondition` | The bearer gains a condition or status (event.status) | module/lib/entries/bearerEvents.ts:105 |
-| `healing` | The bearer is about to be healed by a use | module/lib/entries/useEvents.ts:870 |
-| `hit` | The bearer is hit by an attack | module/lib/entries/useEvents.ts:864 |
-| `leavesDistance` | The creature's own move would take it beyond the rule's distance (abort: it stops there) | module/lib/entries/movementEvents.ts:279 |
-| `missed` | The bearer is missed by an attack | module/lib/entries/useEvents.ts:865 |
-| `moves` | The creature moves (event.travelled: feet; event.forced for forced movement) | module/lib/entries/movementEvents.ts:281 |
-| `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1666 |
-| `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1665 |
-| `overtime.actionRoll` | The bearer rolls an action save from its card | module/lib/entries/overtime.ts:429 |
+| `damaged` | The bearer took damage (applied: a use's, a damage card's, another module's) | module/lib/entries/useEvents.ts:880 |
+| `damaging` | The bearer is about to take a use's damage (event.damage: worked out, not applied) | module/lib/entries/useEvents.ts:878 |
+| `dealsDamage` | The bearer's use deals damage | module/lib/entries/bearerEvents.ts:134 |
+| `dies` | The bearer dies (the dead status) | module/lib/entries/bearerEvents.ts:130 |
+| `droppedToZero` | The bearer drops to 0 hit points | module/lib/entries/bearerEvents.ts:128 |
+| `ended` | The effect holding the entry ends (deleted or disabled; event.reason: why, event.expired: its time ran out) | module/lib/entries/bearerEvents.ts:141 |
+| `entersDistance` | The creature's own move comes within the rule's distance | module/lib/entries/movementEvents.ts:294 |
+| `entersSpace` | The creature's own move entered another creature's space (once each per move) | module/lib/entries/movementEvents.ts:296 |
+| `gainsCondition` | The bearer gains a condition or status (event.status) | module/lib/entries/bearerEvents.ts:131 |
+| `healing` | The bearer is about to be healed by a use | module/lib/entries/useEvents.ts:879 |
+| `hit` | The bearer is hit by an attack | module/lib/entries/useEvents.ts:873 |
+| `leavesDistance` | The creature's own move would take it beyond the rule's distance (abort: it stops there) | module/lib/entries/movementEvents.ts:293 |
+| `missed` | The bearer is missed by an attack | module/lib/entries/useEvents.ts:874 |
+| `moves` | The creature moves (event.travelled: feet; event.forced for forced movement) | module/lib/entries/movementEvents.ts:295 |
+| `originTurnEnd` | The turn of the creature whose use applied the effect ends | module/lib/entries/engine.ts:1882 |
+| `originTurnStart` | The turn of the creature whose use applied the effect starts | module/lib/entries/engine.ts:1881 |
+| `overtime.actionRoll` | The bearer rolls an action save from its card | module/lib/entries/overtime.ts:434 |
 | `perception` | The perception question for a use: whether a creature gains from being Invisible | module/lib/entries/serviceEvents.ts:81 |
-| `reachEntered` | A creature enters the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:277 |
-| `reachLeft` | A creature leaves the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:278 |
+| `reachEntered` | A creature enters the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:291 |
+| `reachLeft` | A creature leaves the bearer's reach (its own movement, in combat) | module/lib/entries/movementEvents.ts:292 |
 | `reactionOffers` | The bearer's reaction prompt is made: what it offers (event.reaction: the trigger) | module/lib/entries/reactionOffers.ts:105 |
-| `roll.postResult` | After the bearer's roll's result (bonuses) | module/lib/entries/useEvents.ts:875 |
-| `roll.preResult` | The bearer's roll is made, before its result (bonuses) | module/lib/entries/useEvents.ts:874 |
-| `roll.preRoll` | Before the bearer's roll (modifiers and bonuses) | module/lib/entries/useEvents.ts:873 |
-| `roundStart` | A round starts (for each creature in the combat) | module/lib/entries/engine.ts:1664 |
-| `saveFailed` | The bearer failed its save against a use | module/lib/entries/useEvents.ts:867 |
-| `saveRequested` | The bearer is about to be asked to save against a use | module/lib/entries/useEvents.ts:866 |
-| `saveSucceeded` | The bearer made its save against a use | module/lib/entries/useEvents.ts:868 |
-| `spaceEntered` | Another creature's own move entered the creature's space (once per move) | module/lib/entries/movementEvents.ts:283 |
-| `spendingReaction` | The bearer is about to spend its reaction, however (abort: it isn't spent) | module/lib/entries/bearerEvents.ts:109 |
-| `started` | The effect holding the entry starts (applied, or switched back on) | module/lib/entries/bearerEvents.ts:117 |
-| `targeted` | The bearer is targeted by a use | module/lib/entries/useEvents.ts:862 |
-| `turnEnd` | The bearer's turn ends | module/lib/entries/engine.ts:1663 |
-| `turnStart` | The bearer's turn starts | module/lib/entries/engine.ts:1662 |
-| `use.attack` | Before the use's attack roll | module/lib/entries/useEvents.ts:848 |
-| `use.completed` | The use's card is complete (when Trigger Activity runs; a use: activity action queued earlier runs then) | module/lib/entries/useEvents.ts:856 |
-| `use.configure` | A use starts, before its checks, targets and costs | module/lib/entries/useEvents.ts:846 |
-| `use.damageRoll` | The use's damage is rolled (damage added here joins it) | module/lib/entries/useEvents.ts:851 |
-| `use.damageRolled` | The use's damage was rolled | module/lib/entries/useEvents.ts:852 |
-| `use.effects` | Before the use's effects are applied | module/lib/entries/useEvents.ts:854 |
-| `use.end` | The use finished | module/lib/entries/useEvents.ts:855 |
-| `use.hit` | The use's attack hit a target | module/lib/entries/useEvents.ts:849 |
-| `use.missed` | The use's attack missed every target | module/lib/entries/useEvents.ts:850 |
-| `use.saves` | Before the use's targets are asked to save | module/lib/entries/useEvents.ts:853 |
-| `use.target.each` | Each of the use's targets, once the use is done | module/lib/entries/useEvents.ts:861 |
-| `use.target.hit` | Each target the use's attack hit (the use's own entries; the target as target) | module/lib/entries/useEvents.ts:857 |
-| `use.target.missed` | Each target the use's attack missed | module/lib/entries/useEvents.ts:858 |
-| `use.target.saveFailed` | Each target that failed its save against the use | module/lib/entries/useEvents.ts:859 |
-| `use.target.saveSucceeded` | Each target that made its save against the use | module/lib/entries/useEvents.ts:860 |
-| `use.targeted` | The use's targets are chosen | module/lib/entries/useEvents.ts:847 |
+| `roll.postResult` | After the bearer's roll's result (bonuses) | module/lib/entries/useEvents.ts:884 |
+| `roll.preResult` | The bearer's roll is made, before its result (bonuses) | module/lib/entries/useEvents.ts:883 |
+| `roll.preRoll` | Before the bearer's roll (modifiers and bonuses) | module/lib/entries/useEvents.ts:882 |
+| `roundStart` | A round starts (for each creature in the combat) | module/lib/entries/engine.ts:1878 |
+| `saveFailed` | The bearer failed its save against a use | module/lib/entries/useEvents.ts:876 |
+| `saveRequested` | The bearer is about to be asked to save against a use | module/lib/entries/useEvents.ts:875 |
+| `saveSucceeded` | The bearer made its save against a use | module/lib/entries/useEvents.ts:877 |
+| `spaceEntered` | Another creature's own move entered the creature's space (once per move) | module/lib/entries/movementEvents.ts:297 |
+| `spendingReaction` | The bearer is about to spend its reaction, however (abort: it isn't spent) | module/lib/entries/bearerEvents.ts:135 |
+| `started` | The effect holding the entry starts (applied, or switched back on) | module/lib/entries/bearerEvents.ts:145 |
+| `targeted` | The bearer is targeted by a use | module/lib/entries/useEvents.ts:871 |
+| `timePassed` | World time passes while the effect holding the entry lasts (event.minutes: whole minutes of its time completed) | module/lib/entries/bearerEvents.ts:143 |
+| `turnEnd` | The bearer's turn ends | module/lib/entries/engine.ts:1877 |
+| `turnStart` | The bearer's turn starts | module/lib/entries/engine.ts:1876 |
+| `use.attack` | Before the use's attack roll | module/lib/entries/useEvents.ts:857 |
+| `use.completed` | The use's card is complete (when Trigger Activity runs; a use: activity action queued earlier runs then) | module/lib/entries/useEvents.ts:865 |
+| `use.configure` | A use starts, before its checks, targets and costs | module/lib/entries/useEvents.ts:855 |
+| `use.damageRoll` | The use's damage is rolled (damage added here joins it) | module/lib/entries/useEvents.ts:860 |
+| `use.damageRolled` | The use's damage was rolled | module/lib/entries/useEvents.ts:861 |
+| `use.effects` | Before the use's effects are applied | module/lib/entries/useEvents.ts:863 |
+| `use.end` | The use finished | module/lib/entries/useEvents.ts:864 |
+| `use.hit` | The use's attack hit a target | module/lib/entries/useEvents.ts:858 |
+| `use.missed` | The use's attack missed every target | module/lib/entries/useEvents.ts:859 |
+| `use.saves` | Before the use's targets are asked to save | module/lib/entries/useEvents.ts:862 |
+| `use.target.each` | Each of the use's targets, once the use is done | module/lib/entries/useEvents.ts:870 |
+| `use.target.hit` | Each target the use's attack hit (the use's own entries; the target as target) | module/lib/entries/useEvents.ts:866 |
+| `use.target.missed` | Each target the use's attack missed | module/lib/entries/useEvents.ts:867 |
+| `use.target.saveFailed` | Each target that failed its save against the use | module/lib/entries/useEvents.ts:868 |
+| `use.target.saveSucceeded` | Each target that made its save against the use | module/lib/entries/useEvents.ts:869 |
+| `use.targeted` | The use's targets are chosen | module/lib/entries/useEvents.ts:856 |
 
 ## What each event gives its rules
 
@@ -77,6 +81,7 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | Event | source | target | event.* | Use |
 |---|---|---|---|---|
 | `action` | the creature taking the action | the effect's bearer | `effect`: the effect holding the rule; `outcome`: the result of a roll already made, when given | no |
+| `acts` | the creature taking the action | the creature it acts on, when it acts on one | `action`: the action's id (midi-qol.hide, midi-qol.search...); `provider`: what carried it out (absent: the built in way); `variant`: the action's variant, when it has them | no |
 | `area.cover` | the use's user | the target whose line crosses the area | `region`: the area's region (uuid) | yes |
 | `area.ended` | the creature that placed the area | — | `region`: the area's region (uuid); `area`: `{ tokens, center, elevation, counts }` as it ended; `choices`: the choices the area's use made | no |
 | `area.entered` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made; `moved`: it moved in (not placed); `forced`: forced movement; `cancel`: on a move: a function, the move is undone | no |
@@ -88,6 +93,8 @@ What a rule's `on` may name, besides `point:<id>` and `fact:<id>`.
 | `attacks` | the use's user | — | — | yes |
 | `bloodied` | — | the bearer | `hp`: `{ before, after, max }` | no |
 | `casts` | the use's user | — | — | yes |
+| `combatEnd` | — | each combatant in turn | — | no |
+| `combatStart` | — | each combatant in turn | — | no |
 | `cover` | the use's user | the target asked about (none: the use's own question) | — | yes |
 | `damaged` | the use's user (none for damage applied outside a use) | the creature damaged | `total`: the damage in all; `hpLost`: the hit points it cost; `damage`: `{ rolled, applied }`, each by type (`taken`: what it took by type) | in a use |
 | `damaging` | whoever deals it: the use's user, else the damage's source when known | the creature to be damaged | `total`: the damage (or healing) in all; `damage`: `{ rolled, applied }`, each by type: worked out, not yet applied | in a use |

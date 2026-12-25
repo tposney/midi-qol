@@ -152,11 +152,11 @@ export class ConfigSettings {
   forcedMovementProvider = "auto";
   /** Standing up from prone costs half the creature's speed in combat (combat) or nothing (none) */
   proneStanding = "combat";
-  /** Interactions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
-  interactions = true;
+  /** Generic actions (Hide, Search, Stabilize, Help, Grapple / Shove) on the Token HUD and to macros */
+  genericActions = true;
   /** Where a creature can hide (lib/hidingSpot.ts): enforce (refused in the open), tell (the GM is told), off */
   hideRequirement = "enforce";
-  /** The skills a Search can be made with (the Search interaction offers them; a search rule with another finds nothing) */
+  /** The skills a Search can be made with (the Search generic action offers them; a search rule with another finds nothing) */
   searchSkills: string[] = ["prc", "inv"];
   /** The GM confirms what a Search finds before it is revealed */
   searchConfirm = true;
@@ -171,7 +171,7 @@ export class ConfigSettings {
   legendaryResistance = "ask";
   /** Who makes grapples: auto (CAT's when CAT is active), midi-qol, cat */
   grappleProvider = "auto";
-  /** Click to attack (a HUD's primed attack, Alt+click, the Attack interaction) */
+  /** Click to attack (a HUD's primed attack, Alt+click, the Attack generic action) */
   clickToAttack = false;
   /** The table's HUD per role (a player's "Table default"): a registered HUD's id, foundry (combat: the hotbar), none */
   hudDefaultCombat = "foundry";
@@ -757,7 +757,7 @@ export let fetchParams = () => {
   if (!configSettings.opportunityAttacks) configSettings.opportunityAttacks = "none";
   if (!configSettings.forcedMovementProvider) configSettings.forcedMovementProvider = "auto";
   if (!configSettings.proneStanding) configSettings.proneStanding = "combat";
-  if (configSettings.interactions === undefined) configSettings.interactions = true;
+  if (configSettings.genericActions === undefined) configSettings.genericActions = true;
   if (configSettings.hideRequirement === undefined) configSettings.hideRequirement = "enforce";
   if (configSettings.searchConfirm === undefined) configSettings.searchConfirm = true;
   if (!Array.isArray(configSettings.searchSkills)) configSettings.searchSkills = ["prc", "inv"];

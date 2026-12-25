@@ -6,7 +6,7 @@ import { combatOfToken } from "../../lib/tokenResolver.js";
 import { configSettings } from "../../settings.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { endHide, hiddenDC, hidingCondition, DEFAULT_DC as HIDE_DC } from "../../lib/hiding.js";
-import { interactionEvent, ownChecks, reachReason, searchSkills, useForAction, type ActionProvider, type InteractionContext, type InteractionTarget, type InteractionTargetKind } from "./registry.js";
+import { genericActionEvent, ownChecks, reachReason, searchSkills, useForAction, type ActionProvider, type GenericActionContext, type GenericActionTarget, type GenericActionTargetKind } from "./registry.js";
 
 /*
  * Search. One check finds what the searcher can reach under Search's rule (range and sight: darkness and walls hide a
@@ -43,8 +43,8 @@ export interface SearchCandidate {
   /** The skills that can find it (default: Perception) */
   skills?: string[];
   /** Where it is, held to Search's reach (range and sight); none: the contributor has checked it */
-  target?: InteractionTarget;
-  kind?: InteractionTargetKind;
+  target?: GenericActionTarget;
+  kind?: GenericActionTargetKind;
   found(searcher: TokenDocument.Implementation, total: number): Promise<unknown> | unknown;
 }
 
@@ -58,7 +58,7 @@ declare module "../../api/services.js" {
 }
 
 export function defineSearchablesService() {
-  defineService<SearchablesContributor>("searchables", { kind: "contributors", label: "midi-qol.Interactions.Search.name", description: "midi-qol.Services.About.searchables", failed: { candidates: () => [] } });
+  defineService<SearchablesContributor>("searchables", { kind: "contributors", label: "midi-qol.GenericActions.Search.name", description: "midi-qol.Services.About.searchables", failed: { candidates: () => [] } });
 }
 
 /** Everything a search by this searcher could find now: the contributors' candidates within Search's reach */
@@ -78,19 +78,19 @@ export function searchCandidates(searcher: TokenDocument.Implementation): Search
   return out;
 }
 
-const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.Interactions.${key}`, data) : game.i18n?.localize(`midi-qol.Interactions.${key}`)) ?? key;
+const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.GenericActions.${key}`, data) : game.i18n?.localize(`midi-qol.GenericActions.${key}`)) ?? key;
 const skillLabel = (skill: string) => configLabel("skill", skill);
 
 /** The skill when there is nothing to ask: the caller's (options.skill); for a user whose skill rolls are fast-forwarded,
  * or with one skill, Perception (the Search's own check) when allowed, else the first */
-function unasked(context: InteractionContext, skills: string[]): string | undefined {
+function unasked(context: GenericActionContext, skills: string[]): string | undefined {
   const given = context.options.skill;
   if (typeof given === "string" && skills.includes(given)) return given;
   return isAutoFastForward("skill") || skills.length < 2 ? (skills.includes("prc") ? "prc" : skills[0]) : undefined;
 }
 
 /** Which of the Search item's activities, by skill: asked, unless there is nothing to ask */
-async function chooseSkill(context: InteractionContext, skills: string[]): Promise<string | undefined> {
+async function chooseSkill(context: GenericActionContext, skills: string[]): Promise<string | undefined> {
   const skill = unasked(context, skills);
   if (skill || !skills.length) return skill;
   const choice = await askOwner<string>(context.subject.actor, { user: game.user, kind: "choice", title: say("Search.name"),
@@ -103,7 +103,7 @@ async function chooseSkill(context: InteractionContext, skills: string[]): Promi
 type SkillRoll = { total?: number, options?: { midiChosenId?: string } } | undefined;
 
 /** The checks of the searcher's own Search item (system.identifier `search`) by skill, among the skills searching allows */
-function itemChecks({ subject }: InteractionContext): Map<string, Activity> {
+function itemChecks({ subject }: GenericActionContext): Map<string, Activity> {
   const allowed = searchSkills();
   const bySkill = new Map<string, Activity>();
   for (const activity of ownChecks(subject.actor, "search")) {
@@ -118,7 +118,7 @@ function itemChecks({ subject }: InteractionContext): Map<string, Activity> {
  * its use charges its cost. What the total finds is the action's, whatever the item does. Not for a search that takes time.
  */
 export const searchWithItem: ActionProvider = {
-  label: "midi-qol.Interactions.Provider.item",
+  label: "midi-qol.GenericActions.Provider.item",
   chargesCost: true,
   applies: context => !takesTime(context.subject) && itemChecks(context).size > 0,
   perform: async context => {
@@ -132,7 +132,7 @@ export const searchWithItem: ActionProvider = {
   }
 };
 
-export async function runSearch(context: InteractionContext): Promise<false | undefined> {
+export async function runSearch(context: GenericActionContext): Promise<false | undefined> {
   const { subject } = context;
   if (takesTime(subject)) return startSearching(subject);
   // The skill is chosen in the roll's own dialog (midi's roll of several skills has a skill select), not asked first
@@ -140,7 +140,7 @@ export async function runSearch(context: InteractionContext): Promise<false | un
   const skills = one ? [one] : allowed;
   if (!skills.length) return false;
   const roller = subject.actor as unknown as { rollSkill(config: object, dialog?: object): Promise<SkillRoll[] | null> };
-  const roll = (await roller.rollSkill({ skill: skills[0], ...(skills.length > 1 ? { midiOptions: { rollSkills: skills } } : {}), event: interactionEvent(context) }))?.[0];
+  const roll = (await roller.rollSkill({ skill: skills[0], ...(skills.length > 1 ? { midiOptions: { rollSkills: skills } } : {}), event: genericActionEvent(context) }))?.[0];
   if (!roll) return false;
   // Judged by the skill rolled, and only that one
   await resolveSearch(subject, roll.options?.midiChosenId ?? skills[0], roll.total ?? 0);

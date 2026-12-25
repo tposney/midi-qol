@@ -1,0 +1,17 @@
+<p class="notes midi-qol-faint">{{localize "midi-qol.GenericActions.ReachRows.hint"}}</p>
+<table class="midi-qol-generic-action-reach">
+    <thead><tr><th>{{localize "midi-qol.GenericActions.ReachRows.genericAction"}}</th><th>{{localize "midi-qol.GenericActions.ReachRows.range"}}</th><th>{{localize "midi-qol.GenericActions.ReachRows.sight"}}</th></tr></thead>
+    <tbody>
+    {{#each GenericActionReach}}
+    <tr class="midi-qol-reach-section"><th colspan="3">{{localize label}}</th></tr>
+    {{#each rows}}
+    <tr>
+        <td>{{label}}<input type="hidden" name="midiGenericActionReach.{{index}}.id" value="{{id}}"></td>
+        <td><div class="midi-qol-reach-range"><select name="midiGenericActionReach.{{index}}.mode">{{selectOptions ../../GenericActionReachModes selected=mode localize=true}}</select>
+            <input type="number" name="midiGenericActionReach.{{index}}.feet" value="{{feet}}" min="0" step="5"></div></td>
+        <td><input type="checkbox" name="midiGenericActionReach.{{index}}.sight" {{checked sight}}></td>
+    </tr>
+    {{/each}}
+    {{/each}}
+    </tbody>
+</table>

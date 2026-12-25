@@ -4,7 +4,7 @@
 
 `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form)
 
-Defined in `midi-qol.ts:506`
+Defined in `midi-qol.ts:511`
 
 ## Index
 
@@ -28,7 +28,7 @@ Defined in `midi-qol.ts:506`
 | [objectsAnswering](#objectsanswering) | The documents of entry homes (a module's objects) that answer an event, optionally one scene's |
 | [of](#of) | Every entry an item has, an overlay's included (`source`) |
 | [parseText](#parsetext) | Rule text read back: strict JSON, or with unquoted keys, single-quoted strings, trailing commas and comments (`//`, `/* *\/`). |
-| [problems](#problems) | What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value its field can't show (MidiQOL.entries.problems). |
+| [problems](#problems) | What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value its field can't show, a creature's data read without naming the creature and a name a rule's data does not have (MidiQOL.entries.problems). |
 | [registerAction](#registeraction) | An action: its handler, and optionally its data model (`model`, the entries form's fields; `initial`, a new action's values), its words (a `sentence` function, or sentence templates in its lang file: `templates` their keys, `variants` which of them says it; sentenceTemplates.ts) and its label. |
 | [registerEditorSection](#registereditorsection) | A pane in the entry editor: a template at the end of the item view, its fields saved by the editor's Save |
 | [registerEvent](#registerevent) | *no comment* |
@@ -58,7 +58,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1725`
+Defined in `module/lib/entries/engine.ts:1941`
 
 ### audit
 
@@ -76,7 +76,7 @@ The registry checked against a search of the creature: what differs (tests)
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:784`
+Defined in `module/lib/entries/engine.ts:810`
 
 ### branchKeys
 
@@ -113,7 +113,7 @@ The entries a event would run for this context, before conditions and limits (Mi
 
 **Returns** `FoundEntry[]`
 
-Defined in `module/lib/entries/engine.ts:920`
+Defined in `module/lib/entries/engine.ts:946`
 
 ### editorSections
 
@@ -155,7 +155,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1714`
+Defined in `module/lib/entries/engine.ts:1930`
 
 ### eventsOf
 
@@ -173,7 +173,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1724`
+Defined in `module/lib/entries/engine.ts:1940`
 
 ### extendAction
 
@@ -204,7 +204,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1727`
+Defined in `module/lib/entries/engine.ts:1943`
 
 ### formatText
 
@@ -242,7 +242,7 @@ On-use macro text as the rules that say the same, and the effect change giving t
 
 **Returns** `FromOnUse`
 
-Defined in `module/lib/entries/onUseConvert.ts:67`
+Defined in `module/lib/entries/onUseConvert.ts:68`
 
 ### inWords
 
@@ -260,7 +260,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1700`
+Defined in `module/lib/entries/engine.ts:1916`
 
 ### listening
 
@@ -279,7 +279,7 @@ What of a creature's (items, activities, effects, by uuid) answers which event
 
 **Returns** `Record<string, EntryLink[]>`
 
-Defined in `module/lib/entries/engine.ts:756`
+Defined in `module/lib/entries/engine.ts:782`
 
 ### mount
 
@@ -317,7 +317,7 @@ The documents of entry homes (a module's objects) that answer an event, optional
 
 **Returns** `foundry.abstract.Document.Any[]`
 
-Defined in `module/lib/entries/engine.ts:630`
+Defined in `module/lib/entries/engine.ts:656`
 
 ### of
 
@@ -335,7 +335,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1719`
+Defined in `module/lib/entries/engine.ts:1935`
 
 ### parseText
 
@@ -358,20 +358,21 @@ Defined in `module/lib/entries/ruleText.ts:57`
 ### problems
 
 ```ts
-problems(entries: unknown): string[]
+problems(entries: unknown, settings?: unknown): string[]
 ```
 
-What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value its field can't show (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
+What in a document's rules its schema can't hold: a rule that is not one, an action of no registered type, a value its field can't show, a creature's data read without naming the creature and a name a rule's data does not have (MidiQOL.entries.problems). Keys a model doesn't name are a module's own and are not reported.
 
 **Parameters**
 
 | Name | Type | Description |
 |---|---|---|
 | `entries` | `unknown` | the document's stored rules: a list; undefined or null has no problems |
+| `settings?` | `unknown` | the document's settings (its `flags.midi-qol.configSpec`, or the item): a setting text a rule's data evaluates is read too, each default and byCreature value |
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/entryModel.ts:142`
+Defined in `module/lib/entries/entryModel.ts:146`
 
 ### registerAction
 
@@ -391,7 +392,7 @@ An action: its handler, and optionally its data model (`model`, the entries form
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:247`
+Defined in `module/lib/entries/engine.ts:258`
 
 ### registerEditorSection
 
@@ -428,7 +429,7 @@ registerEvent(id: string, definition?: EventDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:193`
+Defined in `module/lib/entries/engine.ts:204`
 
 ### registerHome
 
@@ -504,7 +505,7 @@ The registry: per event, the uuids of the items and effects that may answer it, 
 
 **Returns** `Record<string, string[]>`
 
-Defined in `module/lib/entries/engine.ts:772`
+Defined in `module/lib/entries/engine.ts:798`
 
 ### restrictEditing
 
@@ -542,7 +543,7 @@ Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
 
 **Returns** `Promise<EntryRunResult[]>`
 
-Defined in `module/lib/entries/engine.ts:1383`
+Defined in `module/lib/entries/engine.ts:1595`
 
 ### setToggle
 
@@ -581,7 +582,7 @@ An effect's state for an entry: its counts (saves, fails, stages) and uses
 
 **Returns** `Record<string, number>`
 
-Defined in `module/lib/entries/engine.ts:1021`
+Defined in `module/lib/entries/engine.ts:1033`
 
 ### takeAction
 
@@ -602,7 +603,7 @@ Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding i
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/activityActions.ts:361`
+Defined in `module/lib/entries/activityActions.ts:373`
 
 ### toggles
 

@@ -35,7 +35,7 @@ import { formatRuleText, parseRuleText } from "../lib/entries/ruleText.js";
 import { conditionInWords, entrySentence, triggerGroups } from "../lib/entries/sentences.js";
 import { triggerTypeOf, triggersFor } from "../lib/entries/triggerTypes.js";
 import { addWorldTerm, askTermWords, termName } from "../lib/entries/vocabulary.js";
-import { CONFIG_PARTS, registerConfigPart, isOwnSheet } from "../services/interactions/configSection.js";
+import { CONFIG_PARTS, registerConfigPart, isOwnSheet } from "../services/genericActions/configSection.js";
 import { configSettings, onUseMacroOptions } from "../settings.js";
 import { knowledgeStore } from "../lib/creatureKnowledge.js";
 import { applyingActivity, effectSourceActor, effectSourceItem } from "../lib/effectSource.js";

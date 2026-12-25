@@ -8,7 +8,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { configSettings } from "../settings.js";
 import { activityHasAreaTarget, activityTargetsSelf, getActivityAutoTargetAction, getOrCreateTokenForActor, validTargetTokens, userTargetsKeepingUndrawn, updateUserTargets, isValidTarget } from "../utils.js";
 import { preTemplateTargets, requiresTargetConfirmation } from "./activityHelpers.js";
-import { useStandIns } from "../services/interactions/objectSurface.js";
+import { useStandIns } from "../services/genericActions/objectSurface.js";
 
 /* A use's targets: set up from the caller, the player and the activity; confirmed. */
 

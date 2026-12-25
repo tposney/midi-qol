@@ -12,7 +12,7 @@ import { isForcedAction } from "../economy/movement.js";
 import { meleeReach } from "../economy/reach.js";
 import { forcedMovement } from "../forcedMovement/service.js";
 import { withMonksMovementAllowed } from "../../../workarounds/monksTokenBar.js";
-import { interactionEvent, registerInteraction, type InteractionContext } from "./registry.js";
+import { genericActionEvent, registerGenericAction, type GenericActionContext } from "./registry.js";
 import { effectSourceItem } from "../../lib/effectSource.js";
 
 /*
@@ -27,7 +27,7 @@ import { effectSourceItem } from "../../lib/effectSource.js";
 
 const SIZES = ["tiny", "sm", "med", "lg", "huge", "grg"];
 const sizeOf = (actor: Actor.Implementation | null | undefined) => SIZES.indexOf(String((actor?.system as { traits?: { size?: string } } | undefined)?.traits?.size ?? "med"));
-const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.Interactions.${key}`, data) : game.i18n?.localize(`midi-qol.Interactions.${key}`)) ?? key;
+const say = (key: string, data?: Record<string, string>) => (data ? game.i18n?.format(`midi-qol.GenericActions.${key}`, data) : game.i18n?.localize(`midi-qol.GenericActions.${key}`)) ?? key;
 
 interface GrappleMark { by: string, dc: number }
 const statusId = (id: string) => CONFIG.statusEffects.find(s => s.id === id)?._id as string | undefined;
@@ -61,7 +61,7 @@ const useCAT = () => {
 
 /** The common checks for Grapple and Shove: an enemy within reach, no more than one size larger (CAT checks a grapple
  * it makes itself, with its size bonuses), an attack left */
-function targetReason({ subject, target }: InteractionContext, grappling = false): string | undefined {
+function targetReason({ subject, target }: GenericActionContext, grappling = false): string | undefined {
   const creature = (target as TokenDocument.Implementation).actor;
   if (!(grappling && useCAT()) && sizeOf(creature) > sizeOf(subject.actor) + 1) return say("Grapple.tooBig");
   if (inCombat(subject) && subject.actor && !canAttack(subject.actor)) return say("Grapple.noAttack");
@@ -73,7 +73,7 @@ async function saveAgainst(subject: TokenDocument.Implementation, target: TokenD
   return rollBy(target.actor!, "save", { ability: ["str", "dex"], dc } as never, {}, `${target.name}: ${label} (DC ${dc})`);
 }
 
-async function grapple(context: InteractionContext) {
+async function grapple(context: GenericActionContext) {
   const { subject } = context;
   const target = context.target as TokenDocument.Implementation;
   if (inCombat(subject)) await spendAttack(subject.actor!);
@@ -96,7 +96,7 @@ async function grapple(context: InteractionContext) {
   } });
 }
 
-async function shove(context: InteractionContext) {
+async function shove(context: GenericActionContext) {
   const { subject } = context;
   const target = context.target as TokenDocument.Implementation;
   let mode = context.options.mode as string | undefined;
@@ -127,7 +127,7 @@ export async function endGrapple(actor: Actor.Implementation): Promise<void> {
 }
 
 /** Escape: Athletics or Acrobatics (your better) against the grapple's DC */
-async function escape(context: InteractionContext) {
+async function escape(context: GenericActionContext) {
   const { subject } = context;
   const actor = subject.actor!;
   const mark = markOf(actor);
@@ -135,13 +135,13 @@ async function escape(context: InteractionContext) {
   const skills = (actor.system as { skills?: Record<string, { total?: number }> }).skills ?? {};
   const skill = (skills.ath?.total ?? 0) >= (skills.acr?.total ?? 0) ? "ath" : "acr";
   const rolls = await (actor as unknown as { rollSkill(config: object, dialog?: object): Promise<{ total?: number }[] | null> })
-    .rollSkill({ skill, target: mark.dc, event: interactionEvent(context) });
+    .rollSkill({ skill, target: mark.dc, event: genericActionEvent(context) });
   const total = rolls?.[0]?.total;
   if (total === undefined) return false;
   if (total >= mark.dc) await endGrapple(actor);
 }
 
-async function release({ subject }: InteractionContext) {
+async function release({ subject }: GenericActionContext) {
   for (const target of grappledBy(subject)) if (target.actor) await endGrapple(target.actor);
 }
 
@@ -222,7 +222,7 @@ function onPreUpdate(token: TokenDocument.Implementation, changed: { _movementHi
 /**
  * A Grappled effect a creature's item applied (a monster's grabbing attack) becomes that creature's grapple: marked with
  * its token and the escape DC (the item's Escape Check, else 8 + Str + prof), and the grappler given its Grappling,
- * so dragging, Escape, Let go and the grapple's end work as for the Grapple interaction. midi's own and CAT's are left.
+ * so dragging, Escape, Let go and the grapple's end work as for the Grapple generic action. midi's own and CAT's are left.
  */
 async function adoptItemGrapple(effect: ActiveEffect.Implementation) {
   const actor = effect.parent as Actor.Implementation;
@@ -259,15 +259,15 @@ async function onEffectCreated(effect: ActiveEffect.Implementation) {
     for (const target of grappledBy(token)) if (target.actor) await endGrapple(target.actor);
 }
 
-export function registerGrappleInteractions() {
-  registerInteraction("midi-qol.grapple", { label: "midi-qol.Interactions.Grapple.name", hint: "midi-qol.Interactions.Grapple.hint", icon: "fa-solid fa-hands-holding",
+export function registerGrappleGenericActions() {
+  registerGenericAction("midi-qol.grapple", { label: "midi-qol.GenericActions.Grapple.name", hint: "midi-qol.GenericActions.Grapple.hint", icon: "fa-solid fa-hands-holding",
     targets: "creature", range: "reach", sight: false, reachSetting: false, run: grapple, priority: 45,
     available: context => markOf((context.target as TokenDocument.Implementation).actor) ? say("Grapple.already") : targetReason(context, true) });
-  registerInteraction("midi-qol.shove", { label: "midi-qol.Interactions.Shove.name", hint: "midi-qol.Interactions.Shove.hint", icon: "fa-solid fa-hand-back-fist",
+  registerGenericAction("midi-qol.shove", { label: "midi-qol.GenericActions.Shove.name", hint: "midi-qol.GenericActions.Shove.hint", icon: "fa-solid fa-hand-back-fist",
     targets: "creature", range: "reach", sight: false, reachSetting: false, run: shove, priority: 44, available: targetReason });
-  registerInteraction("midi-qol.escape", { label: "midi-qol.Interactions.Escape.name", hint: "midi-qol.Interactions.Escape.hint", icon: "fa-solid fa-person-running",
+  registerGenericAction("midi-qol.escape", { label: "midi-qol.GenericActions.Escape.name", hint: "midi-qol.GenericActions.Escape.hint", icon: "fa-solid fa-person-running",
     targets: "self", cost: { action: 1 }, run: escape, priority: 60, relevant: ({ subject }) => !!markOf(subject.actor) });
-  registerInteraction("midi-qol.release", { label: "midi-qol.Interactions.Release.name", hint: "midi-qol.Interactions.Release.hint", icon: "fa-solid fa-hand",
+  registerGenericAction("midi-qol.release", { label: "midi-qol.GenericActions.Release.name", hint: "midi-qol.GenericActions.Release.hint", icon: "fa-solid fa-hand",
     targets: "self", run: release, priority: 59, relevant: ({ subject }) => grappledBy(subject).length > 0 });
   Hooks.on("preMoveToken", (token, move, options) => onPreMove(token, move as unknown as PlannedMove, options as never));
   Hooks.on("moveToken", (token, movement, _operation, user) => { void onMoved(token, movement as never, user as User.Implementation | undefined); });

@@ -21,14 +21,14 @@ midi's `midi-qol.*` hooks that are not deprecated. Arguments are given for those
 | `midi-qol.economyChanged` | `(event: { actor: Actor.Implementation, kind: string, effect: ActiveEffect.Implementation, change: "created" \| "updated" \| "deleted" }) => v…` | A budget kind's window effect created, changed or deleted (economy ledger; read the state with MidiQOL.economy.budget) | globals.ts:119 |
 | `midi-qol.entryChecked` | `(check: import("./module/lib/entries/engine.js").EntryCheck) => void` | A rule's event came up on this client: whether it ran (its actions, the choices made) or why not | globals.ts:77 |
 | `midi-qol.forcedMovement` | `(request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest, result: import("./module/services/forcedMovement/service…` | *no comment* | globals.ts:83 |
+| `midi-qol.genericAction` | `(data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation \| WallDocument.Implementation \| TileDocum…` | *no comment* | globals.ts:79 |
+| `midi-qol.genericActionTargetChanged` | `(user: User.Implementation) => void` | An genericActionTarget provider calls this when a user's non-token target changes | globals.ts:81 |
 | `midi-qol.handsChanged` | `(actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void` | *no comment* | globals.ts:78 |
 | `midi-qol.held` | `(workflow: import("./module/Workflow.js").Workflow, point: string) => void` | A creature's Multiattack opened for the turn, on the client that used it (the run sheet opens) | globals.ts:88 |
 | `midi-qol.hitsChecked` |  | *not typed* |  |
 | `midi-qol.holdOpened` | `(card: string) => void` | *no comment* | globals.ts:90 |
 | `midi-qol.holdReleased` | `(workflow: import("./module/Workflow.js").Workflow, point: string) => void` | *no comment* | globals.ts:89 |
 | `midi-qol.incomingRequestsChanged` | `() => void` | What this client is being asked changed (lib/requests.ts incomingRequests) | globals.ts:113 |
-| `midi-qol.interaction` | `(data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation \| WallDocument.Implementation \| TileDocum…` | *no comment* | globals.ts:79 |
-| `midi-qol.interactionTargetChanged` | `(user: User.Implementation) => void` | An interactionTarget provider calls this when a user's non-token target changes | globals.ts:81 |
 | `midi-qol.itemUseActivitySelect` |  | *not typed* |  |
 | `midi-qol.midiReady` | `() => void` | *no comment* | globals.ts:203 |
 | `midi-qol.multiattackOpened` | `(actor: Actor.Implementation, run: import("./module/services/multiattack/run.js").MultiattackRun) => void` | *no comment* | globals.ts:94 |

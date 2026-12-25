@@ -45,8 +45,8 @@ import { definePromptControlsService } from "./module/services/promptControls/se
 import { defineDiceRerollService, diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } from "./module/services/diceReroll/service.js";
 import { installAfterUseDialog } from "./module/activities/afterUseDialog.js";
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
-import { interactionsApi, registerInteractionBasics } from "./module/services/interactions/registry.js";
-import { checkInput, compactRow, CONFIG_PARTS, isOwnSheet, numberInput, registerConfigPart, statusLine, textInput } from "./module/services/interactions/configSection.js";
+import { genericActionsApi, registerGenericActionBasics } from "./module/services/genericActions/registry.js";
+import { checkInput, compactRow, CONFIG_PARTS, isOwnSheet, numberInput, registerConfigPart, statusLine, textInput } from "./module/services/genericActions/configSection.js";
 import { ObjectSettings, registerObjectSettings } from "./module/apps/ObjectSettings.js";
 import { _userInitiatedTarget } from "./module/utils.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
@@ -67,9 +67,9 @@ import { checklistApi, setupChecklist } from "./module/lib/checklist.js";
 import { ChecklistPanel, registerChecklistSetting, setupChecklistPanel } from "./module/apps/ChecklistPanel.js";
 import { hubApi, setupHub } from "./module/apps/hub/setup.js";
 import { setupUserSettings } from "./module/lib/userSettings.js";
-import { setupInteractionsHUD } from "./module/services/interactions/hud.js";
-import { registerDefaultInteractions } from "./module/services/interactions/defaults.js";
-import { registerGrappleInteractions } from "./module/services/interactions/grapple.js";
+import { setupGenericActionsHUD } from "./module/services/genericActions/hud.js";
+import { registerDefaultGenericActions } from "./module/services/genericActions/defaults.js";
+import { registerGrappleGenericActions } from "./module/services/genericActions/grapple.js";
 import { defineMovementService, setupMovementActions, setupMovementEnforcement } from "./module/services/economy/movement.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { registerCardWaits } from "./module/lib/cardWaits.js";
@@ -588,8 +588,8 @@ export const midiLoadApi = {
   actorEffectsSettled,
   queueActorEffects,
   tokenForActor,
-  /** Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run */
-  interactions: { ...interactionsApi, config: { row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, registerPart: registerConfigPart, open: (document: Parameters<typeof ObjectSettings.open>[0], part?: string) => ObjectSettings.open(document, part), parts: CONFIG_PARTS,
+  /** Generic actions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run */
+  genericActions: { ...genericActionsApi, config: { row: compactRow, status: statusLine, number: numberInput, text: textInput, check: checkInput, registerPart: registerConfigPart, open: (document: Parameters<typeof ObjectSettings.open>[0], part?: string) => ObjectSettings.open(document, part), parts: CONFIG_PARTS,
     /** Whether an application is one of a document's own sheets that take midi's additions (configSection.ts) */
     isOwnSheet } },
   /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
@@ -599,9 +599,9 @@ export const midiLoadApi = {
   items: itemDropApi,
   /** Choices: `registerKind` (a preset of a choice's fields), `registerSource` (where options come from), `kinds`, `sources` */
   choices: { registerKind: registerChoiceKind, registerSource: registerChoiceSource, kinds: choiceKinds, sources: choiceSources },
-  /** A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) */
+  /** A creature's reaction offered against another outside a use's own steps (a world generic action it may punish) */
   reactions: { offerOpportunity },
-  // The turn model a HUD reads (economy, movement, things to use with reasons, interactions, pending)
+  // The turn model a HUD reads (economy, movement, things to use with reasons, generic actions, pending)
   turnModel: turnModelApi,
   hud: hudApi,
   // Click to attack (prime an attack, then click a token; Alt+click; the midi-qol.claimClick hook)
@@ -875,10 +875,10 @@ Hooks.once('init', async function () {
   setupMovementEnforcement();
   setupOpportunityAttacks();
   setupProneStanding();
-  setupInteractionsHUD();
-  registerInteractionBasics();
-  registerDefaultInteractions();
-  registerGrappleInteractions();
+  setupGenericActionsHUD();
+  registerGenericActionBasics();
+  registerDefaultGenericActions();
+  registerGrappleGenericActions();
   setupTurnModel();
   setupHuds();
   setupArgon();
@@ -2571,7 +2571,7 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
       flags: { dae: { specialDuration: ["1Attack", "1Spell", "DamageDealt"] } }
     });
   }
-  // Inside another creature (services/interactions/carried.ts): its token's icon. Passable: other creatures' spaces
+  // Inside another creature (services/genericActions/carried.ts): its token's icon. Passable: other creatures' spaces
   // don't stop it and it doesn't stop them (the Gelatinous Cube's Ooze Cube). None of these block movement (dnd5e's
   // never-block statuses: a creature inside doesn't block the one carrying it)
   for (const [id, img] of [["swallowed", "icons/svg/whale.svg"], ["engulfed", "icons/svg/acid.svg"], ["passable", "icons/svg/door-exit.svg"]] as const) {

@@ -4,7 +4,7 @@
 
 Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters
 
-Defined in `midi-qol.ts:1562`
+Defined in `midi-qol.ts:1571`
 
 ## Index
 
@@ -74,7 +74,7 @@ midiAdapter(id: string): RollAdapter
 
 **Returns** `RollAdapter`
 
-Defined in `midi-qol.ts:1565`
+Defined in `midi-qol.ts:1574`
 
 ### moduleRequest
 
@@ -266,7 +266,7 @@ modules: { monks: RollModule & { answer(waits: PendingSaves, message: ChatMessag
 
 The roll modules midi's adapters ask (each one's dispatch, listeners and answer), a target's entry in their batches, a use's description for them
 
-Defined in `midi-qol.ts:1567`
+Defined in `midi-qol.ts:1576`
 
 ### PendingSaves
 
@@ -276,4 +276,4 @@ PendingSaves: class PendingSaves
 
 *No comment in the source.*
 
-Defined in `module/services/rollRequests/pending.ts:37`
+Defined in `module/services/rollRequests/pending.ts:30`

@@ -4,7 +4,7 @@
 
 A usage card's midi data: MidiQOL.cards.data(message), .records, .tokens(message, "hit"), .rolls
 
-Defined in `module/lib/cardState.ts:325`
+Defined in `module/lib/cardState.ts:313`
 
 ## Index
 
@@ -33,7 +33,7 @@ The card's `system.midi` (empty for a message that isn't a midi usage card)
 
 **Returns** `CardMidi`
 
-Defined in `module/lib/cardState.ts:316`
+Defined in `module/lib/cardState.ts:304`
 
 ### records
 
@@ -51,7 +51,7 @@ Every token's record on the card
 
 **Returns** `CardRecord[]`
 
-Defined in `module/lib/cardState.ts:332`
+Defined in `module/lib/cardState.ts:320`
 
 ### rolls
 
@@ -70,7 +70,7 @@ The card's rolls of a type (`options.midi-qol.rollType`: attack, defaultDamage, 
 
 **Returns** `Roll[]`
 
-Defined in `module/lib/cardState.ts:345`
+Defined in `module/lib/cardState.ts:333`
 
 ### tokens
 
@@ -89,4 +89,4 @@ The uuids of the tokens in one of the card's sets: targets, hit, hitEC, saved, f
 
 **Returns** `string[]`
 
-Defined in `module/lib/cardState.ts:338`
+Defined in `module/lib/cardState.ts:326`

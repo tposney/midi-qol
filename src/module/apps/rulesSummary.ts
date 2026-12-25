@@ -2,7 +2,7 @@ import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { canEditEntries, entryHomeOf, type EntryDocument } from "../lib/entries/homes.js";
 import { rulesInWords, type RulesGroup } from "../lib/entries/rulesSummary.js";
 import { openRulesAt } from "./entriesPart.js";
-import { isOwnSheet } from "../services/interactions/configSection.js";
+import { isOwnSheet } from "../services/genericActions/configSection.js";
 
 /** A rule of the summary: what holds it, its id */
 export type RuleAt = { uuid: string, id: string };

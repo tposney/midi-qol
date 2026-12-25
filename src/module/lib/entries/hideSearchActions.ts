@@ -1,5 +1,5 @@
-import { resolveSearch } from "../../services/interactions/search.js";
-import { runInteraction, searchSkills } from "../../services/interactions/registry.js";
+import { resolveSearch } from "../../services/genericActions/search.js";
+import { runGenericAction, searchSkills } from "../../services/genericActions/registry.js";
 import { actorsFor } from "./useEvents.js";
 import { tokenFor } from "../tokenResolver.js";
 import { registerAction, registerEvent, type ActionResult, type ActionRun } from "./engine.js";
@@ -7,7 +7,7 @@ import { registerAction, registerEvent, type ActionResult, type ActionRun } from
 /*
  * Generic actions in rules.
  *   { type: "act", action: "midi-qol.hide" }    the rule's creature takes the action (Hide, Search, Dash, Help... the
- *     catalogue: MidiQOL.interactions.list()), on `to` when the action acts on something. Nothing more is paid: the
+ *     catalogue: MidiQOL.genericActions.list()), on `to` when the action acts on something. Nothing more is paid: the
  *     feature's own activity cost what it costs (Cunning Action's bonus action). It is carried out the way the GM
  *     chose for the action (its provider).
  *   { on: "acts", if: "event.action === 'midi-qol.hide'", do: [...] }    after the creature (or, with `who`, one near
@@ -39,7 +39,7 @@ async function actAction(run: ActionRun): Promise<ActionResult> {
   if (!subject) return { success: false };
   const onto = typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near: subject })).find(token => !!token) : undefined;
   if (typeof run.action.to === "string" && !onto) return { success: false };
-  const { done, reason } = await runInteraction(id, subject, onto, { paid: true });
+  const { done, reason } = await runGenericAction(id, subject, onto, { paid: true });
   if (!done && reason) ui.notifications?.warn(reason);
   return { success: done };
 }
@@ -59,7 +59,7 @@ async function searchAction(run: ActionRun): Promise<ActionResult> {
 
 export function registerHideSearchActions() {
   registerAction("act", actAction);
-  // Raised by the catalogue when an action has been carried out (services/interactions/registry.ts)
+  // Raised by the catalogue when an action has been carried out (services/genericActions/registry.ts)
   registerEvent("acts", { label: "The creature takes a generic action (event.action: its id; event.provider: what carried it out, none for the built in way)" });
   registerAction("search", searchAction);
 }

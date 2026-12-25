@@ -3,7 +3,7 @@ import { optionList } from "./editorServices.js";
 import { setActionModel } from "./engine.js";
 import { modelFields } from "./modelFields.js";
 import { choiceFields } from "./entryModel.js";
-import { registeredInteractions } from "../../services/interactions/registry.js";
+import { registeredGenericActions } from "../../services/genericActions/registry.js";
 
 /*
  * midi's actions as data models: each action's own fields (the flat format: `{ type, ...fields }`), from which the
@@ -233,7 +233,7 @@ export function registerMidiActionModels(): void {
     mode: select(F("countMode"), words("count", "mode", ["remove", "permanent"])), replacement: str(F("countEffect")), reset: num(F("countReset")),
     only: select(F("countOnly"), words("count", "only", ["reset"])) }), { counts: "saves" });
   // A generic action taken by the rule's creature, already paid for; a search with no check of a use's (one that takes time)
-  model("act", () => ({ action: select("midi-qol.Entries.Form.ActionType", () => Object.fromEntries(registeredInteractions().map(action => [action.id, action.label]))),
+  model("act", () => ({ action: select("midi-qol.Entries.Form.ActionType", () => Object.fromEntries(registeredGenericActions().map(action => [action.id, action.label]))),
     to: to("act", ["target", "self"]) }), { action: "midi-qol.hide" });
   model("search", () => ({ take: formula(F("searchTake"), true), rolls: formula(F("searchRolls"), true) }), { take: "20" }, "take?,rolls?");
   model("update", () => ({ to: to("update", ["self", "target", "targets", "source", "origin"]),

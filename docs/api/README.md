@@ -24,15 +24,16 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.facts](namespaces/facts.md) | Hear what happened: raised once, after it happened; a handler can't change or cancel it (api/contracts.ts). World facts (lib/worldFacts.ts) are raised on every client: `on` (one of `places`) says which runs the handler |
 | [MidiQOL.flows](namespaces/flows.md) | Flows: the order each kind of use meets the steps, and the coarse steps a module inserts around |
 | [MidiQOL.forcedMovement](namespaces/forcedMovement.md) | Move a creature without using its movement (push, pull, slide), through the forced movement provider (midi's, or CAT's). |
+| [MidiQOL.genericActions](namespaces/genericActions.md) | Generic actions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run |
+| [MidiQOL.genericActions.config](namespaces/genericActions-config.md) | *no comment* |
+| [MidiQOL.genericActions.providers](namespaces/genericActions-providers.md) | *no comment* |
+| [MidiQOL.genericActions.reach](namespaces/genericActions-reach.md) | *no comment* |
 | [MidiQOL.hands](namespaces/hands.md) | A creature's weapon sets (main hand and off hand): read, switch, cycle, place and clear them, and thrown weapons picked up. |
 | [MidiQOL.hiding](namespaces/hiding.md) | The Hiding condition: a creature's hide and its DC, whom it is hidden from, where it can hide, the light at a point, passive Perception, ending a hide |
 | [MidiQOL.holds](namespaces/holds.md) | The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel |
 | [MidiQOL.hub](namespaces/hub.md) | midi's hub, the HUD a creature's turn is run from: its sections, showing it for a token, whether it runs, docked or popped out |
 | [MidiQOL.hub.sections](namespaces/hub-sections.md) | *no comment* |
 | [MidiQOL.hud](namespaces/hud.md) | The HUD registry by role (combat, party, turn order): register a HUD, and read or set the table's and each player's choice. |
-| [MidiQOL.interactions](namespaces/interactions.md) | Interactions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run |
-| [MidiQOL.interactions.config](namespaces/interactions-config.md) | *no comment* |
-| [MidiQOL.interactions.reach](namespaces/interactions-reach.md) | *no comment* |
 | [MidiQOL.interception](namespaces/interception.md) | Step in at a named point before something happens: its context says what may change (api/contracts.ts) |
 | [MidiQOL.internals](namespaces/internals.md) | midi's own functions for modules released with it (api/internals.ts): not a public contract |
 | [MidiQOL.internals.knowledgeStore](namespaces/internals-knowledgeStore.md) | What the party knows about creatures: the stored records, and records merged in (the active GM) |
@@ -41,7 +42,7 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 | [MidiQOL.optionalRules](namespaces/optionalRules.md) | midi's optional rules as registered providers and contributors: listed with their settings, set, unregistered; `conditions`: the rules applied to a condition |
 | [MidiQOL.optionalRules.conditions](namespaces/optionalRules-conditions.md) | MidiQOL.optionalRules.conditions: the rules applied to a condition (by status id) when Apply condition rules is on |
 | [MidiQOL.playerWaits](namespaces/playerWaits.md) | Waits on a player's answer (a save, check, reaction or bonus): begun and settled by the holder, shown to the GMs, who can answer for the player |
-| [MidiQOL.reactions](namespaces/reactions.md) | A creature's reaction offered against another outside a use's own steps (a world interaction it may punish) |
+| [MidiQOL.reactions](namespaces/reactions.md) | A creature's reaction offered against another outside a use's own steps (a world generic action it may punish) |
 | [MidiQOL.requests](namespaces/requests.md) | *no comment* |
 | [MidiQOL.rollRequests](namespaces/rollRequests.md) | Roll requests (saves, checks, a module's kinds): a whole request, its parts, the kinds, midi's own adapters |
 | [MidiQOL.rules](namespaces/rules.md) | Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report |
@@ -87,8 +88,8 @@ Laid out as Foundry's API reference is: namespaces, classes, functions and varia
 |---|---|
 | [Facts](facts.md) | 0 |
 | [Points](points.md) | 5, besides a use's passes |
-| [Services](services.md) | 46 |
-| [Rule events](rule-events.md) | 58 |
+| [Services](services.md) | 47 |
+| [Rule events](rule-events.md) | 62 |
 | [Rule actions](rule-actions.md) | 41 |
 | [Tags](tags.md) | 54 |
 | [Hooks](hooks.md) | 63 |
@@ -100,13 +101,13 @@ How many names the source describes. The rest are listed in [Missing comments](m
 
 | Section | Described | Total |
 |---|---|---|
-| MidiQOL top-level members | 214 | 218 |
-| MidiQOL namespace members | 230 | 428 |
-| MidiQOL namespaces | 43 | 50 |
-| Class members | 250 | 527 |
+| MidiQOL top-level members | 212 | 218 |
+| MidiQOL namespace members | 233 | 434 |
+| MidiQOL namespaces | 43 | 51 |
+| Class members | 252 | 529 |
 | Points | 5 | 5 |
-| Services | 47 | 47 |
-| Rule events | 63 | 63 |
+| Services | 48 | 48 |
+| Rule events | 67 | 67 |
 | Rule actions | 39 | 41 |
 | Tags | 53 | 54 |
 | Hooks | 12 | 63 |

@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `module/apps/hub/setup.ts:126`
+Defined in `module/apps/hub/setup.ts:137`
 
 ## Index
 
@@ -25,7 +25,7 @@ list(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/apps/hub/setup.ts:126`
+Defined in `module/apps/hub/setup.ts:137`
 
 ### register
 

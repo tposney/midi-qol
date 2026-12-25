@@ -6,7 +6,7 @@ import { budget, spend } from "./ledger.js";
 import { actionKindsOf, movementBudget } from "./movementRules.js";
 import { registerForcedAction } from "../forcedMovement/service.js";
 import { STAND_ACTION, standCost, standsUp } from "./prone.js";
-import { dragCostFor } from "../interactions/grapple.js";
+import { dragCostFor } from "../genericActions/grapple.js";
 import { atUsePass } from "../../steps/usePoints.js";
 import { defineService } from "../../api/services.js";
 
@@ -194,7 +194,7 @@ export function checkMovement(token: TokenDocument.Implementation, move: Planned
   const cost = (n: number | undefined) => Number.isFinite(n) ? Number(n) : 0;
   // A prone creature stands first for half its speed (prone.ts)
   const standing = standsUp(token, waypoints) ? standCost(token, waypoints.find(w => w.action && w.action !== STAND_ACTION)?.action ?? "walk") ?? 0 : 0;
-  // Dragging a grappled creature: each foot costs one more (interactions/grapple.ts)
+  // Dragging a grappled creature: each foot costs one more (genericActions/grapple.ts)
   const moveCost = cost(move.passed?.cost) + cost(move.pending?.cost);
   const drag = moveCost * dragCostFor(token);
   // A history-based provider: the planned move's own history cost is the spent so far

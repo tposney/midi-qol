@@ -70,15 +70,15 @@ declare module "fvtt-types/configuration" {
       "sequencerReady": () => void;
     /** Return false and the mover's leaving the reactor's reach doesn't provoke */
     /** A push, pull or slide about to be made; change `distance` or return false to cancel */
-    /** An interaction was done (Hide, Grapple, a door...) */
+    /** A generic action was done (Hide, Grapple, a door...) */
     /** A creature's turn model changed (its actor's uuid): read it again with MidiQOL.turnModel.get */
     "midi-qol.turnModelChanged": (actorUuid: string) => void;
     /** A rule's event came up on this client: whether it ran (its actions, the choices made) or why not */
     "midi-qol.entryChecked": (check: import("./module/lib/entries/engine.js").EntryCheck) => void;
     "midi-qol.handsChanged": (actor: Actor.Implementation, hands: import("./module/services/hands.js").Hands) => void;
-    "midi-qol.interaction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation | Item.Implementation, result: unknown }) => void;
-    /** An interactionTarget provider calls this when a user's non-token target changes */
-    "midi-qol.interactionTargetChanged": (user: User.Implementation) => void;
+    "midi-qol.genericAction": (data: { id: string, subject: TokenDocument.Implementation, target?: TokenDocument.Implementation | WallDocument.Implementation | TileDocument.Implementation | RegionDocument.Implementation | Item.Implementation, result: unknown }) => void;
+    /** An genericActionTarget provider calls this when a user's non-token target changes */
+    "midi-qol.genericActionTargetChanged": (user: User.Implementation) => void;
     "midi-qol.preForcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest) => boolean | void;
     "midi-qol.forcedMovement": (request: import("./module/services/forcedMovement/service.js").ForcedMoveRequest, result: import("./module/services/forcedMovement/service.js").ForcedMoveResult) => void;
     "midi-qol.preOpportunityAttack": (mover: TokenDocument.Implementation, reactor: TokenDocument.Implementation, data: { movementAction: string, forced?: boolean }) => boolean | void;
@@ -355,7 +355,7 @@ declare module "fvtt-types/configuration" {
         visuals?: import("./module/services/tokenVisuals/service.js").VisualSpec[];
         /** Added by an overlay (true), or the marker enchantment recording which overlay and version */
         overlayPart?: true | { overlay: string, version: string };
-        /** The bearer is inside the creature the effect's origin names (services/interactions/carried.ts) */
+        /** The bearer is inside the creature the effect's origin names (services/genericActions/carried.ts) */
         inside?: boolean;
         /** An overlay's effect that only says what the base's effect of its name does: never added to the item */
         overlayRole?: boolean;

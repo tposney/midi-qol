@@ -782,7 +782,7 @@ Items change it with effect changes and rules, not code:
 ### A feature that grants an action (Cunning Action, a monster's bonus-action Hide)
 
 No copy of the action in the feature: its activity costs what the feature costs (a bonus action), and its rule takes
-the action from the catalogue (`MidiQOL.interactions.list()`), already paid for.
+the action from the catalogue (`MidiQOL.genericActions.list()`), already paid for.
 ```js
 { id: "cunning-hide", on: "use.end", do: [{ type: "act", action: "midi-qol.hide" }] }
 { id: "cunning-dash", on: "use.end", do: [{ type: "act", action: "midi-qol.dash" }] }
@@ -812,7 +812,7 @@ No engine concept: an effect on the creature, applied when the activity starts, 
 
 - **How long**: the effect's duration. It ends as world time passes.
 - **Dropped**: DAE special durations. *Combat Starts* and *Joins Combat* (a fight), *Turn Action* and *Bonus Action*
-  (it takes an action: uses and interactions both end them), *Is Moved* (it walks off). Give it *Expiry Mode* Delete so it is deleted, not marked
+  (it takes an action: uses and generic actions both end them), *Is Moved* (it walks off). Give it *Expiry Mode* Delete so it is deleted, not marked
   expired, whatever the world's settings.
 - **The result, only when the time ran out**: the effect's own rule (the effect's `flags.midi-qol.entries`, not a
   change, which would be its bearer's rule) on `ended`, with `if: "event.expired"`. `event.reason` is DAE's expiry

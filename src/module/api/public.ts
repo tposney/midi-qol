@@ -40,11 +40,11 @@ export type * from "../lib/outcomes.js";
 export type { AskSpec, IncomingRequest } from "../lib/requests.js";
 export type { WaitSpec, WaitInfo, WaitKind, WaitChoice, PlayerWait } from "../lib/playerWaits.js";
 export type { BonusPromptData } from "../services/rollBonuses/promptApp.js";
-// Interactions: the registry, what Search finds, a config part, and the object services a module provides
-export type * from "../services/interactions/registry.js";
-export type * from "../services/interactions/objectSurface.js";
-export type { SearchCandidate, SearchablesContributor } from "../services/interactions/search.js";
-export type { ConfigPart, ConfigPartDefinition } from "../services/interactions/configSection.js";
+// Generic actions: the registry, what Search finds, a config part, and the object services a module provides
+export type * from "../services/genericActions/registry.js";
+export type * from "../services/genericActions/objectSurface.js";
+export type { SearchCandidate, SearchablesContributor } from "../services/genericActions/search.js";
+export type { ConfigPart, ConfigPartDefinition } from "../services/genericActions/configSection.js";
 export type { Workflow, UseHold } from "../Workflow.js";
 // A usage card's midi data (`system.midi`): its state, its per-token records, its sections (docs/surface.json `card`)
 export type { CardMidi, CardState, CardRecord, CardRecords, RecordSet, RecordFacts } from "../lib/cardState.js";
