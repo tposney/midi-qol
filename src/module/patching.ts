@@ -202,15 +202,17 @@ export function initPatching() {
   // as entries) run on its events, uncapped: their saves may wait for a player and settle before core's expiry
   setupTurnEvents();
   registerTakenSinceTurn();
+  // The combat has moved on by a turn's end: the turn that ended, for its rules' "this turn" (limits, counts)
+  const endedTurn = (round: number, turn: number | null) => turn === null ? undefined : { round, turn };
   onTurnEvent("turnStart", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, true) : undefined, { priority: 100, uncapped: true });
-  onTurnEvent("turnEnd", "midi-qol.overTime", ({ combat, combatant }) => combatant ? processTurnOverTime(combat, combatant, false) : undefined, { priority: 100, uncapped: true });
+  onTurnEvent("turnEnd", "midi-qol.overTime", ({ combat, combatant, round, turn }) => combatant ? processTurnOverTime(combat, combatant, false, endedTurn(round, turn)) : undefined, { priority: 100, uncapped: true });
   // Entries on the effects a creature's uses applied, at its turn, and every combatant's at a round's start
   // Whose turn it is (each combatant at a round's start): the event's target
   // At the origin's turn events the creature whose turn it is is the rule's origin: no target, so a rule's actions
   // default to the effect's bearer (Swallow's digestion, Finger of Death's zombie where its victim fell)
   const turnOf = (combatant: Combatant.Implementation) => combatant.token ? { target: combatant.token as TokenDocument.Implementation } : {};
   onTurnEvent("turnStart", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnStart", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
-  onTurnEvent("turnEnd", "midi-qol.entries.origin", ({ combat, combatant }) => combatant?.actor ? runEvent("originTurnEnd", { actor: combatant.actor, combat }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
+  onTurnEvent("turnEnd", "midi-qol.entries.origin", ({ combat, combatant, round, turn }) => combatant?.actor ? runEvent("originTurnEnd", { actor: combatant.actor, combat, turnOf: endedTurn(round, turn) }).then(() => undefined) : undefined, { priority: 90, uncapped: true });
   for (const id of ["roundStart", "combatStart", "combatEnd"] as const) onTurnEvent(id, `midi-qol.entries.${id}`, async ({ combat }) => {
     for (const combatant of combat.combatants) if (combatant.actor) await runEvent(id, { actor: combatant.actor, combat, ...turnOf(combatant) });
   }, { priority: 90, uncapped: true });

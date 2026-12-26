@@ -59,6 +59,9 @@ function specOf(run: ActionRun): TriggerSpec {
   if (spec.to === "target") spec.targetUuids = target?.uuid ? [target.uuid] : actorsFor("target", run, "self").map(() => "");
   else if (spec.to && !TRIGGER_TO.has(spec.to) && !(spec.to === "self" && holder === run.context.workflow?.actor)) spec.targetUuids = actorsFor(spec.to, run, "self").map(actor => tokenFor(actor, { near: target ?? null })?.uuid).filter((uuid): uuid is string => !!uuid);
   if (spec.to === "near" && target?.uuid) spec.anchor = target.uuid;
+  // Near is the holder's, as "self" is: its allies and enemies, when another creature than the use's holds the rule
+  const side = spec.to === "near" && holder && holder !== run.context.workflow?.actor ? tokenFor(holder, { near: target ?? null })?.uuid : undefined;
+  if (side) spec.side = side;
   // `place: "random"`: a summon's creatures on a random unoccupied space within `within` feet of the holder
   const spot = a.place === "random" ? randomPlace(holder, a.within) : undefined;
   if (spot) spec.placements = [spot];

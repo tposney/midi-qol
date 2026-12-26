@@ -886,6 +886,8 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
 - **Changing the use**: a `change` action at `use.configure` alters the use's own copy of the spell (the item is
   untouched). In a formula `@value` is the current value of the thing changed. Each option below is the frame above
   with its own `if` (when it is offered) and `do`; the two are shown in full.
+  `use.configure` runs before the slot is chosen: `tags.use.spellLevel` is 0 there. A rule that needs the level cast at
+  reads it at `use.targeted` or later.
 
   **Quickened** (a spell cast with an action is cast with a Bonus Action):
   ```js
@@ -1142,6 +1144,11 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   dealing the same number each turn): `{ id: "ache", on: "turnStart", do: [{ type: "damage", formula: "@rolls.sap", damageType: "necrotic" }] }`.
   Only `rolls` are carried (a roll, Hit Dice, a rule's named damage, a push's feet); to carry another number, roll it
   under a name first (`{ type: "roll", formula: "@taken.necrotic", as: "drained" }`, which also shows a roll card).
+  A rule's named damage (`damage` with `as`) is rolled with the use's damage, not when the action runs: its total is
+  `rolls.<as>` only for rules that run after the damage roll, and an effect the same rule applies before then does not
+  carry it. To carry the number, `roll` it under a name first and give the damage `formula: "@rolls.<as>"`.
+- **`damaging` needs damage**: damage that works out to none (immunity, a save for no damage, Evasion) raises no
+  `damaging` rule and offers no damage reaction; a rule about being attacked or hit goes on `attacked` or `hit`.
 - **How far a push moved the creature**: `as` on `move` keeps the feet moved as `rolls.<as>` (the least, of several
   creatures), so a later action can tell a push that was stopped short. *Illustrative* (2d6 for hitting something):
   ```js

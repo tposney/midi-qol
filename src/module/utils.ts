@@ -2396,7 +2396,7 @@ export async function gmOverTimeEffect(actor: Actor.Implementation, effect: Acti
  * A combatant's OverTime and ActivityOverTime effects at the start or end of its turn, driven by core's turn events,
  * which name the combatant rather than a position in the (possibly re-sorted) turn order.
  */
-export async function processTurnOverTime(combat: Combat.Implementation, combatant: Combatant.Implementation, startTurn: boolean) {
+export async function processTurnOverTime(combat: Combat.Implementation, combatant: Combatant.Implementation, startTurn: boolean, turnOf?: { round: number, turn: number }) {
   // Core also fires turn events when a re-sort changes who holds the current turn; no turn has passed.
   if (combat.previous?.round === combat.current.round && combat.previous?.turn === combat.current.turn) return;
   const actor = combatant?.actor;
@@ -2405,7 +2405,7 @@ export async function processTurnOverTime(combat: Combat.Implementation, combata
   // The bearer's OverTime and ActivityOverTime entries
   // Whose turn it is: the target
   const target = combatant.token ?? tokenFor(actor) ?? undefined;
-  await runEvent(startTurn ? "turnStart" : "turnEnd", { actor, combat, ...(target ? { target: target as TokenDocument.Implementation } : {}) });
+  await runEvent(startTurn ? "turnStart" : "turnEnd", { actor, combat, ...(turnOf ? { turnOf } : {}), ...(target ? { target: target as TokenDocument.Implementation } : {}) });
 }
 /**
  * Use an activity and wait for midi's workflow to finish (abort, clean-up, or a 90 s timeout). Runs on the client of

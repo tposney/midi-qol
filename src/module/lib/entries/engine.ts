@@ -70,6 +70,8 @@ export interface EventContext {
   /** The event's own data, `event` in conditions */
   event?: Record<string, unknown>;
   combat?: Combat.Implementation | null;
+  /** The turn the event belongs to when the combat has moved on from it (a turn's end): "this turn" in limits and counts */
+  turnOf?: { round: number, turn: number };
   /** Only the entries on this document (an effect's uuid): MidiQOL.doOverTimeEffect for one effect */
   only?: string;
   /**
@@ -1020,7 +1022,7 @@ const collectForOrigin = (context: EventContext, eventId: string) => appliedEffe
 function combatPosition(context: EventContext): CombatPosition | undefined {
   const combat = context.combat ?? game.combat;
   if (!combat?.started || !combat.id) return undefined;
-  return { id: combat.id, round: combat.round ?? 0, turn: combat.turn ?? 0 };
+  return { id: combat.id, round: context.turnOf?.round ?? combat.round ?? 0, turn: context.turnOf?.turn ?? combat.turn ?? 0 };
 }
 
 const documentUuid = (document: FoundEntry["document"]) => (document as { uuid?: string }).uuid ?? "";

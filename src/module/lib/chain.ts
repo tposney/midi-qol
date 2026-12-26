@@ -40,6 +40,8 @@ export interface TriggerSpec {
   targetUuids?: string[];
   /** Near: around this token instead of the use's first hit or target */
   anchor?: string;
+  /** Near: the token whose allies and enemies they are, never one of them, whose player picks (a rule held by another creature than the use's: its holder); absent: the use's */
+  side?: string;
   /** A summon activity's creatures created at these places, not placed by the user */
   placements?: { x: number, y: number, elevation?: number }[];
   /** The attack and damage rolls' ability ("spellcasting": the triggering spell's): True Strike's weapon attack */

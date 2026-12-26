@@ -4038,12 +4038,13 @@ export class Workflow {
       shouldTrigger = await evalCondition(spec.condition, conditionData, { async: true, errorReturn: false });
     }
     if (shouldTrigger && near && anchor) {
+      const side = (spec.side ? fromUuidSync(spec.side) as TokenDocument.Implementation | undefined : undefined) ?? this.token?.document;
       const candidates = nearCandidates({ anchor, within: Number(spec.near?.within ?? 30),
-        disposition: spec.near?.disposition ?? "any", source: this.token?.document,
+        disposition: spec.near?.disposition ?? "any", source: side,
         exclude: [...(chain?.taken ?? []), ...this.targets.uuids], filter: activityTargetFilter(triggeredActivity) });
       const every = spec.near?.max === "all";
       const max = every ? candidates.length : Math.max(0, Math.floor(evaluateChainLimit(spec.near?.max || "1", limitData)));
-      const picked = every ? candidates : await pickNearTargets(candidates, max, { actor: this.actor, label: triggeredActivity.name ?? this.activity.name });
+      const picked = every ? candidates : await pickNearTargets(candidates, max, { actor: side?.actor ?? this.actor, label: triggeredActivity.name ?? this.activity.name });
       targetUuids = [...(spec.near?.withTarget ? [anchor] : []), ...(picked ?? [])].flatMap(token => token.uuid ? [token.uuid] : []);
       usage.midiOptions.targetUuids = targetUuids;
       if (!targetUuids.length) shouldTrigger = false;
@@ -7421,6 +7422,18 @@ export class Workflow {
           if (!Workflow.findWorkflow(this.id)) return;
         }
         hitResultNumeric = numericResult();
+      } else if (this.activity.attack && this.attackRoll) {
+        // A fumble misses whatever the AC: the target's attacked and missed rules still run (no reaction is offered but the fumble's)
+        const fumbled = { roll: this.attackRoll, total: attackTotal, ac: targetAC, critical: false, fumble: true };
+        await targetEvent(this, targetDocument, "attacked", fumbled);
+        const redirected = takeRetarget(this, targetDocument);
+        if (redirected) {
+          const to = applyRetarget(this, targetDocument, redirected);
+          if (to) queue.unshift(to);
+          continue;
+        }
+        await targetEvent(this, targetDocument, "missed", fumbled);
+        if (!Workflow.findWorkflow(this.id)) return;
       }
 
       // An auto success or failure decides the hit whatever the AC; tested again here, as a reaction may have added one
