@@ -8838,6 +8838,8 @@ async function applyStatus(actor: Actor.Implementation, statusId: string,
   const fixedId = options.active === false ? CONFIG.statusEffects.find(se => se.id === statusId)?._id : undefined;
   const ending = typeof fixedId === "string" ? actor.effects.get(fixedId) : undefined;
   if (ending && isBeingDeleted(ending)) return false;
+  // Its token was removed while this waited (a summoned creature dismissed at 0 hit points)
+  if (actor.token && !actor.token.parent?.tokens.has(actor.token.id ?? "")) return false;
   try {
     return await actor.toggleStatusEffect(statusId, options);
   } catch (err) {

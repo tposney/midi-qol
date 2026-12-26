@@ -14,7 +14,7 @@ import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
 import { holderOf, actorEffectEntries, conditionDataFor, entryHolds, targetDataFor, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
-import { deleteDocuments, updateDocument } from "../../GMAction.js";
+import { deleteDocuments, unTimedExecuteAsGM, updateDocument } from "../../GMAction.js";
 import { withRuleValues } from "./namedValues.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
@@ -491,6 +491,22 @@ async function showAction(run: ActionRun): Promise<void> {
   }
 }
 
+/**
+ * `{ type: "dismiss", to? }`: the creatures' tokens removed (default the rule's own creature: a summoned creature at
+ * 0 hit points). When nothing else depends on the effect a token depended on (the last of a summoning), that ends too
+ */
+async function dismissAction(run: ActionRun): Promise<void> {
+  for (const token of tokensFor(run.action.to, run, "self", null)) {
+    const uuid: unknown = foundry.utils.getProperty(token, "flags.dnd5e.dependentOn");
+    const effect = typeof uuid === "string" && uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
+    await unTimedExecuteAsGM("deleteToken", { tokenUuid: token.uuid });
+    if (!(effect instanceof ActiveEffect) || !effect.id || !(effect.parent instanceof Actor)) continue;
+    const dependents = (effect as { getDependents?(): { uuid?: string }[] }).getDependents?.() ?? [];
+    if (!dependents.some(dependent => dependent.uuid !== token.uuid))
+      await unTimedExecuteAsGM("removeEffects", { actorUuid: effect.parent.uuid, effects: [effect.id], options: { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` } });
+  }
+}
+
 /** Token fields `move` changes (walls, movement events): not written */
 const MOVED = new Set(["x", "y", "rotation"]);
 
@@ -547,6 +563,7 @@ async function updateAction(run: ActionRun): Promise<void> {
 
 export function registerActivityActions() {
   registerAction("show", showAction);
+  registerAction("dismiss", dismissAction);
   registerAction("update", updateAction);
   registerEvent("action", { label: "An action a creature can take (the bearer, or one near it): listed at the bearer's turn start" });
   onTurnEvent("turnStart", "midi-qol.entryActions", ({ actor }) => postActionCard(actor));

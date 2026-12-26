@@ -32,6 +32,9 @@ function distanceInside(token: TokenDocument.Implementation, region: RegionDocum
   return Math.round(feet * 1000) / 1000;
 }
 
+/** Tokens midi is putting back after a rule aborted their move across an area's edge */
+const turningBack = new WeakSet<TokenDocument.Implementation>();
+
 /**
  * `midi-qol.regionActivity`: what an area does to the tokens entering or leaving it, or on their turns in it. Once its
  * filters pass (who it affects, reach, line of effect) it raises the area's event for the rules of the activity that
@@ -242,7 +245,10 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     if (!back) return;
     void (async () => {
       if (token.rendered) await (token.object as { movementAnimationPromise?: Promise<unknown> } | null)?.movementAnimationPromise;
-      await token.move([{ x: back.x, y: back.y, elevation: back.elevation, action: "displace" }] as never, { animate: false } as never);
+      // The step back undoes the step across: it is not an entry or an exit of its own
+      turningBack.add(token);
+      try { await token.move([{ x: back.x, y: back.y, elevation: back.elevation, action: "displace" }] as never, { animate: false } as never); }
+      finally { turningBack.delete(token); }
     })().catch(err => console.error("midi-qol | turning a move back at an area's edge", err));
   }
 
@@ -290,6 +296,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     if (this._activating && !this.activationEntry) return;
     if (!event.user.isSelf) return;
     const { token, movement } = event.data;
+    if (turningBack.has(token)) return;
     const actor = token.actor;
     if (!actor) return;
 
@@ -314,6 +321,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   static async _onTokenExit(this: MidiRegionActivityBehaviorType, event: any): Promise<void> {
     if (!event.user.isSelf) return;
     const { token, movement } = event.data;
+    if (turningBack.has(token)) return;
 
     const resumeMovement = movement ? token.pauseMovement() : undefined;
     let aborted = false;

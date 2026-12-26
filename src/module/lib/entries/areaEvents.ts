@@ -225,7 +225,8 @@ export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.I
   const context: EventContext = { actor, activity, item: itemOf(activity), source: actor, target: token, event };
   if (collectEntries(eventId, context).length) await runEvent(eventId, context);
   // An effect given on entry to those the area's condition lets in goes as they leave, said or not
-  if (trigger === "exit" && area.ownEffects) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
+  // (a move a rule turned back: an aborted exit keeps them, an aborted entry gives none)
+  if (area.ownEffects && (trigger === "exit" ? !stop : trigger === "entry" && stop)) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
   return stop;
 }
 

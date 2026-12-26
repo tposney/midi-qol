@@ -3822,6 +3822,7 @@
   "midi-qol.Entries.Action.end": "End this effect or area",
   "midi-qol.Entries.Action.act": "Take an action (Hide, Search, Dash...: already paid for)",
   "midi-qol.Entries.Action.search": "Search with no check (one that takes time)",
+  "midi-qol.Entries.Action.dismiss": "Remove a creature's token (the last of a summoning ends it)",
   "midi-qol.Entries.Action.show": "Hide or show a token (from players)",
   "midi-qol.Entries.Action.update": "Set a stored field of an actor or token",
   "midi-qol.Entries.Action.drop": "Drop items (the itemDrop service)",

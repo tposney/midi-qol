@@ -777,6 +777,7 @@
     "damage",
     "damageChange",
     "designate",
+    "dismiss",
     "drop",
     "effect",
     "enchant",

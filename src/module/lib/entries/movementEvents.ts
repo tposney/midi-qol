@@ -9,6 +9,7 @@ import { holderOf, collectEntries, eventSource, keepRoll, registerAction, regist
 import type { FoundEntry } from "./types.js";
 import { actorsFor, olderWord, tokensFor } from "./useEvents.js";
 import { effectSourceActor } from "../effectSource.js";
+import { regionShapeOrigin } from "../../activities/activityHelpers.js";
 
 /*
  * Movement events and actions.
@@ -140,6 +141,10 @@ function moveSubjects(run: ActionRun): TokenDocument.Implementation[] {
 /** The centre of the area the use placed (a region on Foundry 14) */
 function areaCentre(run: ActionRun): Point | undefined {
   const area = (run.context.workflow as { template?: { shapes?: { type?: string, x?: number, y?: number }[], object?: { bounds?: { x: number, y: number, width: number, height: number } } } } | undefined)?.template;
+  // At an area's own event (a turn starting in it): that area's
+  const region: unknown = run.context.event?.region;
+  const placed = !area && typeof region === "string" && region ? fromUuidSync(region, { strict: false }) : undefined;
+  if (placed instanceof RegionDocument) return regionShapeOrigin(placed);
   const shape = area?.shapes?.[0];
   if (shape && ["circle", "ellipse"].includes(shape.type ?? "") && typeof shape.x === "number" && typeof shape.y === "number") return { x: shape.x, y: shape.y };
   const b = area?.object?.bounds;

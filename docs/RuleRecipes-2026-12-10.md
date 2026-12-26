@@ -412,7 +412,8 @@ activity conditions and target filters are not rules: bare names there are the u
 
 - **Push on a failed save**: `use.target.saveFailed` → `move` (away from the use's user, the creature that failed: the
   defaults of `from` and `to`). `from` names a creature as an action's `to` does (`source`, `self`, `target`, `origin`,
-  `choices.<id>`), or `area` (the area's centre).
+  `choices.<id>`), or `area` (the area's centre: the area the use placed, or at an area's own event that area, as
+  Control Water's whirlpool pulling a creature that starts its turn in it: `{ type: "move", pull: 10, from: "area" }`).
 
   Example (Thunderwave):
   ```js
@@ -626,6 +627,8 @@ activity conditions and target filters are not rules: bare names there are the u
   Charging effect) and no other concentration, before the explosion, so the caster's own blast asks for no
   concentration save. Removing `concentrating` instead would end whatever the caster concentrates on by then.
 
+  The step back is not an entry or exit of its own: no rules run for it, and an effect the area gave on entry stays on
+  a creature turned back from leaving (Control Water's whirlpool: `area.left` aborts unless it has pulled away).
 - **A count kept on the area**: `counter` with `where: "area"`, kept on the event's area (at an area event) or on the areas
   the effect's applying activity placed. The area's rules read it at `area.ended` as `counts.<name>` (or
   `event.area.counts.<name>`; the other area events don't carry the area's counts); a use the area makes with
@@ -740,6 +743,17 @@ Items change it with effect changes and rules, not code:
 
 - **Budgets**: effect changes on `flags.midi-qol.actions.<budget>`, numbers starting at 1, 0 meaning none: `actionsMax`,
   `bonusActionsMax`, `reactionsMax`, `attacksMax` (the Attack action's attacks).
+- **A summoned creature that disappears at 0 hit points**: the `dismiss` action removes the rule's creature's token
+  (`to` for another's), never its actor. Only that token goes: other creatures from the same cast and the caster's
+  effect stay, and when the last thing depending on that effect is dismissed the effect ends too (the concentration,
+  or midi's summon effect). The rule travels on an effect of the spell listed in the summon activity's applied
+  effects: dnd5e copies those onto every creature the activity summons, whatever the stat block, so no overlay per
+  creature is needed, and a summon that should stay at 0 hit points does not list it. The token is deleted behind the
+  actor's queued effect changes, so midi's Dead status at 0 hit points is not sent for a token already gone.
+  Example (Giant Insect, the spell's *Summoned* effect; tests 215.24 with two creatures, Content 218.102):
+  ```js
+  { id: "gone", on: "droppedToZero", do: [{ type: "dismiss" }] }
+  ```
 
   Example (Stinking Cloud's *Stinking Poison*: no action and no Bonus Action):
   ```js

@@ -11,7 +11,7 @@ import { DialogCountdown, dialogCountdownOptions } from "./lib/dialogCountdown.j
 import { withWorkflowOptionsCodec } from "./lib/workflowOptionsCodec.js";
 import { i18n, log, warn, getCanvas, error, debugEnabled, debug, GameSystemConfig, MODULE_ID } from "../midi-qol.js";
 import { flashTokenBarSaves, monksTokenBarSaves } from "./services/rollRequests/modules.js";
-import { midiFlagOn, BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor, vitalityUses } from "./utils.js";
+import { queueActorEffects, midiFlagOn, BONUS_REQUEST, REACTIONS_GROUP_REQUEST, CONCENTRATION_REQUEST, damageActiveHas, damageChangeHas, DEFENCE_REQUEST, REACTIONS_REQUEST, calculateDamageAmounts, hpChangeFromDetail, gmOverTimeEffect, fromActorUuid, promptReactions, hasUsedAction, hasUsedBonusAction, removeActionUsed, removeBonusActionUsed, removeReactionUsed, ReactionItemReference, isEffectExpired, expireEffects, deleteAppliedEffects, getAppliedEffects, CERemoveEffect, CEAddEffectWith, getActor, completeItemUse, completeActivityUse, localActivityOverTimeEffect, validTargetTokens, hasUsedAnyReaction, getVitalityItem, MidiOptions, tokenSourceCenter, toggleStatus, withDeprecatedDamageFields, speakerFor, vitalityUses } from "./utils.js";
 import { askRollInline, registerRequestHandler, type IncomingRequest } from "./lib/requests.js";
 import { promptFailedSave } from "./lib/failedSaveResponse.js";
 import { promptReactionGroup } from "./lib/reactionGroup.js";
@@ -506,9 +506,10 @@ async function createActor(data: { actorData: Actor.CreateData | Actor.CreateDat
 
 async function deleteToken(data: { tokenUuid: string }) {
   const token = await fromUuid(data.tokenUuid) as TokenDocument.Implementation;
-  if (token) { // token will be a token document.
-    token.delete();
-  }
+  if (!token) return;
+  // Behind the actor's queued effect changes (the Dead status at 0 hit points), which then find the token gone
+  if (token.actor) await queueActorEffects(token.actor, () => token.delete());
+  else await token.delete();
 }
 
 /** A document to write: Foundry's own, seen as only what is used here */

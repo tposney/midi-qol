@@ -245,6 +245,7 @@ export function registerMidiActionModels(): void {
   // The items a choice picked ("@choices.<id>") or uuids, let go of by each creature (the itemDrop service)
   model("drop", () => ({ to: to("drop", ["self", "target", "targets", "source"]), what: str(F("dropWhat")) }), { what: "@choices." });
   model("show", () => ({ to: to("show", ["self", "target", "targets", "source"]), hidden: tri(F("hidden")) }), {}, "hidden=false");
+  model("dismiss", () => ({ to: to("dismiss", ["self", "target", "targets", "source"]) }), {});
   model("change", () => ({ spellLevel: formula(F("spellLevel")), activation: select(F("activation"), listed("activationTypes")),
     range: amount(F("range"), configured("distanceUnits")), duration: amount(F("duration"), configured("timePeriods")),
     components: multi(F("components"), () => Object.fromEntries(["none", "vocal", "somatic", "material"].map(c => [c, say(`midi-qol.Sentence.Condition.Component.${c}`)]))),

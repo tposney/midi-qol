@@ -415,7 +415,7 @@ export function registerWorldFacts() {
     const actor = activity?.actor;
     if (!actor?.uuid || !game.user?.id) return;
     tell("creature.summoned", { actorUuid: actor.uuid, userId: game.user.id, ...(activity.item?.uuid ? { itemUuid: activity.item.uuid } : {}), ...(activity.uuid ? { activityUuid: activity.uuid } : {}),
-      tokens: (tokens ?? []).map(t => t.document?.uuid ?? t.uuid).filter((u): u is string => !!u) });
+      tokens: (tokens ?? []).map(t => t instanceof TokenDocument ? t.uuid : t.document?.uuid ?? t.uuid).filter((u): u is string => !!u) });
   }) as never);
   Hooks.on("updateItem", (item, changes, _options, userId) => onUpdateItem(item, changes, userId));
   Hooks.on("updateActor", (actor, changes, options, userId) => onUpdateActor(actor, changes, options, userId));
