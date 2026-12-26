@@ -229,10 +229,12 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     const dispositionFilter = settings?.dispositionFilter ?? -1;
     const excludeSource = settings?.excludeSource ?? true;
     // An effect given on entry under no condition is dnd5e's behaviour's (applied on entry, removed on exit), unless a
-    // target condition limits whom: then it is midi's, as the rules for any other event are
-    if (!targetCondition) effectBehavior(enteredEffects(activity).map(effect => effect.uuid).filter((uuid): uuid is string => !!uuid), dispositionFilter, excludeSource);
+    // target condition limits whom or this use destroyed the item (dnd5e finds no effect then): then it is midi's, as the
+    // rules for any other event are
+    const ownEffects = !!targetCondition || (!!activity.item?.uuid && !fromUuidSync(activity.item.uuid, { strict: false }));
+    if (!ownEffects) effectBehavior(enteredEffects(activity).map(effect => effect.uuid).filter((uuid): uuid is string => !!uuid), dispositionFilter, excludeSource);
 
-    if (areaNeedsRules(activity, targetCondition)) {
+    if (areaNeedsRules(activity, ownEffects)) {
       // A used activity's damage part with several types: the caster chooses once, now, for every use the region runs
       const used = areaUsedActivities(activity);
       const damageType = used.length ? await regionDamageType(activity, used, workflow) : undefined;
@@ -251,6 +253,7 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
           excludeSource,
           oncePerTurn: settings?.oncePerTurn ?? true,
           activationEntry: !castAffectsTargets,
+          ownEffects,
           wallRestriction: settings?.wallRestriction ?? "none",
           moveDistance: settings?.moveDistance ?? 0,
           moveDirection: settings?.moveDirection ?? "away",
@@ -391,5 +394,7 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     }
   }
 
+  // The use's card: where the area finds an item this use destroyed (a consumable's last use)
+  if (workflow?.itemCardUuid && behaviors.length) regionUpdate = { ...(regionUpdate ?? {}), [`flags.${MODULE_ID}.card`]: workflow.itemCardUuid };
   await writeRegion(regionDoc, { update: regionUpdate, behaviors });
 }

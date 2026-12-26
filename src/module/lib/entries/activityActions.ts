@@ -2,7 +2,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { tokenFor } from "../tokenResolver.js";
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
-import { completeActivityUse, playerForActor } from "../../utils.js";
+import { completeActivityUse, evalCondition, playerForActor, type MidiOptions } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { saveSucceeded } from "../../services/outcomeRules/service.js";
 import { rollRequest } from "../../services/rollRequests/service.js";
@@ -20,8 +20,7 @@ import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers } from "./useEvents.js";
 import { randomFreeSpot } from "../../services/genericActions/carried.js";
-import { evaluateChainLimit, nearCandidates, pickNearTargets } from "../chain.js";
-import { activityTargetFilter } from "../targetFilter.js";
+import { nearTargets, type NearDisposition, type UseSpec } from "../chain.js";
 import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote } from "./rollNotes.js";
 import { applyingActivity, effectSourceActor } from "../effectSource.js";
 
@@ -88,6 +87,86 @@ export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unkno
   return activityOf(entryItem(f), id, f.entry.settings);
 }
 
+/**
+ * A rule's `use` action as the use it asks for, read once for every event that runs one (a use's:
+ * lib/entries/triggerEntries.ts; an area's: lib/entries/areaEvents.ts; any other: activityRollAction). `own`: what "this"
+ * is at the event (a use's own activity, the activity that placed an area); else the rule's own activity, or the one whose
+ * use applied its effect. A named activity is the rule's item's, else the used item's, else one by uuid; `item` names
+ * another item (by uuid, or the creature's by identifier). Undefined: no such activity.
+ */
+export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: Activity }) | undefined {
+  const a = run.action;
+  const f = run.found;
+  const text = (value: unknown) => typeof value === "string" && value ? value : undefined;
+  const flag = (value: unknown) => typeof value === "boolean" ? value : undefined;
+  const ref = text(a.activity);
+  const used = run.context.workflow?.item as Item.Implementation | undefined;
+  const home = entryItem(f);
+  const other = a.item ? actionItem(f, a.item) : undefined;
+  const activity = a.item ? other && itemActivity(other, ref)
+    : !ref || ref === "this" ? own ?? entryActivity(f, "this")
+    // The use's own copy of the item (scaled as it was used) before the stored one
+    : activityOf(used && home?.id === used.id ? used : home, ref, f.entry.settings) ?? activityOf(used, ref)
+      ?? (ref.includes(".") ? fromUuidSync(ref, { strict: false }) as Activity | null ?? undefined : undefined);
+  if (!activity) return undefined;
+  const near = a.near && typeof a.near === "object" ? a.near as Record<string, unknown> : undefined;
+  // "self" is the rule's holder, as everywhere: near is its allies and enemies; the use's own token when its user holds the rule
+  const holder = f.actor ?? run.context.actor;
+  const workflow = run.context.workflow;
+  const side = (holder === workflow?.actor ? workflow?.token?.document : undefined) ?? tokenFor(holder, { near: run.context.target ?? null });
+  // `place: "random"`: a summon's creatures on a random unoccupied space within `within` feet of the holder
+  const spot = a.place === "random" ? randomPlace(holder, a.within) : undefined;
+  return {
+    activity, to: text(a.to), rollAs: text(a.rollAs), condition: text(a.condition), ability: text(a.ability),
+    chain: typeof a.chain === "string" || typeof a.chain === "number" ? String(a.chain) : undefined,
+    consume: flag(a.consume), configure: flag(a.configure), side: side?.uuid ?? undefined,
+    ...(near ? { near: { within: Number(near.within ?? 30), max: near.max === undefined ? undefined : String(near.max),
+      disposition: (near.disposition === "enemy" || near.disposition === "ally" ? near.disposition : "any") as NearDisposition,
+      of: near.of === "target" ? "target" : undefined, withTarget: !!near.withTarget, wallsBlock: near.wallsBlock !== false } } : {}),
+    ...(spot ? { placements: [spot] } : {}), ...(a.place === "target" ? { place: "target" as const } : {}),
+    // `place: "area"`: its own template at the centre of the event's area (a use event: the area that use placed)
+    ...(a.place === "area" ? { templateAt: () => eventArea(run)?.center ?? undefined } : {}),
+    // `rollModifier` (`rolls`): on its targets' rolls of that use (a save with disadvantage)
+    ...(a.rollModifier ? { around: (activityUuid: string, targetUuids: string[], use: () => Promise<unknown>) => withActivityModifiers(run, activityUuid,
+      targetUuids.map(uuid => (fromUuidSync(uuid, { strict: false }) as TokenDocument.Implementation | null)?.actor?.uuid).filter((uuid): uuid is string => !!uuid), use) } : {})
+  };
+}
+
+/**
+ * Makes the use a spec asks for, on the targets found for it (near: those around the anchor, picked now): if its
+ * condition holds, with its ability, consumption, placement, template and roll modifier. `usage`: what the caller has
+ * already decided of the use.
+ */
+export async function useBySpec(activity: Activity, spec: UseSpec, given: { usage: { midiOptions: MidiOptions } & Record<string, unknown>, targetUuids: string[],
+  anchor?: TokenDocument.Implementation, side?: TokenDocument.Implementation | null, exclude?: string[], data: (target?: TokenDocument.Implementation) => Record<string, unknown>,
+  limitData: Record<string, unknown>, abilityItem?: Item.Implementation | null, label: string }): Promise<Workflow | undefined> {
+  const { usage, anchor } = given;
+  const near = spec.to === "near";
+  const templateAt = spec.templateAt?.();
+  let targetUuids = templateAt ? [] : given.targetUuids;
+  if (near ? !anchor : spec.templateAt ? !templateAt : spec.to !== "retarget" && !targetUuids.length) return;
+  if (spec.condition) {
+    const target = anchor ?? (targetUuids[0] ? fromUuidSync(targetUuids[0], { strict: false }) as TokenDocument.Implementation | null : null) ?? undefined;
+    if (!(await evalCondition(spec.condition, given.data(target), { async: true, errorReturn: false }))) return;
+  }
+  if (near && anchor) {
+    const found = await nearTargets({ anchor, side: given.side, near: spec.near, exclude: given.exclude, activity, data: given.limitData, label: given.label });
+    targetUuids = found.flatMap(token => token.uuid ? [token.uuid] : []);
+    if (!targetUuids.length) return;
+  }
+  usage.midiOptions.targetUuids = targetUuids;
+  if (templateAt) usage.midiOptions.templateLocation = templateAt;
+  const ability = spec.ability === "spellcasting" ? (given.abilityItem?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
+  if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
+  if (spec.consume === false) usage.consume = { resources: false, spellSlot: false, action: false };
+  // Placed by the rule: created there (dnd5e otherwise creates summons only when the activity prompts)
+  const first = spec.place === "target" && targetUuids[0] ? fromUuidSync(targetUuids[0], { strict: false }) as TokenDocument.Implementation | null : null;
+  const placements = first ? [{ x: first.x, y: first.y, elevation: first.elevation }] : spec.placements;
+  if (placements?.length) Object.assign(usage, { create: { summons: true }, summons: { placements } });
+  const use = () => completeActivityUse(activity, usage, { configure: spec.configure ?? true }, {});
+  return await (spec.around ? spec.around(activity.uuid ?? "", targetUuids, use) : use()) as Workflow | undefined;
+}
+
 function documents(set: { documents?: TokenDocument.Implementation[] } | undefined): TokenDocument.Implementation[] {
   return set?.documents ?? [];
 }
@@ -107,30 +186,6 @@ function subjectsOf(run: ActionRun): TokenDocument.Implementation[] {
   return token ? [token] : [];
 }
 
-/**
- * `to: "near"` with `near: { within, disposition, max, of, withTarget, wallsBlock }`: the creatures around the entry's bearer (`of:
- * "target"`: around the event's target, Ice Knife's burst, Chromatic Orb's leap; `withTarget`: that target too), as a
- * triggered activity's near targets are chosen (lib/chain.ts: the activity's target condition applies; disposition is
- * relative to the bearer, who is never one of them; `wallsBlock: false`: those behind a wall too). Without `max`, every one of them (an aura on its owner's turn, a
- * burst when it dies); with one, the nearest, or the owner's player picks.
- */
-async function nearSubjects(run: ActionRun, activity: Activity): Promise<TokenDocument.Implementation[]> {
-  const spec = (run.action.near && typeof run.action.near === "object" ? run.action.near : {}) as { within?: unknown, max?: unknown, disposition?: unknown, of?: unknown, withTarget?: unknown, wallsBlock?: unknown };
-  const bearer = tokenFor(run.found.actor ?? run.context.actor);
-  const target = spec.of === "target" ? run.context.target ?? run.context.workflow?.targets.documents[0] : undefined;
-  const anchor = target ?? bearer;
-  if (!anchor || (spec.of === "target" && !target)) return [];
-  const disposition = spec.disposition === "enemy" || spec.disposition === "ally" ? spec.disposition : "any";
-  const candidates = nearCandidates({ anchor, within: Number(spec.within ?? 30), disposition, source: bearer, filter: activityTargetFilter(activity), wallsBlock: spec.wallsBlock !== false });
-  const around = await (async () => {
-    if (spec.max === undefined || spec.max === "" || spec.max === "all") return candidates;
-    const max = Math.max(0, Math.floor(evaluateChainLimit(String(spec.max), run.conditionData)));
-    if (max >= candidates.length) return candidates;
-    return await pickNearTargets(candidates, max, { actor: bearer?.actor, label: activity.name ?? run.found.entry.id }) ?? [];
-  })();
-  return target && spec.withTarget ? [target, ...around] : around;
-}
-
 /** A random unoccupied space within `within` feet (default 30) of the creature's token, for a summon's creatures */
 export function randomPlace(actor: Actor.Implementation | undefined | null, within: unknown): { x: number, y: number, elevation: number } | undefined {
   const token = tokenFor(actor ?? undefined);
@@ -140,45 +195,36 @@ export function randomPlace(actor: Actor.Implementation | undefined | null, with
 
 /**
  * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
- * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
+ * nothing consumed or asked unless the rule says so (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
  */
 export async function activityRollAction(run: ActionRun): Promise<ActionResult> {
-  const ref = String(run.action.activity);
-  const activity = entryActivity(run.found, ref, run.action.item);
-  if (!activity) {
-    console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${ref}`);
+  const spec = readUse(run);
+  if (!spec) {
+    console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);
     return;
   }
+  spec.consume ??= false;
+  spec.configure ??= false;
   // `to`: whom (as `for` elsewhere: self, source, target...), else the event's target, the use's targets or the bearer;
-  // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area
-  // `place: "area"`: an area activity's own template placed at the event's area's centre, its targets those inside it
-  if (run.action.place === "area") {
-    const at = eventArea(run);
-    return at?.center ? useAtArea(activity, at) : undefined;
-  }
-  const area = run.action.to === "area" ? eventArea(run) : undefined;
-  const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
-  const subjects = area ? area.tokens
-    : run.action.to === "near" ? await nearSubjects(run, activity)
-    : typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
+  // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area;
+  // "near": those around the bearer, or (`of: "target"`, with it under `withTarget`) around the event's target
+  const area = spec.to === "area" ? eventArea(run) : undefined;
+  const bearer = tokenFor(run.found.actor ?? run.context.actor);
+  const beside = run.context.target ?? bearer ?? null;
+  const ofTarget = spec.near?.of === "target";
+  if (spec.near && !ofTarget) spec.near.withTarget = false;
+  const anchor = spec.to !== "near" ? undefined : ofTarget ? run.context.target ?? run.context.workflow?.targets.documents[0] : bearer;
+  const subjects = area ? area.tokens : spec.to === "near" ? []
+    : spec.to ? actorsFor(spec.to, run, "target").map(actor => tokenFor(actor, { near: beside })).filter((t): t is TokenDocument.Implementation => !!t)
     : subjectsOf(run);
-  if (!subjects.length) return;
-  // `place: "target"`: a summon activity's creatures placed where the (first) subject is (raised where it fell)
-  const placeAt = run.action.place === "target" ? subjects[0] : run.action.place === "random" ? randomPlace(run.found.actor ?? run.context.actor, run.action.within) : undefined;
-  const trigger = area ? { mod: 0, area: { counts: area.counts } } : undefined;
-  // `rollModifier` (`rolls`): on the subjects' rolls of that use (a save with disadvantage)
-  const used = await withActivityModifiers(run, activity.uuid ?? "", subjects.map(t => t.actor?.uuid).filter((u): u is string => !!u), () => completeActivityUse(activity, {
-    consume: { action: false, resources: false, spellSlot: false },
-    // Placed by the rule: created there (dnd5e otherwise creates summons only when the activity prompts)
-    ...(placeAt ? { create: { summons: true }, summons: { placements: [{ x: placeAt.x, y: placeAt.y, elevation: placeAt.elevation }] } } : {}),
-    midiOptions: {
-      targetUuids: subjects.map(t => t.uuid).filter((uuid): uuid is string => !!uuid),
-      ...(trigger ? { trigger } : {}),
+  const used = await useBySpec(spec.activity, spec, {
+    usage: { midiOptions: {
+      ...(area ? { trigger: { mod: 0, area: { counts: area.counts } } } : {}),
       workflowOptions: { targetConfirmation: "none", autoRollAttack: true, autoRollDamage: "always", fastForwardAttack: true, fastForwardDamage: true, isTriggered: true,
-        ...(area?.center ? { coverOrigin: { ...area.center, elevation: area.elevation } } : {}) }
-    }
-  }, { configure: false }, {}) as Promise<Workflow | undefined>);
-  return useResult(used, subjects);
+        ...(area?.center ? { coverOrigin: { ...area.center, elevation: area.elevation } } : {}) } } },
+    targetUuids: subjects.map(t => t.uuid).filter((uuid): uuid is string => !!uuid), anchor, side: bearer,
+    data: target => target ? targetDataFor(run, target) : run.conditionData, limitData: run.conditionData, abilityItem: entryItem(run.found), label: spec.activity.name ?? run.found.entry.id });
+  return spec.to === "near" || spec.templateAt ? useResult(used) : useResult(used, subjects);
 }
 
 /**
@@ -197,15 +243,6 @@ export function useResult(used: Workflow | undefined, subjects: readonly TokenDo
     return hit === undefined ? undefined : { hit };
   }
   if (hit !== undefined) return { success: hit, rolled: "attack", hit };
-}
-
-/** The activity used with its template placed at the area's centre (a trap's use); nothing consumed, nothing asked */
-async function useAtArea(activity: Activity, area: AreaSnapshot): Promise<{ success?: boolean } | void> {
-  const used = await completeActivityUse(activity, { consume: { action: false, resources: false, spellSlot: false }, midiOptions: {
-    templateLocation: { x: area.center!.x, y: area.center!.y },
-    workflowOptions: { targetConfirmation: "none", autoRollAttack: true, autoRollDamage: "always", fastForwardAttack: true, fastForwardDamage: true, isTriggered: true }
-  } }, { configure: false }, {}) as Workflow | undefined;
-  return useResult(used);
 }
 
 /** A DC: a number, or a formula over the condition data (`@origin.dc`) */
@@ -427,12 +464,14 @@ function onRenderActionCard(_message: ChatMessage.Implementation, html: HTMLElem
   }
 }
 
-/** The event's area: as it ended (`area.ended`), else the region of the area event as it is now */
-function eventArea(run: ActionRun): AreaSnapshot | undefined {
+/** The event's area: as it ended (`area.ended`), else the region of the area event as it is now, else the area the event's use placed */
+export function eventArea(run: ActionRun): AreaSnapshot | undefined {
   const event = run.context.event;
   const ended = event?.area as AreaSnapshot | undefined;
   if (ended?.tokens) return ended;
-  const region = typeof event?.region === "string" ? fromUuidSync(event.region, { strict: false }) : undefined;
+  // At a use's event: the area that use placed
+  const uuid = typeof event?.region === "string" ? event.region : run.context.workflow?.templateUuids.find(uuid => uuid.includes(".Region."));
+  const region = uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
   return region instanceof RegionDocument ? areaSnapshot(region, run.context.actor) : undefined;
 }
 

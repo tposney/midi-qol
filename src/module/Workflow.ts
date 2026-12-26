@@ -2,7 +2,8 @@ import { tokenFor } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
 import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
-import { evaluateChainLimit, nearCandidates, pickNearTargets, resolveTriggerActivity, type ChainState, type TriggerSpec } from "./lib/chain.js";
+import { evaluateChainLimit, resolveTriggerActivity, type ChainState, type UseSpec } from "./lib/chain.js";
+import { useBySpec } from "./lib/entries/activityActions.js";
 import { queryUser } from "./lib/midiQueries.js";
 import type { CardActionHandler } from "./activities/cardActions.js";
 import { challengeArmorOn, glancingHitsScale, glancingScale } from "../rules/challengeModeArmor.js";
@@ -3947,12 +3948,11 @@ export class Workflow {
    * @param spec which activity to use, at whom, rolled as whom, and under what condition
    * @returns the use it ran, when it ran one
    */
-  async triggerActivity(spec: TriggerSpec): Promise<Workflow | undefined> {
+  async triggerActivity(spec: UseSpec): Promise<Workflow | undefined> {
     if (this.aborted || !spec.activity || spec.activity === "none") return;
-    const triggeredActivity = await resolveTriggerActivity(this.activity, spec.activity);
+    const triggeredActivity = typeof spec.activity === "string" ? await resolveTriggerActivity(this.activity, spec.activity) : spec.activity;
     if (!triggeredActivity) return;
     const chained = this.workflowOptions?.chain;
-    let shouldTrigger = true;
     // A chain (Chromatic Orb's leaps) may trigger itself again: its limit ends it. Otherwise the activities' own
     // triggers, followed from this one, must not come back to it
     if (!spec.chain && !chained) {
@@ -4024,47 +4024,27 @@ export class Workflow {
         break;
     }
     if (spec.targetUuids) targetUuids = [...spec.targetUuids];
-    usage.midiOptions.targetUuids = targetUuids;
     usage.midiOptions.triggeredActivity = true;
     const near = spec.to === "near";
     // Near: around the creature the use reached (its first hit, else its first target; `of: "target"`: its first target, hit or not)
     const anchor = !near ? undefined : spec.anchor ? fromUuidSync(spec.anchor) as TokenDocument.Implementation | undefined
       : (this.attackRoll && spec.near?.of !== "target" ? this.hitTargets.documents[0] : this.targets.documents[0]);
-    if (near && !anchor) shouldTrigger = false;
-    if (!near && spec.to !== "retarget" && targetUuids?.length === 0) shouldTrigger = false;
-    if (spec.condition && shouldTrigger) {
-      const target = anchor ?? await fromUuid(targetUuids[0]) as TokenDocument.Implementation | undefined;
-      const conditionData = spec.data?.(target) ?? createConditionData({ workflow: this, activity: this.activity, item: this.item, target });
-      shouldTrigger = await evalCondition(spec.condition, conditionData, { async: true, errorReturn: false });
-    }
-    if (shouldTrigger && near && anchor) {
-      const side = (spec.side ? fromUuidSync(spec.side) as TokenDocument.Implementation | undefined : undefined) ?? this.token?.document;
-      const candidates = nearCandidates({ anchor, within: Number(spec.near?.within ?? 30),
-        disposition: spec.near?.disposition ?? "any", source: side,
-        exclude: [...(chain?.taken ?? []), ...this.targets.uuids], filter: activityTargetFilter(triggeredActivity) });
-      const every = spec.near?.max === "all";
-      const max = every ? candidates.length : Math.max(0, Math.floor(evaluateChainLimit(spec.near?.max || "1", limitData)));
-      const picked = every ? candidates : await pickNearTargets(candidates, max, { actor: side?.actor ?? this.actor, label: triggeredActivity.name ?? this.activity.name });
-      targetUuids = [...(spec.near?.withTarget ? [anchor] : []), ...(picked ?? [])].flatMap(token => token.uuid ? [token.uuid] : []);
-      usage.midiOptions.targetUuids = targetUuids;
-      if (!targetUuids.length) shouldTrigger = false;
-    }
-    if (!shouldTrigger) return;
     // A rider (damage only, a save) shares this use's critical; an activity with its own attack roll decides its own
     if (!triggeredActivity.hasAttack) foundry.utils.setProperty(usage, "midiOptions.isCritical", this.isCritical);
     foundry.utils.setProperty(usage, "midiOptions.workflowOptions.triggeringWorkflowId", this.id);
     foundry.utils.setProperty(usage, "midiOptions.workflowOptions.triggeringActivityUuid", this.activity.uuid);
-    const ability = spec.ability === "spellcasting" ? (this.item?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
-    if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
-    if (spec.consume === false) foundry.utils.setProperty(usage, "consume", { resources: false, spellSlot: false, action: false });
-    if (spec.placements?.length) Object.assign(usage, { create: { summons: true }, summons: { placements: spec.placements } });
     // The same spell's activity at the level it was cast at; the same activity with the damage type chosen (Chromatic Orb's leaps)
     if (triggeredActivity.item?.id === this.item?.id && String(this.item?.type) === "spell" && this.spellLevel) usage.midiOptions.spellLevel = this.spellLevel;
     if (triggeredActivity.uuid === this.activity.uuid) {
       const damageType = rolledDamageTypeChoice(this) ?? this.workflowOptions?.damageTypeChoice;
       if (damageType) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.damageTypeChoice", damageType);
     }
-    return await completeActivityUse(triggeredActivity, usage, { configure: spec.configure ?? true }, {}) as Workflow | undefined;
+    return await useBySpec(triggeredActivity, near ? { ...spec, near: { ...spec.near, max: spec.near?.max || "1" } } : spec, {
+      usage, targetUuids, anchor, side: (spec.side ? fromUuidSync(spec.side) as TokenDocument.Implementation | undefined : undefined) ?? this.token?.document,
+      // Never a creature the chain took, or one this use reached
+      exclude: [...(chain?.taken ?? []), ...this.targets.uuids],
+      data: target => spec.data?.(target) ?? createConditionData({ workflow: this, activity: this.activity, item: this.item, target }),
+      limitData, abilityItem: this.item, label: triggeredActivity.name ?? this.activity.name });
   }
 
   /**

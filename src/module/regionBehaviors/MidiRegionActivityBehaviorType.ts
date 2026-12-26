@@ -7,7 +7,7 @@ import { preferredActiveGM, unTimedExecuteAsGM } from "../GMAction.js";
 import { V14RegionDocument, Activity } from "../../globals.js";
 import { lineOfEffectClear, withinAreaReach } from "../activities/activityHelpers.js";
 import { meetsTargetCondition } from "../lib/targetFilter.js";
-import { AREA_MOVED, areaActivity, areaEntries, raiseAreaEvent } from "../lib/entries/areaEvents.js";
+import { AREA_MOVED, areaActivity, areaDocument, areaEntries, raiseAreaEvent } from "../lib/entries/areaEvents.js";
 import { isForcedAction } from "../services/economy/movement.js";
 
 const { ArrayField, BooleanField, NumberField, SchemaField, StringField } = foundry.data.fields;
@@ -82,6 +82,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       // Which creatures its rules affect, beyond the disposition (the area activity's target condition), and those the
       // caster chose before the cast (`target.chosen`)
       targetCondition: new StringField({ initial: "", blank: true }),
+      ownEffects: new BooleanField({ initial: false }),
       chosenUuids: new ArrayField(new StringField(), { initial: [] }),
       // The damage type its uses roll a part with several types as: the cast chose it once
       damageType: new StringField({ initial: "", blank: true }),
@@ -139,6 +140,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
 
   declare sourceItemUuid: string;
   declare targetCondition: string;
+  declare ownEffects: boolean;
   declare chosenUuids: string[];
 
   _passesTargetCondition(token: TokenDocument.Implementation): boolean {
@@ -146,8 +148,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     const region = (this as unknown as { region?: RegionDocument.Implementation }).region;
     // @ts-expect-error no dnd5e types
     const activityUuid: string | undefined = region?.flags.dnd5e?.activity;
-    const activity = activityUuid ? fromUuidSync(activityUuid, { strict: false }) as Activity | null : null;
-    const item = this.sourceItemUuid ? fromUuidSync(this.sourceItemUuid, { strict: false }) as Item.Implementation | null : null;
+    const activity = areaDocument(region, activityUuid) as Activity | undefined;
+    const item = areaDocument(region, this.sourceItemUuid) as Item.Implementation | undefined;
     return meetsTargetCondition(this.targetCondition, token, { activity: activity ?? undefined, item: item ?? undefined,
       actor: fromActorUuid(this.sourceActorUuid), chosen: this.chosenUuids });
   }
@@ -392,8 +394,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
   /** Applies an effect as dnd5e's apply-effect behaviour does (origin, changes resolved for the target), once per actor. */
   async _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void> {
     const actor = token.actor;
-    const effect = await fromUuid(effectUuid);
     const { behavior, region } = this as unknown as { behavior?: RegionBehavior.Implementation, region?: RegionDocument.Implementation };
+    const effect = areaDocument(region, effectUuid);
     if (!actor || !behavior || !(effect instanceof ActiveEffect) || this._appliedEffects(actor, effectUuid).length) return;
     const data = effect.toObject();
     // @ts-expect-error _id is required on the source
@@ -410,7 +412,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       // @ts-expect-error no dnd5e-types
       data.system.origin = { activity: activityUuid, behavior: behavior.uuid, item: region?.flags.dnd5e?.item };
     } else data.origin = behavior.uuid;
-    const origin = activityUuid ? await fromUuid(activityUuid) : null;
+    const origin = areaDocument(region, activityUuid) ?? null;
     // @ts-expect-error no dnd5e-types
     data.system.changes = await ActiveEffect.implementation.forApplication(data.system.changes, origin, actor);
     if (game.user?.isGM) await actor.createEmbeddedDocuments("ActiveEffect", [data]);
@@ -441,7 +443,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     const tokenUuid = token.uuid;
     if (!activityUuid || !tokenUuid) return;
     // dnd5e 6.1's antimagic status: a magical area does nothing to a creature inside an antimagic area
-    const sourceItem = (fromUuidSync(activityUuid) as { item?: Item.Implementation } | null)?.item;
+    const region = (this as unknown as { region?: RegionDocument.Implementation }).region;
+    const sourceItem = (areaDocument(region, activityUuid) as { item?: Item.Implementation } | undefined)?.item;
     if (itemIsMagical(sourceItem) && token.actor?.statuses.has("antimagic")) return;
     // Another item's activity (a stored spell) at its own level, not the area's cast level
     const ownLevel = sourceItem && sourceItem !== (areaActivity(this) as { item?: Item.Implementation } | undefined)?.item
@@ -451,6 +454,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     // card, one roll, and one question (Careful Spell's creatures chosen among them all)
     await this._batchTrigger(activityUuid, tokenUuid, targetUuids => this._dispatchTrigger({
       activityUuid,
+      regionUuid: region?.uuid ?? undefined,
       targetUuids,
       castLevel: ownLevel,
       sourceActorUuid,
@@ -474,7 +478,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     return batch.done;
   }
 
-  async _dispatchTrigger(triggerData: { activityUuid: string, targetUuids: string[], castLevel: number, sourceActorUuid: string, damageType?: string, choices?: Record<string, ChoiceValue>, templateLocation?: { x: number, y: number } }): Promise<void> {
+  async _dispatchTrigger(triggerData: { activityUuid: string, regionUuid?: string, targetUuids: string[], castLevel: number, sourceActorUuid: string, damageType?: string, choices?: Record<string, ChoiceValue>, templateLocation?: { x: number, y: number } }): Promise<void> {
     const sourceActorUuid = triggerData.sourceActorUuid;
 
     // Run on the source actor's player owner (chat author, speaker, rolls) if one is active, else the GM
@@ -494,6 +498,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
 
   static async _executeTriggerActivity(data: {
     activityUuid: string;
+    regionUuid?: string;
     targetUuids: string[];
     castLevel: number;
     sourceActorUuid: string;
@@ -501,7 +506,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     choices?: Record<string, ChoiceValue>;
     templateLocation?: { x: number, y: number };
   }): Promise<void> {
-    const activity = fromUuidSync(data.activityUuid);
+    const region = data.regionUuid ? fromUuidSync(data.regionUuid, { strict: false }) as RegionDocument.Implementation | null : null;
+    const activity = areaDocument(region, data.activityUuid);
     if (!activity) {
       error(`MidiRegionActivity: activity ${data.activityUuid} not found`);
       return;

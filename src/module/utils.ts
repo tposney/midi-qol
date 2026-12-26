@@ -8305,6 +8305,8 @@ export interface TriggerFacts {
   item?: { name?: string | null, uuid?: string | null, type?: string };
   activity?: { name?: string | null, uuid?: string | null, type?: string };
   actorUuid?: string | null;
+  /** The area of the event a rule used it at: its counts */
+  area?: { counts: Record<string, number> };
 }
 
 export function getActivityDefaultDamageType(workflow: Workflow): string {

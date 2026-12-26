@@ -1,7 +1,7 @@
 import type { Activity } from "../../../globals.js";
 import { MODULE_ID } from "../../../midi-qol.js";
 import { activityEntries, ENTRIES_PATH } from "./homes.js";
-import { fromActorUuid } from "../../utils.js";
+import { evalCondition, fromActorUuid } from "../../utils.js";
 import { preferredActiveGM, updateDocument } from "../../GMAction.js";
 import { computeTargetsFromTemplates, regionShapeOrigin } from "../../activities/activityHelpers.js";
 import { tokenFor } from "../tokenResolver.js";
@@ -11,7 +11,7 @@ import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { branchesOf } from "./branches.js";
 import { activityOf, effectOf } from "./config.js";
 import { crossesArea, pointOf } from "../barrierUses.js";
-import { itemActivity, itemByUuid } from "./activityActions.js";
+import { readUse } from "./activityActions.js";
 import type { Workflow } from "../../Workflow.js";
 import { applyingActivity } from "../effectSource.js";
 
@@ -39,6 +39,8 @@ export interface AreaBehaviour {
   region?: RegionDocument.Implementation;
   /** The activity that placed the area; the region's own flag (dnd5e's) when not given */
   activityUuid?: string;
+  /** The effects given on entry are applied by midi, not dnd5e's behaviour (a target condition; an item its use destroyed) */
+  ownEffects?: boolean;
   sourceActorUuid: string;
   targetCondition: string;
   castLevel?: number;
@@ -62,10 +64,40 @@ function itemOf(activity: Activity): Item.Implementation | undefined {
 const areaActivityOf = (item: Item.Implementation | undefined, ref: unknown, own?: Activity, scope?: string): Activity | undefined => ref === "this" ? own : activityOf(item, ref, scope);
 
 
+const cardItems = new WeakMap<ChatMessage.Implementation, Item.Implementation | undefined>();
+
+/**
+ * An area's item, activity or effect by uuid: the live document, else the copy the card of the use that placed the area
+ * keeps of an item that use destroyed (a consumable's last use), which has the same uuids
+ */
+export function areaDocument(region: RegionDocument.Implementation | null | undefined, uuid: unknown): unknown {
+  if (typeof uuid !== "string" || !uuid) return undefined;
+  const live = fromUuidSync(uuid, { strict: false });
+  if (live) return live;
+  const cardUuid: unknown = foundry.utils.getProperty(region ?? {}, `flags.${MODULE_ID}.card`);
+  const card = typeof cardUuid === "string" && cardUuid ? fromUuidSync(cardUuid, { strict: false }) : null;
+  if (!(card instanceof ChatMessage)) return undefined;
+  // @ts-expect-error no dnd5e-types
+  if (!cardItems.has(card)) cardItems.set(card, card.getAssociatedItem());
+  const item = cardItems.get(card);
+  if (!item) return undefined;
+  if (item.uuid === uuid) return item;
+  // @ts-expect-error no dnd5e-types
+  const activities: Iterable<Activity> = item.system.activities ?? [];
+  return [...activities].find(activity => activity.uuid === uuid) ?? item.effects.find(effect => effect.uuid === uuid);
+}
+
+const warnedAreas = new WeakSet<RegionDocument.Implementation>();
+
 /** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */
 export function areaActivity(area: Pick<AreaBehaviour, "region" | "activityUuid">): Activity | undefined {
   const uuid: unknown = area.activityUuid || foundry.utils.getProperty(area.region ?? {}, "flags.dnd5e.activity");
-  return typeof uuid === "string" && uuid ? (fromUuidSync(uuid, { strict: false }) as Activity | null) ?? undefined : undefined;
+  const activity = areaDocument(area.region, uuid) as Activity | undefined;
+  if (!activity && uuid && area.region && !warnedAreas.has(area.region)) {
+    warnedAreas.add(area.region);
+    console.warn(`midi-qol | area ${area.region.name}: its item or creature is gone, its rules no longer run`);
+  }
+  return activity;
 }
 
 /** Whether the activity's area acts on the creatures in it (its region behaviour is on): its area rules run only then */
@@ -123,10 +155,10 @@ function givenByDnd5e(entry: Entry, item: Item.Implementation | undefined, enter
 }
 
 /** Whether the area needs midi's behaviour for its rules: any that dnd5e's apply-effect behaviour doesn't cover */
-export function areaNeedsRules(activity: Activity, targetCondition: string | undefined): boolean {
+export function areaNeedsRules(activity: Activity, ownEffects: boolean): boolean {
   const found = areaEntries(activity);
   if (!found.length) return false;
-  if (targetCondition) return true;
+  if (ownEffects) return true;
   const entered = new Set(enteredEffects(activity));
   return found.some(f => !givenByDnd5e(f.entry, itemOf(activity), entered));
 }
@@ -193,7 +225,7 @@ export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.I
   const context: EventContext = { actor, activity, item: itemOf(activity), source: actor, target: token, event };
   if (collectEntries(eventId, context).length) await runEvent(eventId, context);
   // An effect given on entry to those the area's condition lets in goes as they leave, said or not
-  if (trigger === "exit" && area.targetCondition) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
+  if (trigger === "exit" && area.ownEffects) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
   return stop;
 }
 
@@ -210,21 +242,20 @@ export async function areaUseAction(run: ActionRun): Promise<boolean> {
   const state = areaOf(run);
   const token = run.context.target;
   if (!state || !token) return false;
-  // `item`: another item's (a cast choice's uuid: Glyph of Warding's stored spell), its activity named, else the first of a type named, else its first
-  const other = itemByUuid(run.action.item);
-  const activity = other
-    ? itemActivity(other, run.action.activity)
-    : areaActivityOf(foundItem(run.found), run.action.activity, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity, run.found.entry.settings);
+  // "this": the rule's own activity, else the one that placed the area
+  const spec = readUse(run, run.found.home === "activity" ? run.found.document as unknown as Activity : run.context.activity);
+  const activity = spec?.activity;
   const uuid = (activity as Named | undefined)?.uuid;
   if (!uuid) {
     console.warn(`midi-qol | entry ${run.found.entry.id}: no activity ${String(run.action.activity)}`);
     return true;
   }
+  if (spec?.condition && !(await evalCondition(spec.condition, run.conditionData, { async: true, errorReturn: false }))) return true;
   // `place: "area"`: the activity's template placed at the area's centre; "target": an activity with an area of its own
   // centred on the creature (a targeted one is used on it in any case)
   const hasArea = !!(activity as { target?: { template?: { type?: string } } }).target?.template?.type;
-  const at = run.action.place === "area" && state.area.region ? regionShapeOrigin(state.area.region)
-    : run.action.place === "target" && hasArea ? pointOf(token) : undefined;
+  const at = spec?.templateAt && state.area.region ? regionShapeOrigin(state.area.region)
+    : spec?.place === "target" && hasArea ? pointOf(token) : undefined;
   await state.area._useActivity(token, uuid, state.turn, at ?? undefined);
   return true;
 }
@@ -240,7 +271,7 @@ export async function areaEffectAction(run: ActionRun): Promise<boolean> {
   if (!effect || !uuid) return false;
   // dnd5e's apply-effect behaviour gives and takes the effects of entry when nothing else limits whom
   const activity = areaActivity(state.area);
-  const dnd5es = !state.area.targetCondition && !!activity && enteredEffects(activity).includes(effect);
+  const dnd5es = !state.area.ownEffects && !!activity && enteredEffects(activity).includes(effect);
   if (dnd5es && ((action.mode === "apply" && run.eventId === AREA_EVENTS.entry && !!plainApply(run.found.entry, action, foundItem(run.found)))
     || (action.mode === "remove" && run.eventId === AREA_EVENTS.exit))) return true;
   if (action.mode === "apply") await state.area._applyEffect(token, uuid);
