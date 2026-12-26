@@ -12,7 +12,7 @@ import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
-import { holderOf, actorEffectEntries, conditionDataFor, entryHolds, targetDataFor, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
+import { holderOf, actorEffectEntries, conditionDataFor, entryHolds, limitAllows, targetDataFor, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
 import { deleteDocuments, unTimedExecuteAsGM, updateDocument } from "../../GMAction.js";
 import { withRuleValues } from "./namedValues.js";
@@ -426,7 +426,7 @@ export async function takeAction(effectRef: ActiveEffect.Implementation | string
   const context: EventContext = { actor: by, source: tokenFor(by) ?? by, ...(target ? { target } : {}),
     event: { effect, ...(options.outcome === undefined ? {} : { outcome: options.outcome }) } };
   const conditionData = conditionDataFor(f, context);
-  if (!await entryHolds(f, conditionData)) return false;
+  if (!limitAllows(f, context) || !await entryHolds(f, conditionData)) return false;
   // `spent`: the action is already charged (the bearer's feature, actionFeatures)
   if (!options.spent && isTracked(by, "action")) await spend(by, "action");
   await takeEntry("action", f, context, conditionData);
