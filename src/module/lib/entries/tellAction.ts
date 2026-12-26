@@ -1,5 +1,5 @@
 import { evalCondition, speakerFor } from "../../utils.js";
-import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { holderOf, registerAction, type ActionResult, type ActionRun } from "./engine.js";
 import { actorsFor } from "./useEvents.js";
 
 /*
@@ -48,7 +48,7 @@ async function tellAction(run: ActionRun): Promise<ActionResult> {
   const label = typeof action.label === "string" ? action.label : typeof found.entry.label === "string" ? found.entry.label : undefined;
   const object = found.home === "object" ? (found.document as { name?: string }).name : undefined;
   await ChatMessage.create({
-    speaker: object ? { alias: object } : speakerFor({ actor: actors[0] ?? found.actor ?? context.actor }),
+    speaker: object ? { alias: object } : speakerFor({ actor: actors[0] ?? holderOf(run) }),
     ...(everyone ? {} : { whisper }),
     content: `${label ? `<p><strong>${escape(label)}</strong></p>` : ""}${text ? `<p>${text}</p>` : ""}${text && shownPage ? "<hr>" : ""}${shownPage}`
   });

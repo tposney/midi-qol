@@ -3,7 +3,7 @@ import { itemIdentifier } from "../effectSource.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, FIELDS_FORM } from "../askOwner.js";
 import { i18n } from "../../../midi-qol.js";
-import { keepRoll, registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { holderOf, keepRoll, registerAction, type ActionResult, type ActionRun } from "./engine.js";
 import { actorsFor } from "./useEvents.js";
 
 /*
@@ -131,7 +131,7 @@ async function restoreAction(run: ActionRun): Promise<ActionResult> {
  * stops (Glyph of Warding's stored spell, cast as the glyph is made). A cantrip spends nothing.
  */
 async function spendSlotAction(run: ActionRun): Promise<void> {
-  const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
+  const actor = (holderOf(run)) as Actor.Implementation | undefined;
   const spell = typeof run.action.item === "string" && run.action.item ? fromUuidSync(run.action.item) : undefined;
   const level = spell instanceof Item ? Number((spell.system as { level?: number }).level) || 0
     : Math.floor(await total(run.action.level, run.conditionData) ?? 0);
@@ -198,7 +198,7 @@ async function rollAction(run: ActionRun): Promise<void> {
   const name = typeof run.action.as === "string" && run.action.as ? run.action.as : "roll";
   const roll = await new Roll(formula, run.conditionData).evaluate();
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
-  const actor = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
+  const actor = (holderOf(run)) as Actor.Implementation | undefined;
   await roll.toMessage({ flavor: label, speaker: ChatMessage.getSpeaker({ actor: actor as never }) });
   keepRoll(run, name, roll.total ?? 0, [roll]);
 }

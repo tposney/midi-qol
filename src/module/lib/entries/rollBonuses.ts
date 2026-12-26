@@ -10,7 +10,7 @@ import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, ruleF
 import { rollEventContexts } from "./useEvents.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
-import { askOffers, offerOption, toggleOn } from "./offers.js";
+import { askOffers, entryActivity, offerOption, toggleOn } from "./offers.js";
 import { hasUsedReaction } from "../../utils.js";
 
 /*
@@ -29,15 +29,7 @@ import { hasUsedReaction } from "../../utils.js";
 const PHASE_OF: Record<string, BonusPhase> = { "roll.preRoll": "preRoll", "roll.preResult": "preResult", "roll.postResult": "postResult" };
 const ROLL_EVENTS = Object.keys(PHASE_OF);
 
-type Activityish = { id?: string, uuid?: string, name?: string, item?: Item.Implementation, uses?: { max?: number | string | null, value?: number } };
-
-/** The activity named by an entry: on the entry's own item (an activity home is its own) */
-function entryActivity(f: FoundEntry): Activityish | undefined {
-  const document = f.document as { item?: Item.Implementation, system?: { activities?: { get(id: string): unknown } }, parent?: unknown };
-  const item = document instanceof Item ? document : (document.item ?? (document.parent instanceof Item ? document.parent : undefined));
-  if (!f.entry.activity) return "item" in document && document.item ? document as Activityish : undefined;
-  return activityOf(item as Item.Implementation | undefined, f.entry.activity, f.entry.settings) as Activityish | undefined;
-}
+type Activityish = NonNullable<ReturnType<typeof entryActivity>>;
 
 /** What taking the entry costs: its activity's uses, else its item's (an entry on an item without an activity: the item's) */
 function costOf(activity: Activityish | undefined, item: Item.Implementation | undefined): BonusCost | undefined {

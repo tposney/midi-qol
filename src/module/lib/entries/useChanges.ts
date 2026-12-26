@@ -9,7 +9,7 @@ import { effectOf, entryItem, settingRef } from "./config.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
-import { dependedOn, conditionDataFor, keepRoll, registerAction, runActions, type ActionRun } from "./engine.js";
+import { dependedOn, holderOf, conditionDataFor, keepRoll, registerAction, runActions, type ActionRun } from "./engine.js";
 import type { Workflow } from "../../Workflow.js";
 import type { FoundEntry } from "./types.js";
 import type { EntryAction } from "./types.js";
@@ -211,7 +211,7 @@ async function changeAction(run: ActionRun) {
 /** The item holding the entry (an effect's: the item it came from) */
 /** The creatures on the scene of the entry's actor */
 function sceneActors(run: ActionRun): Actor.Implementation[] {
-  const actor = run.found.actor ?? run.context.actor;
+  const actor = holderOf(run);
   const scene = tokenFor(actor)?.parent ?? canvas?.scene;
   const actors = new Set<Actor.Implementation>();
   for (const token of scene?.tokens ?? []) if (token.actor) actors.add(token.actor);
@@ -340,7 +340,7 @@ async function filterNumber(value: unknown, run: ActionRun): Promise<number | un
  */
 async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec: EffectFilter & { maxLevel?: unknown }) {
   const filter: EffectFilter = { ...spec, maxLevel: await filterNumber(spec.maxLevel, run) };
-  const user = run.found.actor ?? run.context.actor;
+  const user = holderOf(run);
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const ended: ActiveEffect.Implementation[] = [];
   for (const effect of actor.effects.contents) {
@@ -498,7 +498,7 @@ async function tableAction(run: ActionRun) {
   // Whom its card speaks as: `speaker` (a creature word), else the rule's creature
   const speaker = typeof run.action.speaker === "string" ? actorsFor(run.action.speaker, run, "self")[0] : undefined;
   const declaration = { id: run.found.entry.id, ...fields, ...(typeof uuid === "string" ? { table: uuid } : {}) } as TableDeclaration;
-  const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name, actor: speaker ?? run.found.actor ?? run.context.actor ?? undefined });
+  const drawn = await rollTable(declaration, { workflow: run.context.workflow, rollData: run.conditionData, name: (run.found.document as { name?: string }).name, actor: speaker ?? holderOf(run) ?? undefined });
   // Its total, for the later actions (rows of our own run by the roll of a book's table drawn for its text)
   if (drawn && typeof run.action.as === "string" && run.action.as) keepRoll(run, run.action.as, drawn.total);
   if (!drawn?.do?.length) return;

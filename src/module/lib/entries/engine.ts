@@ -104,6 +104,9 @@ export function chosenOr(run: ActionRun, value: unknown): unknown {
   return typeof value === "string" && value.startsWith("@choices.") ? foundry.utils.getProperty(run.conditionData, value.slice(1)) : value;
 }
 
+/** The rule's holder ("self"): the creature the rule was found on, else the event's actor */
+export const holderOf = (run: Pick<ActionRun, "found" | "context">) => run.found.actor ?? run.context.actor;
+
 export interface ActionRun {
   /** The event the entry runs at */
   eventId: string;
@@ -540,7 +543,7 @@ const listens = (entry: Entry, eventId: string) => [entry.on].flat().includes(ev
 
 /**
  * An effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
- * the effect as it was. Conditions, limits and offers as any event.
+ * the effect as it was. Conditions, limits and costs as any event; never asked.
  */
 export async function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event: Record<string, unknown> = {}): Promise<EntryRunResult[]> {
   // What happens to the effect happens to its bearer: the target
@@ -549,7 +552,8 @@ export async function runEffectEvent(eventId: string, effect: ActiveEffect.Imple
   const results: EntryRunResult[] = [];
   for (const f of effectEntries(effect, actor).filter(f => listens(f.entry, eventId))) {
     const conditionData = conditionDataFor(f, context);
-    if (!await entryHolds(f, conditionData)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
+    const refused = await refusal(f, context, conditionData);
+    if (refused) { noteCheck(eventId, f, refused, undefined, refused === "condition" ? conditionData : undefined); continue; }
     const result = await takeEntry(eventId, f, context, conditionData);
     noteCheck(eventId, f, "ran", result.actions, conditionData);
     results.push(result);
@@ -972,6 +976,17 @@ export function actorToggleEntries(actor: Actor.Implementation): FoundEntry[] {
 export async function entryHolds(f: FoundEntry, conditionData: Record<string, unknown>): Promise<boolean> {
   const filter = f.who.is === "near" ? f.who.filter : undefined;
   return await holds(filter, conditionData) && await holds(f.entry.if, conditionData);
+}
+
+/**
+ * Why a rule can't be taken now: its condition fails or its choice has nothing to offer, its limit is spent, its cost
+ * can't be paid (`free`: paid for already, a kept choice or one chosen at casting: only its condition); undefined: it can
+ */
+async function refusal(f: FoundEntry, context: EventContext, conditionData: Record<string, unknown>, free = false): Promise<"condition" | "limit" | "cost" | undefined> {
+  if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) return "condition";
+  if (free) return undefined;
+  if (!limitAllows(f, context)) return "limit";
+  return await canPay(f) ? undefined : "cost";
 }
 
 /** Rules that come from code changed (a rule, an overlay or a reader registered or removed): loaded creatures are registered again */
@@ -1654,9 +1669,8 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     // A reaction offer is asked as `ask` and costs the reaction: not offered once it is used
     if (offer === "reaction" && (!f.actor || hasUsedReaction(f.actor))) continue;
     const conditionData = conditionDataFor(f, context);
-    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) { noteCheck(eventId, f, "condition", undefined, conditionData); continue; }
-    if (!kept && !prepaid && !limitAllows(f, context)) { noteCheck(eventId, f, "limit"); continue; }
-    if (!kept && !prepaid && !await canPay(f)) { noteCheck(eventId, f, "cost"); continue; }
+    const refused = await refusal(f, context, conditionData, !!kept || prepaid);
+    if (refused) { noteCheck(eventId, f, refused, undefined, refused === "condition" ? conditionData : undefined); continue; }
     candidates.push({ found: f, conditionData, entry: f.entry, ask, ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
   }
   const results: EntryRunResult[] = [];
@@ -1744,8 +1758,7 @@ export async function offerableEntries(eventId: string, context: EventContext, r
     if (f.actor && f.actor !== context.actor) continue;
     const conditionData = conditionDataFor(f, context);
     if (f.entry.group && !f.entry.stacks && groupRoom(await groupLimits([{ entry: f.entry, conditionData }]), context)(f.entry.group) <= 0) continue;
-    if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) continue;
-    if (!limitAllows(f, context) || !await canPay(f)) continue;
+    if (await refusal(f, context, conditionData)) continue;
     list.push({ found: f, conditionData });
   }
   return list;
@@ -1779,11 +1792,10 @@ export async function castingOffers(context: EventContext): Promise<CastingOffer
       if (f.entry.offer !== "casting" || seen.has(castingKey(f)) || (f.actor && f.actor !== actor)) continue;
       seen.add(castingKey(f));
       const conditionData = conditionDataFor(f, context);
-      if (!await entryHolds(f, conditionData)) continue;
-      if (!limitAllows(f, context)) continue;
-      // A choice kept from earlier this turn runs by itself
-      if (f.entry.choose && keptChoice(f, context)) continue;
-      list.push({ key: castingKey(f), found: f, conditionData, allowed: await canPay(f) });
+      // Offered though it can't be paid for (shown, not allowed); a choice kept from earlier this turn runs by itself
+      const refused = await refusal(f, context, conditionData);
+      if ((refused && refused !== "cost") || (f.entry.choose && keptChoice(f, context))) continue;
+      list.push({ key: castingKey(f), found: f, conditionData, allowed: !refused });
     }
   }
   const limits = await groupLimits(list.map(o => ({ entry: o.found.entry, conditionData: o.conditionData })));

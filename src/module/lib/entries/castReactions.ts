@@ -2,7 +2,7 @@ import { tokenFor } from "../tokenResolver.js";
 import { actorsFor } from "./useEvents.js";
 import { Workflow } from "../../Workflow.js";
 import { registerMidiQuery, queryUser } from "../midiQueries.js";
-import { registerAction, type ActionRun } from "./engine.js";
+import { holderOf, registerAction, type ActionRun } from "./engine.js";
 
 /*
  * Reacting to a spell being cast (Counterspell):
@@ -70,7 +70,7 @@ function failsFor(run: ActionRun, forSpec: string | string[] | undefined): strin
   const uuids = new Set<string>();
   for (const which of [forSpec].flat()) {
     // The bearer's token on the use's scene (any scene, not only the viewed one)
-    const self = (run.found.actor ?? run.context.actor) as Actor.Implementation | undefined;
+    const self = (holderOf(run)) as Actor.Implementation | undefined;
     const useToken = run.context.workflow?.token as Token.Implementation | TokenDocument.Implementation | undefined;
     const scene = (useToken instanceof TokenDocument ? useToken.parent : useToken?.document?.parent) ?? undefined;
     const tokens = which === "self" ? [self ? tokenFor(self, { scene }) : undefined].filter((t): t is TokenDocument.Implementation => !!t)

@@ -5,9 +5,9 @@ import { forcedMovement, type Point } from "../../services/forcedMovement/servic
 import { isForcedAction } from "../../services/economy/movement.js";
 import { insideOf, partlyInside, placeBeside, placeInside, placeOutside } from "../../services/genericActions/carried.js";
 import { spacesEntered, type Rect } from "../spaceEntry.js";
-import { collectEntries, eventSource, keepRoll, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { holderOf, collectEntries, eventSource, keepRoll, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 import type { FoundEntry } from "./types.js";
-import { actorsFor, olderWord } from "./useEvents.js";
+import { actorsFor, olderWord, tokensFor } from "./useEvents.js";
 import { effectSourceActor } from "../effectSource.js";
 
 /*
@@ -117,7 +117,7 @@ function moveSubjects(run: ActionRun): TokenDocument.Implementation[] {
   const { context, found } = run;
   const to = typeof run.action.to === "string" ? run.action.to : "target";
   if (to === "self") {
-    const bearer = found.actor ?? context.actor;
+    const bearer = holderOf(run);
     const token = tokenFor(bearer, { near: context.target ?? null });
     return token ? [token] : [];
   }
@@ -127,7 +127,7 @@ function moveSubjects(run: ActionRun): TokenDocument.Implementation[] {
   if (context.target && (to === "target" || typeof run.action.to !== "string")) return [context.target];
   // Named: the creatures the word names, by their tokens beside the mover
   if (typeof run.action.to === "string")
-    return actorsFor(to, run, "target").map(actor => tokenFor(actor, { near: context.target ?? null })).filter((t): t is TokenDocument.Implementation => !!t);
+    return tokensFor(to, run, "target", context.target);
   const workflow = context.workflow;
   if (!workflow) return [];
   if (workflow.activity?.attack) return documentsOf(workflow.hitTargets as TokenSet);
@@ -149,7 +149,7 @@ function areaCentre(run: ActionRun): Point | undefined {
 function moveSource(run: ActionRun, from: unknown): TokenDocument.Implementation | Point | undefined {
   if (from === "area") return areaCentre(run);
   const near = { near: run.context.target ?? null };
-  const holder = () => tokenFor(run.found.actor ?? run.context.actor, near) ?? undefined;
+  const holder = () => tokenFor(holderOf(run), near) ?? undefined;
   if (from === "self") return holder();
   // No `from` (or a word of an older vocabulary): the use's user, else the rule's holder
   if (typeof from !== "string" || olderWord(run.found.entry.id, from)) {
@@ -240,7 +240,7 @@ async function opportunityAttackAction(run: ActionRun) {
   const source = eventSource(run.context);
   // The source (the mover, the attacker), else a near entry's creature (Sentinel: the one that disengaged), else the target
   const creature = (source instanceof TokenDocument ? source as TokenDocument.Implementation : undefined) ?? run.found.near?.token ?? run.context.target;
-  const bearer = tokenFor(run.found.actor ?? run.context.actor, { scene: creature?.parent ?? null, near: creature ?? null });
+  const bearer = tokenFor(holderOf(run), { scene: creature?.parent ?? null, near: creature ?? null });
   if (!creature?.uuid || !bearer) return { success: false };
   return { success: (await offerOpportunity(bearer, creature, run.eventId)).taken };
 }

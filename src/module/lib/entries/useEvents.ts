@@ -23,12 +23,12 @@ import type { EntryAction } from "./types.js";
 import { raiseDealsDamage } from "./bearerEvents.js";
 import { onFact } from "../../api/contracts.js";
 import type { DamageApplied } from "../worldFacts.js";
-import { entryActivity } from "./activityActions.js";
+import { activityByRef } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
 
-import { dependedOn, chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { dependedOn, holderOf, chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 import { effectSourceActor } from "../effectSource.js";
 
 /*
@@ -303,7 +303,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
   const { context, found } = run;
   const which = typeof spec === "string" ? spec : fallback;
   switch (which) {
-    case "self": return [found.actor ?? context.actor];
+    case "self": return [holderOf(run)];
     case "source": {
       const source = eventSource(context);
       const actor = source instanceof Actor ? source : source?.actor;
@@ -312,7 +312,7 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
     }
     // The creatures inside the entry's creature (swallowed, engulfed: genericActions/carried.ts)
     case "inside": {
-      const token = tokenFor(found.actor ?? context.actor);
+      const token = tokenFor(holderOf(run));
       return token ? insideOf(token).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];
     }
     // Whoever holds what the entry's thing depends on (the caster concentrating on it, carrying its summon effect)
@@ -350,6 +350,11 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
       return [];
     }
   }
+}
+
+/** Their tokens, each the one nearest `near` (a creature with several) */
+export function tokensFor(spec: unknown, run: ActionRun, fallback: "self" | "target", near: TokenDocument.Implementation | null | undefined): TokenDocument.Implementation[] {
+  return actorsFor(spec, run, fallback).map(actor => tokenFor(actor, { near: near ?? null })).filter((token): token is TokenDocument.Implementation => !!token);
 }
 
 /** A use's damage: the event's target, else (undefined) every creature the use's damage reaches; "target" with no one target is nobody */
@@ -448,7 +453,7 @@ async function damageNow(run: ActionRun, formula: string, actor: Actor.Implement
 
 /** The damage parts of the rule's activity (Menacing Attack's superiority die), with its roll data filled in */
 function activityDamage(run: ActionRun): { formula: string, damageType?: string }[] {
-  const activity = run.found.entry.activity ? entryActivity(run.found, run.found.entry.activity) : undefined;
+  const activity = run.found.entry.activity ? activityByRef(run.found, run.found.entry.activity) : undefined;
   const parts = (activity as { damage?: { parts?: { formula?: string, types?: Set<string> }[] } } | undefined)?.damage?.parts ?? [];
   if (!parts.length) console.warn(`midi-qol | entry ${run.found.entry.id}: damage "activity" but its activity ${run.found.entry.activity ?? "(none)"} has no damage`);
   const rollData = activity?.getRollData() ?? {};

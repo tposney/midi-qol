@@ -6,7 +6,7 @@ import type { Workflow } from "../../Workflow.js";
 import { applyTokenDamage, checkActivityRange } from "../../utils.js";
 import { configSettings } from "../../settings.js";
 import { getDistance } from "../../services/distance/service.js";
-import { changeCreatureCount, chosenOr, entryState, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
+import { holderOf, changeCreatureCount, chosenOr, entryState, registerAction, runEvent, setEntryState, type ActionRun } from "./engine.js";
 import { addTargetDamageChange, targetContext } from "./useEvents.js";
 import { areaCounts, setAreaCounts, stateAreas } from "./areaEvents.js";
 import { effectSourceActor } from "../effectSource.js";
@@ -179,7 +179,7 @@ async function counterAction(run: ActionRun): Promise<{ success: boolean }> {
       await setEntryState(effect, found.entry.id, state);
     }
   } else {
-    const actor = found.actor ?? context.actor;
+    const actor = holderOf(run);
     if (actor) value = await changeCreatureCount(actor, context, name, action.per, change);
   }
   if (value === undefined) return { success: false };

@@ -3,7 +3,7 @@ import { register } from "../../api/services.js";
 import type { ResponseCandidate, ResponseQuery } from "../../services/responses/service.js";
 import { usableNow } from "../usableNow.js";
 import { Workflow } from "../../Workflow.js";
-import { collectEntries, holds, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { holderOf, collectEntries, holds, registerAction, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
 
 /*
  * What a creature's reaction prompt offers, changed by its rules. While the prompt is made, for every trigger (an
@@ -66,7 +66,7 @@ async function reactionOffersAction(run: ActionRun) {
   candidates = kept;
   let added = 0;
   if (given(action.add)) {
-    const actor = run.found.actor ?? run.context.actor;
+    const actor = holderOf(run);
     const offered = new Set(candidates.map(c => c.activityUuid).filter(Boolean));
     for (const item of actor.items) {
       const activities = (item.system as { activities?: Iterable<ActivityLike> }).activities ?? [];

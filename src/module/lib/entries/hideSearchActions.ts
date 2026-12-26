@@ -1,8 +1,8 @@
 import { resolveSearch } from "../../services/genericActions/search.js";
 import { runGenericAction, searchSkills } from "../../services/genericActions/registry.js";
-import { actorsFor } from "./useEvents.js";
+import { actorsFor, tokensFor } from "./useEvents.js";
 import { tokenFor } from "../tokenResolver.js";
-import { registerAction, registerEvent, type ActionResult, type ActionRun } from "./engine.js";
+import { holderOf, registerAction, registerEvent, type ActionResult, type ActionRun } from "./engine.js";
 
 /*
  * Generic actions in rules.
@@ -35,9 +35,9 @@ async function actAction(run: ActionRun): Promise<ActionResult> {
   const id = String(run.action.action ?? "");
   // The use that carries this very action out (the creature's own item, used by the action's provider): the action is under way
   if (!id || run.context.workflow?.workflowOptions.genericAction === id) return { success: !!id };
-  const subject = tokenFor(run.found.actor ?? run.context.actor, { near: run.context.target ?? undefined });
+  const subject = tokenFor(holderOf(run), { near: run.context.target ?? undefined });
   if (!subject) return { success: false };
-  const onto = typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near: subject })).find(token => !!token) : undefined;
+  const onto = typeof run.action.to === "string" ? tokensFor(run.action.to, run, "target", subject)[0] : undefined;
   if (typeof run.action.to === "string" && !onto) return { success: false };
   const { done, reason } = await runGenericAction(id, subject, onto, { paid: true });
   if (!done && reason) ui.notifications?.warn(reason);

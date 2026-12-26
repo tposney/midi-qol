@@ -10,7 +10,7 @@ import { dealNow, isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
 import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRollAction } from "./activityActions.js";
 import { addOriginFacts } from "./conditionData.js";
-import { registerAction, registerEffectEntryReader, registerEvent, ruleFormula, type ActionRun } from "./engine.js";
+import { holderOf, registerAction, registerEffectEntryReader, registerEvent, ruleFormula, type ActionRun } from "./engine.js";
 import type { Entry, EntryAction } from "./types.js";
 import { onceAtUsePass } from "../../steps/usePoints.js";
 import { applyingActivity, effectSourceActor } from "../effectSource.js";
@@ -273,7 +273,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
 const tickAction = (kind: TickKind) => async ({ action, found, context, conditionData }: ActionRun): Promise<{ success?: boolean } | void> => {
   const effect = found.document;
   if (!(effect instanceof ActiveEffect)) return;
-  const actor = found.actor ?? context.actor;
+  const actor = holderOf({ found, context });
   // A rule's tick reads the rule's data; a converted OverTime spec its own (its apply and remove conditions too)
   const converted = kind === "save" && !!action.tick && typeof action.tick === "object";
   const rollData = converted ? rollDataFor(actor, effect) : conditionData;
@@ -357,7 +357,7 @@ async function count({ action, found, context }: ActionRun): Promise<void> {
 async function actionSave({ action, found, context, eventId }: ActionRun): Promise<void> {
   const effect = found.document;
   if (!(effect instanceof ActiveEffect)) return;
-  const actor = found.actor ?? context.actor;
+  const actor = holderOf({ found, context });
   const details = action.details as OvertimeDetails & { multiplyByStacks: boolean };
   const isActionSave = eventId === ACTION_ROLL;
   const startTurn = eventId === "turnStart" || isActionSave;
@@ -427,7 +427,7 @@ async function activityUse(run: ActionRun): Promise<{ success?: boolean } | void
   if (isActivityRef(action) && !isUseEvent(eventId) && eventId !== "use.completed") return activityRollAction(run);
   const effect = found.document;
   if (!(effect instanceof ActiveEffect) || (eventId !== "turnStart" && eventId !== "turnEnd")) return;
-  await doActivityOverTimeEffect(found.actor ?? context.actor, effect, eventId === "turnStart", { onlyChange: String(action.overtime ?? "") });
+  await doActivityOverTimeEffect(holderOf(run), effect, eventId === "turnStart", { onlyChange: String(action.overtime ?? "") });
 }
 
 export function registerOvertimeEntries() {

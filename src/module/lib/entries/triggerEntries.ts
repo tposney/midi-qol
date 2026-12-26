@@ -2,10 +2,10 @@ import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import type { UseSpec } from "../chain.js";
 import { eventArea, isActivityRef, readUse, useResult } from "./activityActions.js";
-import { collectEntries, readFromOtherForm, targetDataFor, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
+import { holderOf, collectEntries, readFromOtherForm, targetDataFor, registerActivityEntryReader, runActions, runEvent, type ActionResult, type ActionRun } from "./engine.js";
 import type { Entry } from "./types.js";
 import { branchFor } from "./branches.js";
-import { actorsFor, quietUseContext, useContext } from "./useEvents.js";
+import { actorsFor, quietUseContext, useContext, tokensFor } from "./useEvents.js";
 import { tokenFor } from "../tokenResolver.js";
 
 /*
@@ -56,7 +56,7 @@ export async function useActivityAction(run: ActionRun): Promise<ActionResult> {
   if (!readFromOtherForm(run.found.entry)) spec.data = first => first && !target ? targetDataFor(run, first) : run.conditionData;
   if (spec.to === "target") spec.targetUuids = target?.uuid ? [target.uuid] : actorsFor("target", run, "self").map(() => "");
   else if (spec.to === "area") spec.targetUuids = uuids(eventArea(run)?.tokens ?? []);
-  else if (!TRIGGER_TO.has(spec.to) && !(spec.to === "self" && (run.found.actor ?? run.context.actor) === workflow.actor)) spec.targetUuids = uuids(actorsFor(spec.to, run, "self").map(actor => tokenFor(actor, { near: target ?? null })));
+  else if (!TRIGGER_TO.has(spec.to) && !(spec.to === "self" && (holderOf(run)) === workflow.actor)) spec.targetUuids = uuids(tokensFor(spec.to, run, "self", target));
   if (spec.to === "near" && target?.uuid) spec.anchor = target.uuid;
   if (run.eventId === "use.completed") return useResult(await workflow.triggerActivity(spec));
   const list = queued.get(workflow) ?? [];

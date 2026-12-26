@@ -12,13 +12,13 @@ import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
 import { onTurnEvent } from "../turnEvents.js";
-import { actorEffectEntries, conditionDataFor, entryHolds, targetDataFor, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
+import { holderOf, actorEffectEntries, conditionDataFor, entryHolds, targetDataFor, registerAction, registerEvent, takeEntry, type ActionResult, type ActionRun, type EventContext } from "./engine.js";
 import { areaSnapshot, type AreaSnapshot } from "./areaEvents.js";
 import { deleteDocuments, updateDocument } from "../../GMAction.js";
 import { withRuleValues } from "./namedValues.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf, entryItem } from "./config.js";
-import { actorsFor, withActivityModifiers } from "./useEvents.js";
+import { actorsFor, withActivityModifiers, tokensFor } from "./useEvents.js";
 import { randomFreeSpot } from "../../services/genericActions/carried.js";
 import { nearTargets, type NearDisposition, type UseSpec } from "../chain.js";
 import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote } from "./rollNotes.js";
@@ -71,7 +71,7 @@ export function actionItem(f: FoundEntry, item: unknown): Item.Implementation | 
 }
 
 /** An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item (actionItem) */
-export function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined {
+export function activityByRef(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined {
   const id = ref;
   // "this": the rule's own activity, or the one whose use applied its effect
   if (id === "this" && !itemIdentifier) {
@@ -104,14 +104,14 @@ export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: 
   const home = entryItem(f);
   const other = a.item ? actionItem(f, a.item) : undefined;
   const activity = a.item ? other && itemActivity(other, ref)
-    : !ref || ref === "this" ? own ?? entryActivity(f, "this")
+    : !ref || ref === "this" ? own ?? activityByRef(f, "this")
     // The use's own copy of the item (scaled as it was used) before the stored one
     : activityOf(used && home?.id === used.id ? used : home, ref, f.entry.settings) ?? activityOf(used, ref)
       ?? (ref.includes(".") ? fromUuidSync(ref, { strict: false }) as Activity | null ?? undefined : undefined);
   if (!activity) return undefined;
   const near = a.near && typeof a.near === "object" ? a.near as Record<string, unknown> : undefined;
   // "self" is the rule's holder, as everywhere: near is its allies and enemies; the use's own token when its user holds the rule
-  const holder = f.actor ?? run.context.actor;
+  const holder = holderOf(run);
   const workflow = run.context.workflow;
   const side = (holder === workflow?.actor ? workflow?.token?.document : undefined) ?? tokenFor(holder, { near: run.context.target ?? null });
   // `place: "random"`: a summon's creatures on a random unoccupied space within `within` feet of the holder
@@ -181,7 +181,7 @@ function subjectsOf(run: ActionRun): TokenDocument.Implementation[] {
     if (workflow.activity?.attack) return hit;
     return documents(workflow.targets);
   }
-  const bearer = found.actor ?? context.actor;
+  const bearer = holderOf(run);
   const token = tokenFor(bearer);
   return token ? [token] : [];
 }
@@ -209,13 +209,13 @@ export async function activityRollAction(run: ActionRun): Promise<ActionResult> 
   // "area": the creatures in the event's area, the use's cover measured from its centre and its counts as @trigger.area;
   // "near": those around the bearer, or (`of: "target"`, with it under `withTarget`) around the event's target
   const area = spec.to === "area" ? eventArea(run) : undefined;
-  const bearer = tokenFor(run.found.actor ?? run.context.actor);
+  const bearer = tokenFor(holderOf(run));
   const beside = run.context.target ?? bearer ?? null;
   const ofTarget = spec.near?.of === "target";
   if (spec.near && !ofTarget) spec.near.withTarget = false;
   const anchor = spec.to !== "near" ? undefined : ofTarget ? run.context.target ?? run.context.workflow?.targets.documents[0] : bearer;
   const subjects = area ? area.tokens : spec.to === "near" ? []
-    : spec.to ? actorsFor(spec.to, run, "target").map(actor => tokenFor(actor, { near: beside })).filter((t): t is TokenDocument.Implementation => !!t)
+    : spec.to ? tokensFor(spec.to, run, "target", beside)
     : subjectsOf(run);
   const used = await useBySpec(spec.activity, spec, {
     usage: { midiOptions: {
@@ -481,9 +481,9 @@ export function eventArea(run: ActionRun): AreaSnapshot | undefined {
  * of the two
  */
 async function showAction(run: ActionRun): Promise<void> {
-  const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
+  const near = run.context.target ?? tokenFor(holderOf(run)) ?? null;
   const tokens = typeof run.action.to === "string"
-    ? actorsFor(run.action.to, run, "target").map(actor => tokenFor(actor, { near })).filter((t): t is TokenDocument.Implementation => !!t)
+    ? tokensFor(run.action.to, run, "target", near)
     : subjectsOf(run);
   for (const token of tokens) {
     const hidden = run.action.hidden === "toggle" ? !token.hidden : run.action.hidden !== false;
@@ -520,8 +520,8 @@ async function updateAction(run: ActionRun): Promise<void> {
     return;
   }
   if (typeof path !== "string" || !path || (run.action.document === "item" && !item)) return;
-  const near = run.context.target ?? tokenFor(run.found.actor ?? run.context.actor) ?? null;
-  const actors = item ? [item.actor ?? run.found.actor ?? run.context.actor].filter((a): a is Actor.Implementation => !!a)
+  const near = run.context.target ?? tokenFor(holderOf(run)) ?? null;
+  const actors = item ? [item.actor ?? holderOf(run)].filter((a): a is Actor.Implementation => !!a)
     : typeof run.action.to === "string" ? actorsFor(run.action.to, run, "target")
     : subjectsOf(run).map(token => token.actor).filter((a): a is Actor.Implementation => !!a);
   for (const actor of actors) {

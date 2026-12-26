@@ -1,6 +1,6 @@
 import { grantAttacks } from "../../services/economy/cost.js";
 import { budget, spend, type BudgetKindId } from "../../services/economy/ledger.js";
-import { registerAction, type ActionResult, type ActionRun } from "./engine.js";
+import { holderOf, registerAction, type ActionResult, type ActionRun } from "./engine.js";
 import { actorsFor } from "./useEvents.js";
 
 /*
@@ -28,7 +28,7 @@ async function count(value: unknown, run: ActionRun): Promise<number> {
 /** `{ type: "grantAttacks", count, filter?, kind?, spends? }`: `count` more attacks (`filter`: weapon, unarmed or light) in the bearer's action, bonus action or reaction (`kind`; default the use's), optionally spending another (`spends`) */
 async function grantAttacksAction(run: ActionRun) {
   const spec = run.action as { count?: unknown, filter?: string, kind?: string, spends?: string };
-  const actor = run.found.actor ?? run.context.actor;
+  const actor = holderOf(run);
   const n = await count(spec.count ?? 1, run);
   if (!actor || !(n > 0)) return { success: false };
   const kind = KINDS.includes(spec.kind as BudgetKindId) ? spec.kind as BudgetKindId : useKind(run);

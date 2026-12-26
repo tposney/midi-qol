@@ -465,74 +465,22 @@ async function applyOverlayDataNow(item: Item.Implementation): Promise<boolean> 
   return true;
 }
 
-/** The overlay applied write by write: markers deleted (their parts with them, by dnd5e) before a new one is made */
+/**
+ * Another overlay's marker (an overlay since replaced or moved to another pack), or no overlay fits the item any more
+ * (one since narrowed to other activities, or gone): those markers are deleted, what they added with them (by dnd5e,
+ * after the delete resolves), then the overlay that fits is applied as any other
+ */
 async function applyOverlayDataUnbatched(item: Item.Implementation): Promise<boolean> {
-  if (!(item.parent instanceof Actor)) return false;
-  const markers = item.effects.contents.filter(e => typeof e.getFlag(MODULE_ID, "overlayPart") === "object");
   // Overlays off for the item, or it has since got other automation: its marker stays, suppressed (overlayMarkerOff)
-  if (!overlayStands(item)) return false;
+  if (!(item.parent instanceof Actor) || !overlayStands(item)) return false;
   const found = overlayFor(item);
-  // No overlay fits the item any more (one since narrowed to other activities, or gone): its marker goes, with what it added
-  if (!found) {
-    if (!markers.length) return false;
-    // dnd5e deletes the marker's dependents (what it added) after the delete resolves
-    await item.deleteEmbeddedDocuments("ActiveEffect", markers.map(e => e.id!));
-    const partsLeft = () => item.effects.some(e => (e.getFlag(MODULE_ID, "overlayPart") as unknown) === true);
-    for (let i = 0; i < 40 && partsLeft(); i++) await new Promise(resolve => setTimeout(resolve, 50));
-    return true;
-  }
-  const version = versionOf(found.item);
-  const isFound = (e: ActiveEffect.Implementation) => (e.getFlag(MODULE_ID, "overlayPart") as OverlayMarker | undefined)?.overlay === found.item.uuid;
-  // Another overlay's marker (an overlay since replaced or moved to another pack): gone, with what it added
-  const stale = markers.filter(e => !isFound(e)).map(e => e.id!);
-  if (stale.length) {
-    await item.deleteEmbeddedDocuments("ActiveEffect", stale);
-    for (let i = 0; i < 40 && item.effects.some(e => (e.getFlag(MODULE_ID, "overlayPart") as unknown) === true && stale.includes(String(e.getFlag("dnd5e", "dependentOn")))); i++)
-      await new Promise(resolve => setTimeout(resolve, 50));
-  }
-  const current = markers.find(isFound);
-  if (current && (current.getFlag(MODULE_ID, "overlayPart") as OverlayMarker).version === version) return false;
-  if (current) {
-    // dnd5e deletes the marker's dependents after the delete resolves: what the old version added must be gone before
-    // the new version's parts are worked out (they would be found present, then go)
-    type Part = { flags?: unknown };
-    const partsLeft = () => item.effects.some(e => (e.getFlag(MODULE_ID, "overlayPart") as unknown) === true)
-      || [...((item.system as { activities?: Iterable<Part> }).activities ?? [])].some(a => isOverlayPart(a.flags) && (a.flags as Record<string, { overlayPart?: unknown }>)[MODULE_ID]?.overlayPart === true);
-    await current.delete();
-    for (let i = 0; i < 40 && partsLeft(); i++) await new Promise(resolve => setTimeout(resolve, 50));
-    if (partsLeft()) {
-      const ids = item.effects.filter(e => (e.getFlag(MODULE_ID, "overlayPart") as unknown) === true).map(e => e.id!);
-      if (ids.length) await item.deleteEmbeddedDocuments("ActiveEffect", ids);
-    }
-  }
-  const { effects, activities } = missingParts(found.item, item);
-  const changes = (found.item.getFlag(MODULE_ID, "overlay")?.changes ?? []).filter(c => typeof c?.key === "string");
-  // What it takes away: its activities hidden by the marker's changes, its effects suppressed while the marker names them
-  const removed = partsToRemove(item, removalsOf(found.item.getFlag(MODULE_ID, "overlay")));
-  if (!effects.length && !activities.length && !changes.length && !removed.activities.length && !removed.effects.length) return false;
-  const hides = removed.activities.map(id => ({ key: `system.activities.${id}.visibility.level.min`, value: REMOVED_ACTIVITY_LEVEL, type: "override" }));
-  const [marker] = await item.createEmbeddedDocuments("ActiveEffect", [{
-    name: found.item.name ?? "midi overlay", img: found.item.img ?? "icons/svg/aura.svg", type: "enchantment", transfer: true,
-    system: { changes: [...changes, ...hides].map(c => ({ key: c.key, value: String(c.value), type: c.type ?? "override", priority: 50 })) },
-    flags: { [MODULE_ID]: { overlayPart: { overlay: found.item.uuid, version, ...(removed.activities.length || removed.effects.length ? { removed } : {}) } } }
-  } as unknown as ActiveEffect.CreateData]);
-  if (!marker?.id) return false;
-  // By id, as dnd5e's riders name their enchantment: dnd5e's dependentOrigin looks it up among the item's effects, so
-  // a marker that doesn't act (suppressed, disabled) suppresses what it added; deleting it deletes them (the dependents registry resolves the id)
-  const part = { [`flags.${MODULE_ID}.overlayPart`]: true, "flags.dnd5e.dependentOn": marker.id };
-  if (effects.length) {
-    await item.createEmbeddedDocuments("ActiveEffect", effects.map(e => foundry.utils.mergeObject(e.toObject(), foundry.utils.expandObject(part))) as ActiveEffect.CreateData[], { keepId: true });
-  }
-  if (activities.length) {
-    const update: Record<string, unknown> = {};
-    // Without its entries: the overlay's rule gives them to the activity (by type and name), or they would run twice
-    for (const activity of activities) {
-      const data = foundry.utils.mergeObject(activity.toObject(), foundry.utils.expandObject(part));
-      delete ((data as { flags?: Record<string, Record<string, unknown> | undefined> }).flags?.[MODULE_ID] ?? {}).entries;
-      update[`system.activities.${(activity as unknown as { id: string }).id}`] = data;
-    }
-    await item.update(update);
-  }
+  const stale = item.effects.contents.filter(e => !!markerOf(e) && markerOf(e)?.overlay !== found?.item.uuid).map(e => e.id!);
+  if (!stale.length) return false;
+  await item.deleteEmbeddedDocuments("ActiveEffect", stale);
+  const partsLeft = () => item.effects.some(e => isAddedPart(e.flags) && stale.includes(String(e.getFlag("dnd5e", "dependentOn"))));
+  for (let i = 0; i < 40 && partsLeft(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+  const writes = overlayWrites(item);
+  if (writes !== "unbatched" && writes.length) await writeBatch(writes);
   return true;
 }
 
@@ -1119,15 +1067,17 @@ export function workingItem(data: Record<string, unknown>): Item.Implementation 
  * entries, and the activities and effects the base lacks; its version raised so overlaid items follow. Returns what it
  * couldn't carry.
  */
-export async function writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, base: Item.Implementation): Promise<string[]> {
+export async function writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, base: Item.Implementation, diff = overlayDiff(working, base)): Promise<string[]> {
   const flag = overlay.getFlag(MODULE_ID, "overlay");
   if (!flag) return [];
-  const diff = overlayDiff(working, base);
   const version = Number(flag.version);
+  const { changes: _changes, removes: _removes, ...kept } = flag;
   if (overlay.effects.size) await overlay.deleteEmbeddedDocuments("ActiveEffect", overlay.effects.map(e => e.id!));
   if (diff.effects.length) await overlay.createEmbeddedDocuments("ActiveEffect", diff.effects, { keepId: true });
   const update: Record<string, unknown> = {
-    [`flags.${MODULE_ID}.overlay`]: { ...flag, changes: diff.changes, removes: diff.removes, version: Number.isFinite(version) ? String(version + 1) : flag.version },
+    // Whole: a list now empty is not kept
+    [`flags.${MODULE_ID}.overlay`]: new foundry.data.operators.ForcedReplacement({ ...kept, ...(diff.changes.length ? { changes: diff.changes } : {}),
+      ...(diff.removes.length ? { removes: diff.removes } : {}), version: Number.isFinite(version) ? String(version + 1) : flag.version }),
     [`flags.${MODULE_ID}.entries`]: diff.ownEntries ?? []
   };
   const had = Object.keys((overlay as unknown as { _source: { system?: { activities?: Record<string, unknown> } } })._source.system?.activities ?? {});
@@ -1183,40 +1133,18 @@ export async function overlayToEdit(item: Item.Implementation): Promise<Item.Imp
  */
 export async function saveAsOverlay(item: Item.Implementation): Promise<Item.Implementation | undefined> {
   const sourceUuid = item._stats?.compendiumSource;
-  const base = sourceUuid ? await fromUuid(sourceUuid) as Item.Implementation | null : null;
-  if (!base) {
-    ui.notifications?.warn(game.i18n?.localize("midi-qol.Overlay.NoBase") ?? "No base item (compendium source) to compare with");
-    return undefined;
-  }
-  const system = item.system as { identifier?: string, source?: { rules?: string } };
-  const identifier = system.identifier || (base.system as { identifier?: string }).identifier;
-  if (!identifier) {
-    ui.notifications?.warn(game.i18n?.localize("midi-qol.Overlay.NoIdentifier") ?? "The item has no identifier");
-    return undefined;
-  }
-  const { changes, activities, effects, ownEntries, unsaid, removes } = overlayDiff(item, base);
-  if (!ownEntries && !effects.length && !Object.keys(activities).length && !changes.length && !removes.length) {
-    if (unsaid.length) ui.notifications?.warn(`${game.i18n?.localize("midi-qol.Overlay.Unsaid") ?? "An overlay can't carry these changes"}: ${unsaid.join(", ")}`);
+  const base = sourceUuid ? await fromUuid(sourceUuid).catch(() => null) as Item.Implementation | null : null;
+  const diff = base ? overlayDiff(item, base) : undefined;
+  const unsaidWarning = (unsaid: string[]) => { if (unsaid.length) ui.notifications?.warn(`${game.i18n?.localize("midi-qol.Overlay.Unsaid") ?? "An overlay can't carry these changes"}: ${unsaid.join(", ")}`); };
+  if (base && diff && !diff.ownEntries && !diff.effects.length && !Object.keys(diff.activities).length && !diff.changes.length && !diff.removes.length) {
+    unsaidWarning(diff.unsaid);
     ui.notifications?.info(game.i18n?.localize("midi-qol.Overlay.NoDifference") ?? "No difference from the base item");
     return undefined;
   }
-  const rules = system.source?.rules === "2014" || system.source?.rules === "2024" ? system.source.rules : undefined;
-  const existing = game.items?.find(i => i.getFlag(MODULE_ID, "overlay")?.identifier === identifier && i.getFlag(MODULE_ID, "overlay")?.rules === rules);
-  const version = String(Number(existing?.getFlag(MODULE_ID, "overlay")?.version ?? 0) + 1);
-  // Saved again: the same id (so the same uuid and registration), a new version
-  if (existing) await existing.delete();
-  const created = await Item.createDocuments([{
-    ...(existing?.id ? { _id: existing.id } : {}),
-    name: `${item.name} (overlay)`, type: item.type, img: item.img,
-    system: { identifier: `${identifier}-overlay`, source: { rules }, activities, description: { value: "" } },
-    effects,
-    flags: { [MODULE_ID]: { overlay: { identifier, ...(rules ? { rules } : {}), version, ...(changes.length ? { changes } : {}), ...(removes.length ? { removes } : {}), base: { uuid: base.uuid ?? String(sourceUuid), modifiedTime: base._stats?.modifiedTime ?? undefined } },
-      ...(ownEntries ? { entries: ownEntries } : {}) } }
-  }], { keepId: true });
-  const overlay = created[0] as Item.Implementation | undefined;
-  if (overlay) registerOverlay(overlay, "world");
-  // Said, not dropped: what differs but can't be one change (a list: damage parts, properties)
-  if (overlay && unsaid.length) ui.notifications?.warn(`${game.i18n?.localize("midi-qol.Overlay.Unsaid") ?? "An overlay can't carry these changes"}: ${unsaid.join(", ")}`);
+  // The world's overlay for the item's identifier and ruleset (made if there is none; no base or identifier: said, and none)
+  const overlay = await overlayToEdit(item);
+  if (!overlay || !base) return undefined;
+  unsaidWarning(await writeOverlayFrom(overlay, item, base, diff));
   return overlay;
 }
 
