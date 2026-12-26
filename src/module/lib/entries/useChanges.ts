@@ -9,7 +9,7 @@ import { effectOf, entryItem, settingRef } from "./config.js";
 import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
-import { conditionDataFor, keepRoll, registerAction, runActions, type ActionRun } from "./engine.js";
+import { dependedOn, conditionDataFor, keepRoll, registerAction, runActions, type ActionRun } from "./engine.js";
 import type { Workflow } from "../../Workflow.js";
 import type { FoundEntry } from "./types.js";
 import type { EntryAction } from "./types.js";
@@ -378,6 +378,15 @@ async function effectAction(run: ActionRun) {
     return;
   }
   const what = run.action.what;
+  // What the entry's thing depends on (a summoned creature's summoning, a dependent effect's parent): that effect,
+  // wherever it is. Ending it ends what depends on it, as the spell ending does
+  if (mode === "remove" && what === "dependsOn") {
+    const effect = dependedOn(run.found, run.context);
+    const holder = effect?.parent instanceof Item ? effect.parent.actor : effect?.parent;
+    if (effect?.id && holder instanceof Actor)
+      await unTimedExecuteAsGM("removeEffects", { actorUuid: holder.uuid, effects: [effect.id], options: { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` } });
+    return;
+  }
   // "anyone": every creature on the scene (removing what this item applied wherever it is: Emboldening Bond)
   const actors = run.action.to === "anyone" ? sceneActors(run) : actorsFor(run.action.to, run, "self");
   const item = entryItem(run.found);

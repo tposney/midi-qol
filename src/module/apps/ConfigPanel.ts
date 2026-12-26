@@ -923,12 +923,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const path of Object.keys(realData)) if (path.startsWith("midiGenericActionReach.")) delete realData[path];
     for (const path of Object.keys(realData)) if (path === "midiActionProvider" || path.startsWith("midiActionProvider.")) delete realData[path];
     realData.itemTypeList = configSettings.itemTypeList;
-    if (realData.enforceReactions !== "none" && configSettings.enforceReactions !== realData.enforceReactions) {
-      needReload = true;
-    }
-    if (realData.enforceBonusActions !== "none" && configSettings.enforceBonusActions !== realData.enforceBonusActions) {
-      needReload = true;
-    }
 
     // dnd5e's own settings, not midi's config
     for (const [control, key] of Object.entries(DND5E_ROWS)) {

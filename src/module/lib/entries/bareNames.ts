@@ -5,7 +5,7 @@
  */
 
 /** The creatures a rule names */
-export const CREATURE_NAMES: readonly string[] = Object.freeze(["self", "source", "target", "origin", "near"]);
+export const CREATURE_NAMES: readonly string[] = Object.freeze(["self", "source", "target", "origin", "near", "sustainer"]);
 
 /**
  * What a rule's data holds at its top level beside the creatures: the use's, the rule's and the event's, and the

@@ -28,7 +28,7 @@ import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
 
-import { chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { dependedOn, chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 import { effectSourceActor } from "../effectSource.js";
 
 /*
@@ -314,6 +314,12 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
     case "inside": {
       const token = tokenFor(found.actor ?? context.actor);
       return token ? insideOf(token).map(t => t.actor).filter((a): a is Actor.Implementation => !!a) : [];
+    }
+    // Whoever holds what the entry's thing depends on (the caster concentrating on it, carrying its summon effect)
+    case "sustainer": {
+      const holder = dependedOn(run.found, run.context)?.parent;
+      const actor = holder instanceof Item ? holder.actor : holder;
+      return actor instanceof Actor ? [actor] : [];
     }
     // Whoever applied the entry's effect
     case "origin": {

@@ -1386,6 +1386,29 @@ function checkFormulas(texts: readonly string[], data: Record<string, unknown>):
   if (missing.length) report("missing", missing.join(", "));
 }
 
+/** Whoever holds an effect: its actor, or its item's */
+function sustainerOf(effect: ActiveEffect.Implementation | undefined): Actor.Implementation | undefined {
+  const holder = effect?.parent instanceof Item ? effect.parent.actor : effect?.parent;
+  return holder instanceof Actor ? holder : undefined;
+}
+
+/**
+ * The effect the entry's thing depends on (dnd5e's `flags.dnd5e.dependentOn`): the entry's own effect or item, the
+ * event's area, else its creature's token (a summoned creature). Ending it ends what depends on it; whoever holds it
+ * is the entry's `sustainer`
+ */
+export function dependedOn(f: FoundEntry, context: EventContext): ActiveEffect.Implementation | undefined {
+  const region: unknown = context.event?.region;
+  const area = typeof region === "string" && region ? fromUuidSync(region, { strict: false }) : undefined;
+  const holder = f.actor ?? context.actor;
+  for (const document of [f.document, entryItem(f), area, holder ? tokenFor(holder) : undefined]) {
+    const uuid: unknown = document ? foundry.utils.getProperty(document, "flags.dnd5e.dependentOn") : undefined;
+    const effect = typeof uuid === "string" && uuid ? fromUuidSync(uuid, { strict: false }) : undefined;
+    if (effect instanceof ActiveEffect) return effect;
+  }
+  return undefined;
+}
+
 /**
  * A rule's data: what its conditions and its actions' formulas read (`x` in a condition is `@x` in a formula). The
  * use's, the rule's and the event's by their bare names (bareNames.ts RULE_NAMES); every creature by its name only.
@@ -1405,6 +1428,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
     ...(source ? { source } : {}),
     // A near rule's creature (the one beside its holder): `near`
     ...(f.near ? { near: f.near.token } : {}),
+    sustainer: sustainerOf(dependedOn(f, context)),
     extraData: {
       // Named even when the event has none, so a condition can ask (`source?.isAlly`)
       ...(source ? {} : { source: undefined }), ...(context.target ? {} : { target: undefined }),

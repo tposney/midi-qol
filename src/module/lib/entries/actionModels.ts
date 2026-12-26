@@ -69,7 +69,8 @@ const APPLIED = "__applied__";
 const effectRefs: Choices = () => ({
   ...Object.fromEntries(edited.effects.map(e => [e.id, e.name ?? e.id])),
   ...Object.fromEntries(CONFIG.statusEffects.filter(s => s.id).map(s => [s.id, `${say(s.name ?? s.id)} (${say("midi-qol.EntryEditor.Status")})`])),
-  [APPLIED]: say("midi-qol.EntryEditor.AppliedByItem")
+  [APPLIED]: say("midi-qol.EntryEditor.AppliedByItem"),
+  dependsOn: say("midi-qol.EntryEditor.DependsOn")
 });
 /** An effect reference in words: the edited item's effect by its id (its name), a status by its name, else as stored */
 export function effectRefName(ref: string): string {
@@ -99,7 +100,7 @@ export function registerMidiActionModels(): void {
   const multi = (label: string, choices: Choices) => new f.SetField(new f.StringField({ blank: false, choices }), { required: false, label });
   const group = (label: string, fields: DataSchema) => new f.SchemaField(fields, { required: false, label });
   // Every action that names creatures offers the same ones (the resolver takes them everywhere): its own first
-  const CREATURES = ["target", "targets", "self", "source", "origin"];
+  const CREATURES = ["target", "targets", "self", "source", "origin", "sustainer"];
   const to = (action: string, values: readonly string[], all = true) => whom(F("to"), words(action, "to", all ? [...values, ...CREATURES.filter(c => !values.includes(c))] : values, true));
   /** Where a move is measured from: a creature word reads "from <the creature>" unless it has its own words */
   const moveFrom: Choices = () => Object.fromEntries(["source", "self", "target", "origin", "area"].map(value => {

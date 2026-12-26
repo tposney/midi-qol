@@ -5888,6 +5888,8 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   }
   const known = data.origin;
   if (known) lazy("origin", () => creature(docOf(known), known));
+  const sustainer = data.sustainer;
+  if (sustainer) lazy("sustainer", () => creature(docOf(sustainer), sustainer));
   const near = data.near;
   if (near) {
     // How far from where the near rule measures (its holder, or its effect's origin): given in the extra data
@@ -5932,6 +5934,8 @@ export function createConditionData(data: {
   source?: TokenOrDocument | Actor.Implementation,
   /** A near rule's creature (the one beside its holder): `near` */
   near?: TokenDocument.Implementation,
+  /** Whoever holds what a rule's thing depends on (lib/entries/engine.ts dependedOn): `sustainer` */
+  sustainer?: Actor.Implementation,
   /**
    * A rule's data (lib/entries/engine.ts conditionDataFor): no creature's data at the top level (roll data keys,
    * items, the user's identifiers); every creature is read by name (`self`, `source`, `target`, `origin`, `near`)

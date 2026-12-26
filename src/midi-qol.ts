@@ -2523,7 +2523,8 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
     // @ts-expect-error not expecting special
     statusEffects.push({ id: systemConcentrationId, name: i18n("EFFECT.DND5E.StatusConcentrating"), img: "systems/dnd5e/icons/svg/statuses/concentrating.svg", special: "CONCENTRATING" });
   }
-  if (configSettings.enforceBonusActions !== "none" && !statusEffects.find(e => e._id === getStaticID("bonusaction"))) {
+  // Always registered (when not already there), so turning enforcement on needs no reload
+  if (!statusEffects.find(e => e._id === getStaticID("bonusaction"))) {
     statusEffects.push({
       id: "bonusaction",
       _id: getStaticID("bonusaction"),
@@ -2539,7 +2540,7 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
       flags: { dae: { specialDuration: ["combatEnd", "shortRest"] } }
     });
   }
-  if (configSettings.enforceReactions !== "none" && !statusEffects.find(e => e._id === getStaticID("reaction"))) {
+  if (!statusEffects.find(e => e._id === getStaticID("reaction"))) {
     statusEffects.push({
       id: "reaction",
       _id: getStaticID("reaction"),
@@ -2612,18 +2613,14 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
 export function setupMidiStatusEffects() {
   addMidiStatusEffects();
   // Initialise these effects so that we don't need to make a raft of code async only to fetch these
-  if (configSettings.enforceBonusActions !== "none") {
-    ActiveEffect.implementation.fromStatusEffect("bonusaction").then(effect => {
-      midiBonusActionEffect = effect
-      globalThis.MidiQOL.midiBonusActionEffect = effect;
-    });
-  }
-  if (configSettings.enforceReactions !== "none") {
-    ActiveEffect.implementation.fromStatusEffect("reaction").then(effect => {
-      midiReactionEffect = effect;
-      globalThis.MidiQOL.midiReactionEffect = effect;
-    });
-  }
+  ActiveEffect.implementation.fromStatusEffect("bonusaction").then(effect => {
+    midiBonusActionEffect = effect
+    globalThis.MidiQOL.midiBonusActionEffect = effect;
+  });
+  ActiveEffect.implementation.fromStatusEffect("reaction").then(effect => {
+    midiReactionEffect = effect;
+    globalThis.MidiQOL.midiReactionEffect = effect;
+  });
   ActiveEffect.implementation.fromStatusEffect("flanking").then(effect => {
     midiFlankingEffect = effect;
     globalThis.MidiQOL.midiFlankingEffect = effect;

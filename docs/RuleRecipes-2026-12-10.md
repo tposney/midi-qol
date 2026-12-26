@@ -695,6 +695,27 @@ activity conditions and target filters are not rules: bare names there are the u
     do: [{ type: "use", activity: "dnd5eactivity000", to: "target" }] }
   ```
 
+- **Ending what a thing depends on, and whoever holds it**: `effect remove` with `what: "dependsOn"` ends the effect
+  the rule's thing depends on (dnd5e's `flags.dnd5e.dependentOn`): the rule's own effect or item, the event's area,
+  else its creature's token (a summoned creature: the summoner's concentration, or the effect midi gives the summoner
+  for the spell's duration under *Auto remove summoned creatures*; with that setting off a summoned token depends on
+  nothing and the action does nothing). It needs no `to`: the effect is found wherever it is, and what depends on it
+  goes with it, as when the spell ends. `sustainer` is the creature holding that effect: a `to` for any action, and a
+  creature in conditions (`sustainer.token.disposition`). A summoned creature's own disposition may be Secret (dnd5e's
+  Guardian of Faith), so "an enemy" is tested against its sustainer's side (`near.isAlly` is by the creature's own).
+
+  Example (Guardian of Faith's guardian, the *Guarded Area* overlay: each save's damage comes off the feature's 60 uses,
+  and when they are spent the summoning ends and the guardian is removed):
+  ```js
+  { id: "guard-turn", on: "turnStart", who: { is: "near", within: 10, of: "self" },
+    if: "self.identifiedItems['guarded-area']?.uses?.value > 0 && (near.token?.disposition ?? 0) * (sustainer?.token?.disposition ?? 1) < 0",
+    do: [{ type: "use", activity: "dnd5eactivity000", to: "target" }] }
+  { id: "pool", on: "use.target.each", do: [{ type: "update", document: "item", field: "system.uses.spent",
+      value: "min(60, @item.uses.spent + @outcome.damage.hp + @outcome.damage.temp)" }] }
+  { id: "spent", on: "use.completed", if: "self.identifiedItems['guarded-area']?.uses?.value <= 0",
+    do: [{ type: "effect", mode: "remove", what: "dependsOn" }] }
+  ```
+
 - **Seeing invisible creatures**: an effect turns on core's detection mode. The token shows the invisible creature and
   midi's visibility checks drop the invisibility Advantage/Disadvantage (under `RAW2014` an attack on an Invisible
   creature keeps its Disadvantage whatever the attacker sees). Blindsight and Truesight also see them but give more.
