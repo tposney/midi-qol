@@ -7,7 +7,7 @@ import { consumeUsage, usageChoices, usageConfig, usageLevel } from "../usage.js
 import { addedCastRefused } from "../addedCast.js";
 import { actionsLeft } from "../promptCosts.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, ruleFormula, runActions, spendEntryLimit, type EventContext } from "./engine.js";
-import { rollEventContexts } from "./useEvents.js";
+import { hasModifier, rollEventContexts, rollRuleRunning, runRollRule } from "./useEvents.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
 import { askOffers, entryActivity, offerOption, toggleOn } from "./offers.js";
@@ -112,6 +112,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
   }
   const candidates: BonusCandidate[] = [];
   for (const [key, { found: f, phases, eventId }] of byEntry) {
+    if (rollRuleRunning(key)) continue;
     // The rule's other actions (the effect ended, a counter): run once, when one of its bonuses is taken
     const others = f.entry.do.filter(action => !bonusEffectOf(action) && action.type !== "modifier");
     let othersRan = false;
@@ -171,10 +172,26 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
           await spendEntryLimit(f, context);
           if (others.length && !othersRan) {
             othersRan = true;
-            await runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []);
+            await runRollRule(key, () => runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []));
           }
         },
         // Countered: the action it took is wasted (Counterspell), so its limit for the turn is used as the action is
+        onWasted: () => spendEntryLimit(f, context)
+      });
+    }
+    // No bonus or modifier of its own, asked or a reaction: offered as it is, the roll left alone; its actions run when taken
+    if ((offer === "ask" || offer === "reaction") && others.length && others.length === f.entry.do.length && !hasModifier(others)) {
+      const label = (typeof f.entry.label === "string" ? f.entry.label : undefined) ?? entryActivityOf?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
+      const payer = holder ?? query.actor;
+      candidates.push({
+        id: `${key}#rule`, label, phases, ...(item?.img ? { img: item.img } : {}), effect: { kind: "custom" }, optional: !holder,
+        cost: withBonusAction(withReaction(costOf(entryActivityOf, item), offer === "reaction", payer), entryActivityOf, payer),
+        ...(f.entry.when ? { when: f.entry.when } : {}),
+        ...(holder ? { spender: holder.uuid ?? undefined, approve: async () => (await askOffers(holder, `${holder.name}: ${label} (${query.actor.name})`, [offerOption(f, "take")])).length > 0 } : {}),
+        onChosen: async () => {
+          await spendEntryLimit(f, context);
+          await runRollRule(key, () => runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []));
+        },
         onWasted: () => spendEntryLimit(f, context)
       });
     }

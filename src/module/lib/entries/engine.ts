@@ -9,6 +9,7 @@ import { MODULE_ID } from "../../../midi-qol.js";
 import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
+import type { RollModifier } from "../../services/rollModifiers/service.js";
 import type { Activity } from "../../../globals.js";
 import { conditionHelpers, createConditionData, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
 import { bareAmong, CREATURE_NAMES, CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, formulaRefs, formulaTexts, missingAt, ruleReads, RULE_REPORT, ruleReportOf, settingUses, textReads, unknownAmong,
@@ -95,6 +96,8 @@ export interface EventContext {
   offers?: "automatic" | "asks" | "near" | "casting";
   /** damaging / healing of damage applied outside a use (applyTokenDamage): the rules' damage changes are gathered here */
   damageChanges?: { stage: DamageStage, change: DamageChange }[];
+  /** roll.preRoll: the modifiers the rule's actions add to the roll being made */
+  rollModifiers?: RollModifier[];
   /** The creatures whose damaging / healing rules are running: damage they deal doesn't raise those creatures' again (no loop) */
   damageChain?: readonly string[];
 }

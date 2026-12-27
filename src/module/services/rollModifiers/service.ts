@@ -26,6 +26,8 @@ export interface RollQuery {
   ability?: string;
   skill?: string;
   tool?: string;
+  /** The roll's mode as it stands when a contributor is asked (flags, dnd5e's roll modes, earlier contributors); set by collectRollModifiers */
+  mode?: "advantage" | "disadvantage" | "normal";
   /** The workflow the roll belongs to, if any. */
   workflow?: Workflow;
   /** A save or check a rule makes: the uuid of the effect whose rule asked for it */
@@ -59,7 +61,8 @@ export async function collectRollModifiers(query: RollQuery, tracker: RollModifi
   if (!rollModifiersService) return;
   for (const { id, provider } of entries<RollModifierContributor>("rollModifiers")) {
     try {
-      const modifiers = await provider.for(query);
+      const mode = tracker.advantageMode;
+      const modifiers = await provider.for({ ...query, mode: mode > 0 ? "advantage" : mode < 0 ? "disadvantage" : "normal" });
       if (!modifiers?.length) continue;
       const problems = applyRollModifiers(tracker, modifiers, id);
       // An attack's reasons with an image are shown on its roll (attackRollParts)

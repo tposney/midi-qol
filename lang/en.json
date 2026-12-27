@@ -4585,6 +4585,8 @@
   "midi-qol.Creature.sustainer.label": "Whoever sustains it (holds what it depends on)",
   "midi-qol.Creature.sustainer.sentence": "whoever sustains it",
   "midi-qol.Creature.inside.label": "the creatures inside it (swallowed, engulfed)",
+  "midi-qol.Creature.roller.label": "the creature rolling (at a roll's events)",
+  "midi-qol.Creature.roller.sentence": "the creature rolling",
   "midi-qol.Entries.Field.damageDie": "Damage dice size (12 makes them d12)",
   "midi-qol.Entries.Field.filterSpell": "Ongoing spells (by level)",
   "midi-qol.Entries.Field.filterMaxLevel": "Up to spell level",

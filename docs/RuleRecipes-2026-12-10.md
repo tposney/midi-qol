@@ -492,6 +492,31 @@ activity conditions and target filters are not rules: bare names there are the u
   { "key": "save", "type": "dnd5e.advantage", "value": "+1", "phase": "initial", "conditions": "{\"k\": \"roll.against.school\", \"v\": \"nec\"}" }
   ```
   Conditions can't see the target, positions or the combat, so Pack Tactics, Grappler and the like stay midi's flags.
+- **AC that depends on wearing no armour (or no shield)**: a condition on the effect change. dnd5e sets
+  `attributes.ac.equippedArmor` / `equippedShield` (the item, or null) before effects apply, so a change's condition
+  can test them; a list of conditions means all of them. Probed on dnd5e 6.1.2 with and without armour and a shield.
+  A bonus (+2 AC with no armour and no shield):
+  ```json
+  { "key": "system.attributes.ac.bonus", "type": "add", "value": "2",
+    "conditions": "[{\"k\": \"attributes.ac.equippedArmor\", \"v\": null}, {\"k\": \"attributes.ac.equippedShield\", \"v\": null}]" }
+  ```
+  A calculation (14 + Dex with no armour, a shield allowed): dnd5e uses the highest formula that applies.
+  ```json
+  { "key": "system.attributes.ac.formulas", "type": "add", "value": "14 + @abilities.dex.mod",
+    "conditions": "{\"k\": \"attributes.ac.equippedArmor\", \"v\": null}" }
+  ```
+  A bonus that depends on the AC itself (+1 only while the AC without it is odd): not a change condition (dnd5e
+  checks those before it works out the AC, and they have no arithmetic). A plain `+1` change on an effect with DAE's
+  disable condition, which DAE evaluates on the prepared actor and which counts every other bonus:
+  `flags.dae.disableCondition: "(@attributes.ac.value - (effect.disabled ? 0 : 1)) % 2 === 0"` (the effect's own +1
+  taken off while it is on). DAE re-evaluates on an actor, item or effect update and an effect's creation or deletion,
+  not when an item is created or deleted. Probed on dnd5e 6.1.2 (armour, a shield, another effect's +1).
+  The value must be the formula as text: a JSON object (`{ formula, armored }`) as the value is not applied.
+- **Damage that ignores immunity and resistance**: an activity's Ignore Traits (`midiProperties.ignoreTraits`: `idi`,
+  `idr`, `idv`, `ida`, `idm`, or one type as `idr.fire`) cover that use's own damage. A rule's `damage` action dealt at
+  once has no such option, so put the damage on a damage activity and have the rule `use` it (Griffon's Claws of
+  Ursine Fury: the Maimed effect's `turnStart` rule uses a 1d6 necrotic activity with `["idi", "idr"]`). Not tried
+  with temporary hit points.
 
   Example (Ember's *Cursed Vision*, Abyssal Remains: Disadvantage on Wisdom (Perception) checks):
   ```json
@@ -564,6 +589,21 @@ activity conditions and target filters are not rules: bare names there are the u
   note on that roll's section, a spell with the level cast at. Not for a roll with no use card. Example: a longsword hit
   that takes Searing Smite at 2nd level shows "Searing Smite (2nd Level)" after the use's damage sections.
 
+### A reaction to another creature's roll, decided by its save (cancel its advantage unless it saves)
+
+A `near` rule at `roll.preRoll`, `offer: "reaction"`: its holder is asked before the d20, the reaction is spent, then
+the rule's actions run. A `modifier` under a save's or a use's `ifFailed` joins the roll. `roller` names the creature
+making the roll (the event's `source`, or its `target` when it saves against someone else's use). The rule is not
+asked again by the save it makes.
+
+```js
+{ id: "equalize", on: "roll.preRoll", who: { is: "near", within: 30, of: "self" }, offer: "reaction",
+  if: "event.mode === 'advantage' && event.kind === 'check'",
+  do: [{ type: "save", by: "roller", ability: "cha", dc: 16, ifFailed: [{ type: "modifier", mode: "noAdvantage" }] }] }
+```
+
+An item's own save activity: `{ type: "use", activity: "<id>", to: "roller", consume: false, ifFailed: [...] }`.
+
 ## Areas
 
 - **Something happens on entering, starting or ending a turn in the area**: an activity rule `on: "area.entered"`,
@@ -605,6 +645,8 @@ activity conditions and target filters are not rules: bare names there are the u
   (a barrier stops a push, not a teleport: `event.moved && !event.teleported`); `event.forced` is true
   for a push or a teleport, which a rule usually lets through. Effects the area gives (`effect` at `area.entered`) carry
   the cast's choices, so their rules read `choices.<id>` too.
+  The step back is not an entry or exit of its own: no rules run for it, and an effect the area gave on entry stays on
+  a creature turned back from leaving (Control Water's whirlpool: `area.left` aborts unless it has pulled away).
 
   Example (Magic Circle's cast; `types` its choice of creature types, `multi`; the reversed cast uses `area.left`):
   ```js
@@ -630,8 +672,6 @@ activity conditions and target filters are not rules: bare names there are the u
   Charging effect) and no other concentration, before the explosion, so the caster's own blast asks for no
   concentration save. Removing `concentrating` instead would end whatever the caster concentrates on by then.
 
-  The step back is not an entry or exit of its own: no rules run for it, and an effect the area gave on entry stays on
-  a creature turned back from leaving (Control Water's whirlpool: `area.left` aborts unless it has pulled away).
 - **A count kept on the area**: `counter` with `where: "area"`, kept on the event's area (at an area event) or on the areas
   the effect's applying activity placed. The area's rules read it at `area.ended` as `counts.<name>` (or
   `event.area.counts.<name>`; the other area events don't carry the area's counts); a use the area makes with
@@ -650,6 +690,11 @@ activity conditions and target filters are not rules: bare names there are the u
   Tremorsense see through). Contrast, magical Darkness is a darkness source instead (`regionLight.negative`, below),
   which also darkens the map and which Devil's Sight and Truesight see through with CAT.
 
+
+- **A lightly obscured area**: a reminder only. The area's rule applies one of the item's effects carrying the status
+  `lightlyObscured` (`{ on: "area.entered", do: [{ type: "effect", mode: "apply", what: "<effect id>", to: "target" }] }`;
+  Insect Plague). Nothing is changed for its creature: when a Search finds or misses it, the GM's confirmation and log
+  name the effect beside its DC, and the GM unticks the finds that should not stand.
 - **A trap: the area goes off once, in a bigger area of its own** (Glyph of Warding's explosive rune): `use` with
   `place: "area"` uses an area activity with its own template placed at the event's area's centre, as a trap's use
   (nothing asked, nothing consumed, the stored damage type and level); its targets are those inside that template.
@@ -691,11 +736,6 @@ activity conditions and target filters are not rules: bare names there are the u
 
 ## Summoned creatures and senses
 
-- **A lightly obscured area**: a reminder only. The area's rule applies one of the item's effects carrying the status
-  `lightlyObscured` (`{ on: "area.entered", do: [{ type: "effect", mode: "apply", what: "<effect id>", to: "target" }] }`;
-  Insect Plague). Nothing is changed for its creature: when a Search finds or misses it, the GM's confirmation and log
-  name the effect beside its DC, and the GM unticks the finds that should not stand.
-
 - **Rules on a summoned creature**: dnd5e's summon creates its actor (dnd5e's actors24) with its features; an overlay on
   a feature, narrowed with `itemIds: ["<the feature's id>"]` when the identifier is generic, carries the rule. Something
   happening around it: `who: { is: "near", within: 5, of: "self" }`.
@@ -726,6 +766,17 @@ activity conditions and target filters are not rules: bare names there are the u
   { id: "spent", on: "use.completed", if: "self.identifiedItems['guarded-area']?.uses?.value <= 0",
     do: [{ type: "effect", mode: "remove", what: "dependsOn" }] }
   ```
+- **A summoned creature that disappears at 0 hit points**: the `dismiss` action removes the rule's creature's token
+  (`to` for another's), never its actor. Only that token goes: other creatures from the same cast and the caster's
+  effect stay, and when the last thing depending on that effect is dismissed the effect ends too (the concentration,
+  or midi's summon effect). The rule travels on an effect of the spell listed in the summon activity's applied
+  effects: dnd5e copies those onto every creature the activity summons, whatever the stat block, so no overlay per
+  creature is needed, and a summon that should stay at 0 hit points does not list it. The token is deleted behind the
+  actor's queued effect changes, so midi's Dead status at 0 hit points is not sent for a token already gone.
+  Example (Giant Insect, the spell's *Summoned* effect; tests 215.24 with two creatures, Content 218.102):
+  ```js
+  { id: "gone", on: "droppedToZero", do: [{ type: "dismiss" }] }
+  ```
 
 - **Seeing invisible creatures**: an effect turns on core's detection mode. The token shows the invisible creature and
   midi's visibility checks drop the invisibility Advantage/Disadvantage (under `RAW2014` an attack on an Invisible
@@ -751,17 +802,6 @@ Items change it with effect changes and rules, not code:
 
 - **Budgets**: effect changes on `flags.midi-qol.actions.<budget>`, numbers starting at 1, 0 meaning none: `actionsMax`,
   `bonusActionsMax`, `reactionsMax`, `attacksMax` (the Attack action's attacks).
-- **A summoned creature that disappears at 0 hit points**: the `dismiss` action removes the rule's creature's token
-  (`to` for another's), never its actor. Only that token goes: other creatures from the same cast and the caster's
-  effect stay, and when the last thing depending on that effect is dismissed the effect ends too (the concentration,
-  or midi's summon effect). The rule travels on an effect of the spell listed in the summon activity's applied
-  effects: dnd5e copies those onto every creature the activity summons, whatever the stat block, so no overlay per
-  creature is needed, and a summon that should stay at 0 hit points does not list it. The token is deleted behind the
-  actor's queued effect changes, so midi's Dead status at 0 hit points is not sent for a token already gone.
-  Example (Giant Insect, the spell's *Summoned* effect; tests 215.24 with two creatures, Content 218.102):
-  ```js
-  { id: "gone", on: "droppedToZero", do: [{ type: "dismiss" }] }
-  ```
 
   Example (Stinking Cloud's *Stinking Poison*: no action and no Bonus Action):
   ```js

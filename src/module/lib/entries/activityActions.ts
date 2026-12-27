@@ -158,7 +158,11 @@ export async function useBySpec(activity: Activity, spec: UseSpec, given: { usag
   if (templateAt) usage.midiOptions.templateLocation = templateAt;
   const ability = spec.ability === "spellcasting" ? (given.abilityItem?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
   if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
-  if (spec.consume === false) usage.consume = { resources: false, spellSlot: false, action: false };
+  if (spec.consume === false) {
+    usage.consume = { resources: false, spellSlot: false, action: false };
+    // A Cast activity's cost is paid by the spell it casts, from `cause.resources` (dnd5e defaults it on)
+    usage.cause = { resources: false };
+  }
   // Placed by the rule: created there (dnd5e otherwise creates summons only when the activity prompts)
   const first = spec.place === "target" && targetUuids[0] ? fromUuidSync(targetUuids[0], { strict: false }) as TokenDocument.Implementation | null : null;
   const placements = first ? [{ x: first.x, y: first.y, elevation: first.elevation }] : spec.placements;

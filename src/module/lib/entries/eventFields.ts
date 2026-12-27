@@ -52,6 +52,7 @@ const roll: EventFields = {
   use: "for a use's roll",
   source: "the use's user, else the roller", target: "the roll's target (an attack's); the roller when the use is another's (a save against a spell)",
   fields: { kind: "attack, save, check, skill, tool, damage, death, concentration", ability: "the ability", skill: "the skill", tool: "the tool",
+    mode: "at roll.preRoll: advantage, disadvantage or normal, as it stands when the rule is asked",
     against: "the effect a save or check is against: `{ effect, name, statuses, origin }` (origin: whose item made it)" }
 };
 

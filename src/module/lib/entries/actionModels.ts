@@ -100,7 +100,7 @@ export function registerMidiActionModels(): void {
   const multi = (label: string, choices: Choices) => new f.SetField(new f.StringField({ blank: false, choices }), { required: false, label });
   const group = (label: string, fields: DataSchema) => new f.SchemaField(fields, { required: false, label });
   // Every action that names creatures offers the same ones (the resolver takes them everywhere): its own first
-  const CREATURES = ["target", "targets", "self", "source", "origin", "sustainer"];
+  const CREATURES = ["target", "targets", "self", "source", "origin", "sustainer", "roller"];
   const to = (action: string, values: readonly string[], all = true) => whom(F("to"), words(action, "to", all ? [...values, ...CREATURES.filter(c => !values.includes(c))] : values, true));
   /** Where a move is measured from: a creature word reads "from <the creature>" unless it has its own words */
   const moveFrom: Choices = () => Object.fromEntries(["source", "self", "target", "origin", "area"].map(value => {
@@ -117,7 +117,7 @@ export function registerMidiActionModels(): void {
     Object.defineProperty(ActionModel, "name", { value: `${key}ActionModel` });
     setActionModel(key, ActionModel, initial, variants);
   };
-  const BY = (key: string) => select(F("by"), words(key, "by", ["source", "self"], true));
+  const BY = (key: string) => select(F("by"), words(key, "by", ["source", "self", "roller"], true));
   const MODIFIERS = ["advantage", "disadvantage"];
   /** A tick's card (an effect's turn): its flavor, roll mode, kill animation and macro */
   const tickCard = (key: string) => ({ flavor: str(F("flavor")), rollMode: select(F("rollMode"), words(key, "rollMode", ["publicroll", "gmroll", "blindroll", "selfroll"])),
@@ -211,7 +211,7 @@ export function registerMidiActionModels(): void {
   model("use", () => ({ activity: select(F("use"), activities), item: itemRef(F("activityItem")),
     to: whom(F("useTo"), () => ({ target: say("midi-qol.Entries.Option.use.target"),
       ...Object.fromEntries(["targets", "hitTargets", "missedTargets", "failedSaves", "saveTargets", "self", "near", "retarget"].map(v => [v, say(`midi-qol.TriggeredActivityTargetOptions.${v}`)])),
-      area: say("midi-qol.Entries.Option.use.to.area") })),
+      area: say("midi-qol.Entries.Option.use.to.area"), ...Object.fromEntries(["source", "origin", "roller"].map(v => [v, creatureLabel(v)])) })),
     place: select(F("usePlace"), words("use", "place", ["target", "area", "random"])), within: num(F("useWithin")),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
       of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")),

@@ -381,6 +381,7 @@ function wordEntry(entry: Entry, context: SentenceContext): EntrySentence {
   } else lines.push(...actionLines(actions, 0, undefined, context));
   const options: string[] = [];
   if (entry.offer && has(`Offer.${entry.offer}`)) options.push(say(`Offer.${entry.offer}`));
+  if (entry.when) options.push(`${game.i18n?.localize("midi-qol.Entries.Field.when") ?? ""} ${entry.when}`.trim());
   if (entry.activity) options.push(say("Cost", { activity: activityName(entry.activity, context) }));
   if (entry.cost) options.push(say("PoolCost", { n: String(entry.cost.amount), label: entry.cost.label ? (game.i18n?.localize(entry.cost.label) ?? entry.cost.label) : (entry.cost.from ?? []).join(", ") }));
   if (entry.limit?.per === "total") options.push(say((entry.limit.max ?? 1) > 1 ? "LimitManyTotal" : "LimitOnceTotal", { n: entry.limit.max ?? 1 }));

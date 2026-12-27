@@ -3,7 +3,7 @@ import { bonusEffectOf } from "./actionFields.js";
 import { trace } from "../../api/trace.js";
 import { isCasting, quietProfile } from "../useCause.js";
 import { register } from "../../api/services.js";
-import { applyTokenDamage, updateUserTargets } from "../../utils.js";
+import { applyTokenDamage, hasUsedReaction, setReactionUsed, updateUserTargets } from "../../utils.js";
 import { takenByType } from "../../damage/application.js";
 import { TokenDocumentSet } from "../tokenDocumentSet.js";
 import { tokenFor } from "../tokenResolver.js";
@@ -20,6 +20,7 @@ import { diceChoices, rerollDice, suggestLowChoices } from "../../services/diceR
 import { diceControlHTML, pickedIn, wireDicePickers } from "../dicePicker.js";
 import type { PromptControlContributor } from "../../services/promptControls/service.js";
 import type { EntryAction } from "./types.js";
+import { branchesOf } from "./branches.js";
 import { raiseDealsDamage } from "./bearerEvents.js";
 import { onFact } from "../../api/contracts.js";
 import type { DamageApplied } from "../worldFacts.js";
@@ -28,7 +29,7 @@ import { endUseEffects } from "./useChanges.js";
 import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
 
-import { dependedOn, holderOf, chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
+import { dependedOn, holderOf, chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runActions, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
 import { effectSourceActor } from "../effectSource.js";
 
 /*
@@ -296,7 +297,7 @@ export const choiceOf = (word: unknown): string | undefined => typeof word === "
  * The creatures a word names, wherever an action names one (`to`, `by`), as conditions name them: "self" the rule's
  * holder; "source" who does what the event is about (the use's user, the mover, the taker of an action rule...);
  * "target" who it is done to or happens to (nobody, with a warning, at an event with none); "targets", "hitTargets",
- * "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect; "inside" the
+ * "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect; "roller" the creature making the roll (a roll's events); "inside" the
  * creatures inside the holder (a near rule's creature is the event's source or target); "choices.<id>" those a choice of targets picked.
  */
 export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[] {
@@ -309,6 +310,11 @@ export function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "tar
       const actor = source instanceof Actor ? source : source?.actor;
       if (!actor) warnOnce(found.entry.id, `"source" at ${run.eventId}: the event has no source`);
       return actor ? [actor as Actor.Implementation] : [];
+    }
+    // The creature making the roll (a roll event's): its source, or its target when it saves against someone else's use
+    case "roller": {
+      if (!run.eventId.startsWith("roll.")) warnOnce(found.entry.id, `"roller" at ${run.eventId}: not a roll's event`);
+      return run.eventId.startsWith("roll.") ? [context.actor] : [];
     }
     // The creatures inside the entry's creature (swallowed, engulfed: genericActions/carried.ts)
     case "inside": {
@@ -395,6 +401,13 @@ export async function withActivityModifiers<T>(run: ActionRun, activityUuid: str
 
 /** `{ type: "modifier", mode, rolls?, to? }` at a use or target event: on the rolls of the use it names (default: the entry's actor) */
 async function modifierAction(run: ActionRun) {
+  // In a branch of a roll.preRoll rule (after its save): on the roll being made
+  if (run.eventId === "roll.preRoll") {
+    const rolls = rollKinds(run.action.rolls);
+    const modifier = !rolls || rolls.includes((run.context.event as { kind?: RollKind } | undefined)?.kind as RollKind) ? modifierOf(run) : undefined;
+    if (modifier) run.context.rollModifiers?.push(modifier);
+    return;
+  }
   const workflow = run.context.workflow;
   if (!workflow || !isUseEvent(run.eventId)) return;
   // A lower critical threshold for the attack: against the event's target, else every target
@@ -802,6 +815,8 @@ export interface RollEventQuery {
   target?: TokenDocument.Implementation;
   /** The effect a save or check is against (a uuid) */
   against?: string;
+  /** Before the roll: its mode as it stands */
+  mode?: string;
 }
 
 /**
@@ -811,14 +826,25 @@ export interface RollEventQuery {
  */
 export function rollEventContexts(query: RollEventQuery): { collect: EventContext, condition: EventContext } {
   const { actor, workflow } = query;
-  const event = { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool,
+  const event = { kind: query.kind, ability: query.ability, skill: query.skill, tool: query.tool, ...(query.mode ? { mode: query.mode } : {}),
     against: againstView(query.against ?? (workflow?.workflowOptions as { overTimeEffectUuid?: string } | undefined)?.overTimeEffectUuid) };
   const collect: EventContext = { actor, workflow, activity: query.activity, item: query.item, event, ...(workflow ? {} : { source: tokenFor(actor) ?? actor }) };
   const target = query.target ?? (workflow && workflow.actor !== actor ? tokenFor(actor) ?? undefined : undefined);
   return { collect, condition: target ? { ...collect, target } : collect };
 }
 
-/** rollModifiers: the use's modifiers for this roller, and the roller's `roll.preRoll` entries with a modifier action */
+/** Roll rules whose actions are running: not asked again by a roll those actions make */
+const runningRollRules = new Set<string>();
+export const rollRuleRunning = (key: string) => runningRollRules.has(key);
+export async function runRollRule(key: string, run: () => Promise<void>): Promise<void> {
+  runningRollRules.add(key);
+  try { await run(); } finally { runningRollRules.delete(key); }
+}
+
+/** A modifier among the actions, or in a branch of one */
+export const hasModifier = (list: readonly EntryAction[]): boolean => list.some(action => action.type === "modifier" || branchesOf(action).some(([, branch]) => hasModifier(branch)));
+
+/** rollModifiers: the use's modifiers for this roller, and the roller's `roll.preRoll` entries with a modifier action (its own, or in a branch of another: after a save) */
 async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
   const found: RollModifier[] = [];
   // A save or check names its use, not the activity
@@ -833,12 +859,19 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
   }
   const { collect: context, condition } = rollEventContexts(query);
   for (const f of collectEntries("roll.preRoll", context)) {
-    // ask: its owner is asked before the roll (the d20 not yet seen); toggle: while its toggle is on
+    // ask: its owner is asked before the roll (the d20 not yet seen); reaction: asked as ask, costing its holder's
+    // reaction; toggle: while its toggle is on
     const offer = f.entry.offer ?? "always";
-    if (offer === "toggle" ? !toggleOn(f) : offer !== "always" && offer !== "ask") continue;
-    if (offer === "ask" && query.preview) continue;
+    const asks = offer === "ask" || offer === "reaction";
+    if (offer === "toggle" ? !toggleOn(f) : offer !== "always" && !asks) continue;
+    if (asks && query.preview) continue;
+    if (offer === "reaction" && hasUsedReaction(f.actor ?? query.actor)) continue;
+    const key = `${(f.document as { uuid?: string }).uuid ?? ""}#${f.entry.id}`;
+    if (rollRuleRunning(key)) continue;
     const actions = f.entry.do.filter(action => action.type === "modifier");
-    if (!actions.length || !limitAllows(f, context)) continue;
+    // Its other actions run once it is taken (never for a preview): a modifier in a branch of one joins the roll
+    const others = query.preview ? [] : f.entry.do.filter(action => action.type !== "modifier");
+    if (!(actions.length || hasModifier(others)) || !limitAllows(f, context)) continue;
     const conditionData = conditionDataFor(f, condition);
     if (!await entryHolds(f, conditionData)) continue;
     const modifiers: RollModifier[] = [];
@@ -849,10 +882,12 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
       const modifier = modifierOf({ eventId: "roll.preRoll", action, found: f, context, conditionData });
       if (modifier) modifiers.push(modifier);
     }
-    if (!modifiers.length) continue;
-    if (offer === "ask" && !(await askOffers(f.actor ?? query.actor, entryLabel(f), [offerOption(f, "take")], undefined, true)).length) continue;
-    found.push(...modifiers);
+    if (!modifiers.length && !hasModifier(others)) continue;
+    if (asks && !(await askOffers(f.actor ?? query.actor, entryLabel(f), [offerOption(f, "take")], undefined, true)).length) continue;
     if (!query.preview) await spendEntryLimit(f, context);
+    if (offer === "reaction") await setReactionUsed(f.actor ?? query.actor);
+    if (others.length) await runRollRule(key, () => runActions(others, { eventId: "roll.preRoll", found: f, context: { ...condition, rollModifiers: modifiers }, conditionData }, []));
+    found.push(...modifiers);
   }
   return found;
 }
