@@ -13,6 +13,7 @@ import { createActivityTemplateRegions, selectTargetsFromTemplates } from "./act
 import { sideBand, type BarrierSide, type ShapeFacts } from "../lib/barrierGeometry.js";
 import { activityTargetCondition } from "../lib/targetFilter.js";
 import { OBSCURES_FLAG } from "../lib/obscuringAreas.js";
+import { settingRef } from "../lib/entries/config.js";
 
 /*
  * An activity's regions: the emanation it places around its user, and the behaviours (rules, light, attachment) it
@@ -345,7 +346,8 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
       type: `${MODULE_ID}.regionBarrier` as const,
       name: `${activity.item?.name ?? "Activity"} Barrier`,
       system: { move: barrier.move, sight: barrier.sight ?? "none", sound: barrier.sound ?? "none", direction: barrier.direction ?? "both", trace: barrier.trace ?? "auto",
-        uses: barrier.uses ?? "none", usesDirection: barrier.usesDirection ?? "both", ...sideSystem },
+        uses: barrier.uses ?? "none", usesDirection: barrier.usesDirection ?? "both", ...sideSystem,
+        objectAC: Number(settingRef(activity.item, barrier.objectAC)) || 0, objectHP: Number(settingRef(activity.item, barrier.objectHP)) || 0 },
     });
     // Entering the wall itself (a round area: crossing its edge either way), the first time on a turn
     if (sided) {

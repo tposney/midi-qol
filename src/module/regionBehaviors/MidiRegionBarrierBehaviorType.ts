@@ -74,7 +74,9 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
       sourceActorUuid: new StringField({ initial: "", blank: true }),
       castLevel: new NumberField({ initial: 0, integer: true, min: 0 }),
       uses: new StringField({ required: true, blank: false, initial: "none", choices: choices("uses", ["none", "harmful", "all"]), label: `${lp}.uses.label`, hint: `${lp}.uses.hint` }),
-      usesDirection: new StringField({ required: true, blank: false, initial: "both", choices: choices("usesDirection", ["both", "into", "out"]), label: `${lp}.usesDirection.label` })
+      usesDirection: new StringField({ required: true, blank: false, initial: "both", choices: choices("usesDirection", ["both", "into", "out"]), label: `${lp}.usesDirection.label` }),
+      objectAC: new NumberField({ initial: 0, min: 0 }),
+      objectHP: new NumberField({ initial: 0, min: 0 })
     };
   }
 
@@ -91,6 +93,8 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
   declare castLevel: number;
   declare uses: string;
   declare usesDirection: string;
+  declare objectAC: number;
+  declare objectHP: number;
 
   /** The wall data for the region as it is now */
   _wallData(): WallDocument.CreateData[] {
@@ -101,6 +105,8 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
     });
     const polygons = (region.polygons ?? []).map(polygon => polygon.points);
     const levels = Array.from(region.levels ?? []);
+    // Midi QOL World's record of an object that can be attacked: each wall breaks alone at 0 hit points
+    const object = this.objectAC > 0 && this.objectHP > 0 ? { ac: this.objectAC, hp: { value: this.objectHP, max: this.objectHP }, onZero: "destroy" } : undefined;
     // A barrier to uses only: no walls
     if (!this.move && this.sight === "none" && this.sound === "none") return [];
     return barrierSegments(shapes, polygons, this.trace).map(c => ({
@@ -110,7 +116,7 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
       sight: sense(this.sight), light: sense(this.sight), sound: sense(this.sound),
       dir: DIRECTIONS[this.direction] ?? CONST.EDGE_DIRECTIONS.BOTH,
       ...(levels.length ? { levels } : {}),
-      flags: { [MODULE_ID]: { barrier: region.uuid } }
+      flags: { [MODULE_ID]: { barrier: region.uuid }, ...(object ? { "midi-qol-world": { interactable: { object } } } : {}) }
     })) as unknown as WallDocument.CreateData[];
   }
 

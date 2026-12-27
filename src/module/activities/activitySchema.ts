@@ -145,6 +145,9 @@ function sharedFields(): Fields {
       // Uses stopped crossing the area's boundary (lib/barrierUses.ts): none, harmful (attack, save, damage), all
       uses: new StringField({ initial: "none", choices: ["none", "harmful", "all"] }),
       usesDirection: new StringField({ initial: "both", choices: ["both", "into", "out"] }),
+      // Each wall as an object that can be attacked and destroyed (Midi QOL World): a number, or "@config.<key>" (the item's setting)
+      objectAC: new StringField({ initial: "" }),
+      objectHP: new StringField({ initial: "" }),
     }),
     regionLight: new SchemaField({
       enabled: new BooleanField({ initial: false }),
