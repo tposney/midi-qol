@@ -16,6 +16,9 @@ type MovementPoint = { x?: number, y?: number, elevation?: number, action?: stri
 interface MovementData { origin: MovementPoint, passed: { waypoints: MovementPoint[] } }
 type RegionSegment = { type: number, from: { x: number, y: number, elevation: number }, to: { x: number, y: number, elevation: number }, action?: string };
 
+/** A teleport (core's blink and displace): the move never passed the area's edge */
+const isTeleport = (movement?: MovementData) => !!(CONFIG.Token.movement.actions as Record<string, { teleport?: boolean }>)[movement?.passed.waypoints.at(-1)?.action ?? ""]?.teleport;
+
 /** The feet a move travelled inside the region (entering it and within it; not a teleport), measured by the grid between token centres */
 function distanceInside(token: TokenDocument.Implementation, region: RegionDocument.Implementation, movement: MovementData): number {
   const segmentize = (token as unknown as { segmentizeRegionMovementPath(region: RegionDocument.Implementation, waypoints: MovementPoint[]): RegionSegment[] }).segmentizeRegionMovementPath;
@@ -311,7 +314,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     try {
       // `event.moved`: it moved in, not there as the area appeared (Glyph of Warding sets off on being stepped onto);
       // `event.forced`: pushed or teleported in, not its own move. An `abort` turns the move back (Magic Circle).
-      aborted = await this._executeRulesForTrigger(token, "entry", undefined, { moved: !!movement, forced: !!movement && isForcedAction(movement.passed.waypoints.at(-1)?.action, token) });
+      // `event.appeared`: there as the area appeared; neither: the area came onto it (Antilife Shell's barrier moved)
+      aborted = await this._executeRulesForTrigger(token, "entry", undefined, { moved: !!movement, appeared: this._activating, forced: !!movement && isForcedAction(movement.passed.waypoints.at(-1)?.action, token), teleported: isTeleport(movement) });
     } finally {
       if (aborted && movement) MidiRegionActivityBehaviorType._turnBack(token, movement, resumeMovement ?? undefined);
       else await resumeMovement?.();
@@ -326,7 +330,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     const resumeMovement = movement ? token.pauseMovement() : undefined;
     let aborted = false;
     try {
-      aborted = await this._executeRulesForTrigger(token, "exit", undefined, { moved: !!movement, forced: !!movement && isForcedAction(movement.passed.waypoints.at(-1)?.action, token) });
+      aborted = await this._executeRulesForTrigger(token, "exit", undefined, { moved: !!movement, forced: !!movement && isForcedAction(movement.passed.waypoints.at(-1)?.action, token), teleported: isTeleport(movement) });
     } finally {
       if (aborted && movement) MidiRegionActivityBehaviorType._turnBack(token, movement, resumeMovement ?? undefined);
       else await resumeMovement?.();

@@ -1586,7 +1586,7 @@
   "midi-qol.GenericActions.Search.found": "{name} finds {found}.",
   "midi-qol.GenericActions.Search.missed": "{name} ({skill} {total}) misses: {missed}.",
   "midi-qol.GenericActions.Search.none": "{name} finds nothing.",
-  "midi-qol.GenericActions.Search.confirm": "{name} searched with {skill}: {total}. Found: {found}. Reveal them?",
+  "midi-qol.GenericActions.Search.confirm": "{name} searched with {skill}: {total}. Reveal them?",
   "midi-qol.GenericActions.Config.legend": "Midi QOL Generic Actions",
   "midi-qol.GenericActions.Config.open": "Settings",
   "midi-qol.GenericActions.Config.use": "Use {part}",

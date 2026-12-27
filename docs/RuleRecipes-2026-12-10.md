@@ -599,7 +599,10 @@ activity conditions and target filters are not rules: bare names there are the u
 
 - **A creature can't enter (or leave) the area**: `abort` in an `area.entered` (or `area.left`) rule. Foundry stops the
   move at the area's edge (its region events split a move there) and midi puts the creature back on the move's previous
-  waypoint, outside (or inside). `event.moved` is false for a creature there as the area appeared; `event.forced` is true
+  waypoint, outside (or inside). `event.moved` is false for a creature there as the area appeared (`event.appeared`) and for one the area moved onto
+  (neither set: Antilife Shell ends when its caster moves the barrier onto a creature; at `area.left` with
+  `event.moved` false the area moved off it); `event.teleported` is true for a teleport, which never passes the edge
+  (a barrier stops a push, not a teleport: `event.moved && !event.teleported`); `event.forced` is true
   for a push or a teleport, which a rule usually lets through. Effects the area gives (`effect` at `area.entered`) carry
   the cast's choices, so their rules read `choices.<id>` too.
 
@@ -687,6 +690,11 @@ activity conditions and target filters are not rules: bare names there are the u
   Example (Daylight's *Daylight (Object)* activity, `mqsDaylightObjct`: the light behaviour on that emanation).
 
 ## Summoned creatures and senses
+
+- **A lightly obscured area**: a reminder only. The area's rule applies one of the item's effects carrying the status
+  `lightlyObscured` (`{ on: "area.entered", do: [{ type: "effect", mode: "apply", what: "<effect id>", to: "target" }] }`;
+  Insect Plague). Nothing is changed for its creature: when a Search finds or misses it, the GM's confirmation and log
+  name the effect beside its DC, and the GM unticks the finds that should not stand.
 
 - **Rules on a summoned creature**: dnd5e's summon creates its actor (dnd5e's actors24) with its features; an overlay on
   a feature, narrowed with `itemIds: ["<the feature's id>"]` when the identifier is generic, carries the rule. Something

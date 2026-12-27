@@ -1,4 +1,4 @@
-import { askOwner, yesNo } from "../../lib/askOwner.js";
+import { askOwner, registerOwnerForm, yesNo } from "../../lib/askOwner.js";
 import type { Activity } from "../../../globals.js";
 import { defineService, entries, register, reportServiceProblem } from "../../api/services.js";
 import { getSpeaker, isAutoFastForward, configLabel } from "../../utils.js";
@@ -147,14 +147,28 @@ export async function runSearch(context: GenericActionContext): Promise<false | 
   return undefined;
 }
 
-type ConfirmData = { text: string };
+/**
+ * A status an effect may carry (an area's, a GM's): its creature is Lightly Obscured. The Search changes nothing for it:
+ * the GM is told, and rules which of the finds stand.
+ */
+export const LIGHTLY_OBSCURED = "lightlyObscured";
+const CONFIRM_FORM = "midi-qol.searchConfirm";
 
-/** The GM confirms what the Search found (the setting): asked of the preferred GM, here when that is this client */
-async function gmConfirms(data: ConfirmData): Promise<boolean> {
-  if (configSettings.searchConfirm === false) return true;
-  const answer = await askOwner<string>(undefined, { user: preferredActiveGM(), kind: "confirm", title: say("Search.name"),
-    content: `<p>${foundry.utils.escapeHTML(data.text)}</p>`, buttons: yesNo(), timeoutMs: 0, fallback: () => "yes" });
-  return answer === "yes";
+/** What the GM is told of a candidate: its DC, and the effect that lightly obscures a creature */
+function candidateNote(candidate: SearchCandidate, also?: string): string {
+  const actor = candidate.target instanceof TokenDocument ? candidate.target.actor : undefined;
+  const obscured = actor?.statuses.has(LIGHTLY_OBSCURED) ? actor.appliedEffects.find(effect => effect.statuses.has(LIGHTLY_OBSCURED))?.name : undefined;
+  return `${candidate.label} (${[`DC ${candidate.dc}`, obscured, also].filter(Boolean).join(", ")})`;
+}
+
+/** The finds the GM lets stand (the setting; all of them unasked): asked of the preferred GM, each find a ticked box */
+async function gmConfirms(text: string, found: SearchCandidate[]): Promise<SearchCandidate[]> {
+  if (configSettings.searchConfirm === false) return found;
+  const escape = foundry.utils.escapeHTML;
+  const boxes = found.map((candidate, i) => `<label class="checkbox"><input type="checkbox" name="find-${i}" checked> ${escape(candidateNote(candidate))}</label>`);
+  const kept = await askOwner<number[]>(undefined, { user: preferredActiveGM(), kind: "confirm", title: say("Search.name"), form: CONFIRM_FORM,
+    content: `<p>${escape(text)}</p>${boxes.join("")}`, buttons: yesNo(), timeoutMs: 0, fallback: () => found.map((_, i) => i) });
+  return found.filter((_, i) => kept?.includes(i));
 }
 
 /**
@@ -175,10 +189,10 @@ export async function resolveSearch(subject: TokenDocument.Implementation, skill
   const searchedWith = { skill: Object.keys(scores).map(skillLabel).join(", "), total: Object.values(scores).join(", ") };
   let found = candidates.filter(finds);
   const missed = candidates.filter(candidate => !finds(candidate));
-  const list = (from: SearchCandidate[]) => from.map(c => `${c.label} (DC ${c.dc})`).join(", ");
-  if (found.length && !(await gmConfirms({ text: say("Search.confirm", { name: actor.name ?? "", ...searchedWith, found: list(found) }) }))) {
-    missed.push(...found);
-    found = [];
+  if (found.length) {
+    const kept = await gmConfirms(say("Search.confirm", { name: actor.name ?? "", ...searchedWith }), found);
+    missed.push(...found.filter(candidate => !kept.includes(candidate)));
+    found = kept;
   }
   for (const candidate of found) {
     try { await candidate.found(subject, total); }
@@ -187,7 +201,7 @@ export async function resolveSearch(subject: TokenDocument.Implementation, skill
   const content = found.length ? say("Search.found", { name: actor.name ?? "", found: found.map(c => c.label).join(", ") }) : say("Search.none", { name: actor.name ?? "" });
   if (!quiet || found.length) await ChatMessage.create({ speaker: getSpeaker(actor), content: `<p>${content}</p>` });
   if (missed.length && !quiet) {
-    const misses = missed.map(c => `${c.label} (DC ${c.dc}${usable(c).length ? "" : `, ${(c.skills ?? ["prc"]).map(skillLabel).join("/")}`})`).join(", ");
+    const misses = missed.map(c => candidateNote(c, usable(c).length ? undefined : (c.skills ?? ["prc"]).map(skillLabel).join("/"))).join(", ");
     // The GM's log only: made by the GM, so the searcher (a whisper's author sees it) never learns something was missed
     const chatData = { speaker: getSpeaker(actor), whisper: game.users!.filter(u => u.isGM).map(u => u.id!),
       content: `<p>${say("Search.missed", { name: actor.name ?? "", ...searchedWith, missed: misses })}</p>` };
@@ -209,5 +223,8 @@ const hiddenCreatures: SearchablesContributor = {
 };
 
 export function registerSearchContributors() {
+  // Yes: the ticked finds (their places in the list); No: none
+  registerOwnerForm(CONFIRM_FORM, { read: (form, action) => action !== "yes" ? []
+    : Array.from(form.querySelectorAll<HTMLInputElement>("input[name^='find-']:checked")).map(box => Number(box.name.slice(5))) });
   register("searchables", "midi-qol.hiddenCreatures", hiddenCreatures, { label: "midi-qol.Services.Member.hidingCreatures" });
 }
