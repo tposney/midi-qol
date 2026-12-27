@@ -711,6 +711,18 @@ An item's own save activity: `{ type: "use", activity: "<id>", to: "roller", con
     do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }] }
   ```
   From code: `completeActivityUse(activity, { midiOptions: { templateLocation: { x, y, removeDelay? } } })` is the same
+- **A condition that resists being cured, or that a creature refuses**: four events, the `-ing` ones before and
+  refusable with `abort`, the others after.
+  - `gainingCondition` (the creature's rules, `event.status`): a use's effects and statuses and a rule's `effect`
+    action ask before giving it a condition; refused, the effect that would give it isn't applied. A condition given
+    any other way (by hand, another module) is not asked about.
+  - `gainsCondition`: it has the condition (`event.status`, `event.effect`).
+  - `losingCondition` (the rules of each effect that gives the condition, `event.status`): raised when a rule ends
+    the condition (`effect` remove of a status, or of a filter that names statuses). Refused by any of them, nothing
+    is ended. Contagion: `{ id: "resists", on: "losingCondition", if: "event.status === 'poisoned'", do: [{ type:
+    "save", ability: ["con"], dc: "@origin.dc", to: "self", ifFailed: [{ type: "abort" }], ifSaved: [{ type: "end" }] }] }`.
+  - `losesCondition`: no effect of its own gives it the condition any more (`event.status`, `event.effect`).
+
   awaitable trap use (a TrapWorkflow run as any use is).
 
 - **The caster isn't affected by its own area**: `"-self"` in the target's `affects.special`. Example (Entangle: "each

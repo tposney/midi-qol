@@ -115,6 +115,37 @@ function onCreateEffect(effect: ActiveEffect.Implementation) {
     void raise("gainsCondition", actor, { effect, status }, undefined, false, { target: tokenFor(actor) ?? undefined, ...(source ? { source } : {}) });
 }
 
+/**
+ * Whether the creature's rules refuse a condition it is about to be given (gainingCondition: an `abort`). Asked by a
+ * use's effects and statuses and by a rule's `effect` action; a condition given any other way is not asked about.
+ * @param source the creature giving it
+ */
+export async function refusesCondition(actor: Actor.Implementation, status: string, source?: Actor.Implementation | null): Promise<boolean> {
+  let refused = false;
+  const context: EventContext = { actor, target: tokenFor(actor) ?? undefined, ...(source ? { source } : {}), event: { status, cancel: () => { refused = true; } } };
+  if (!collectEntries("gainingCondition", context).length) return false;
+  await runEvent("gainingCondition", context);
+  return refused;
+}
+
+/** Whether the rules of an effect that gives the creature the condition refuse its ending (losingCondition: an `abort`) */
+export async function keepsCondition(actor: Actor.Implementation, status: string): Promise<boolean> {
+  let kept = false;
+  for (const effect of actor.effects.filter(e => !e.disabled && e.statuses.has(status)))
+    await runEffectEvent("losingCondition", effect, actor, { status, cancel: () => { kept = true; } });
+  return kept;
+}
+
+/** The effect no longer gives these statuses (deleted, disabled, or stripped of them): each one no other effect gives is lost */
+function onStatusesGone(effect: ActiveEffect.Implementation, statuses: Iterable<string>) {
+  if (!game.user?.isActiveGM || !(effect.parent instanceof Actor)) return;
+  const actor = effect.parent;
+  for (const status of statuses) {
+    if (actor.effects.some(other => other !== effect && !other.disabled && other.statuses.has(status))) continue;
+    void raise("losesCondition", actor, { effect, status });
+  }
+}
+
 const dealt = new WeakSet<Workflow>();
 
 /** The use damaged a target: the user's dealsDamage, once per use */
@@ -129,6 +160,9 @@ export function registerBearerEvents() {
   registerEvent("bloodied", { label: "The bearer drops to half its hit points or fewer" });
   registerEvent("dies", { label: "The bearer dies (the dead status)" });
   registerEvent("gainsCondition", { label: "The bearer gains a condition or status (event.status)" });
+  registerEvent("gainingCondition", { label: "The bearer is about to be given a condition by a use or a rule (event.status; abort: it isn't given)" });
+  registerEvent("losesCondition", { label: "The bearer loses a condition or status (event.status): no effect of its own gives it any more" });
+  registerEvent("losingCondition", { label: "A rule is about to end a condition this effect gives its bearer (event.status; abort: it isn't ended)" });
   registerEvent("attacks", { label: "The bearer makes an attack" });
   registerEvent("casts", { label: "The bearer casts a spell" });
   registerEvent("dealsDamage", { label: "The bearer's use deals damage" });
@@ -138,6 +172,16 @@ export function registerBearerEvents() {
   }, { priority: USE_ORDER.rules });
   onFact<HpChanged>("creature.hp.changed", "midi-qol.bearerEvents", onHpChanged, { on: "all" });
   Hooks.on("createActiveEffect", effect => { onCreateEffect(effect); onEffectStarted(effect); });
+  // The statuses an effect gave before a change that may take them (carried with the update to every client)
+  type Had = { midiHadStatuses?: string[] };
+  Hooks.on("preUpdateActiveEffect", (effect, changed, options) => {
+    if ("statuses" in changed || changed.disabled === true) (options as unknown as Had).midiHadStatuses = effect.disabled ? [] : [...effect.statuses];
+  });
+  Hooks.on("updateActiveEffect", (effect, _changed, options) => {
+    const had = (options as unknown as Had).midiHadStatuses;
+    if (had?.length) onStatusesGone(effect, had.filter(status => effect.disabled || !effect.statuses.has(status)));
+  });
+  Hooks.on("deleteActiveEffect", effect => { if (!effect.disabled) onStatusesGone(effect, effect.statuses); });
   registerEvent("ended", { label: "The effect holding the entry ends (deleted or disabled; event.reason: why, event.expired: its time ran out)" });
   Hooks.on("deleteActiveEffect", (effect, options) => onEffectEnded(effect, options as { "expiry-reason"?: string }));
   registerEvent("timePassed", { label: "World time passes while the effect holding the entry lasts (event.minutes: whole minutes of its time completed)" });

@@ -37,6 +37,7 @@ import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js
 import { AddedActivity, addedIdOfDamage, addedIdOfRoll, isBaseDamageRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
+import { refusesCondition } from "./lib/entries/bearerEvents.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageMessages, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
 import { CardStateStore, jsonSafe, type DamageContribution } from "./lib/cardStateStore.js";
 import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, unTimedExecuteAsGM } from "./GMAction.js";
@@ -3576,7 +3577,10 @@ export class Workflow {
       foundry.utils.setProperty(effectData, "system.origin", { activity: activity.uuid, effect: concentrationUuid ?? null, message: this.itemCardUuid ?? null });
       if (concentrationUuid) foundry.utils.setProperty(effectData, "flags.dnd5e.dependentOn", concentrationUuid);
     };
-    for (const entry of entries) await applyStatusCondition(token.actor, entry.id, { specialDuration: entry.specialDuration, prepare });
+    for (const entry of entries) {
+      if (await refusesCondition(token.actor, entry.id, this.actor)) continue;
+      await applyStatusCondition(token.actor, entry.id, { specialDuration: entry.specialDuration, prepare });
+    }
   }
 
   /** effectsSelectTargets has run: its target sets are set for the steps after it */
@@ -3679,8 +3683,10 @@ export class Workflow {
    */
   async effectsResolve() {
     this.effectTargetsSelected();
-    // A midi automation (flags.cat.automation) brings its own effects: a same-named Convenient Effect would double them
-    let useCE: string = foundry.utils.getProperty(this.activity.item?.flags ?? {}, "cat.automation") ? "none" : configSettings.autoCEEffects;
+    // A midi automation (flags.cat.automation) brings its own effects: a same-named Convenient Effect would double them.
+    // forceCEOff: an item built for a rule's roll (an effect's tick) is named for the rule, never for a Convenient Effect
+    const itemFlags = this.activity.item?.flags ?? {};
+    let useCE: string = foundry.utils.getProperty(itemFlags, "cat.automation") || foundry.utils.getProperty(itemFlags, `${MODULE_ID}.forceCEOff`) ? "none" : configSettings.autoCEEffects;
     if (this.activity.midiProperties?.autoCEEffects && this.activity.midiProperties.autoCEEffects !== "default") {
       useCE = this.activity.midiProperties.autoCEEffects;
     }
@@ -3825,7 +3831,14 @@ export class Workflow {
     // One source on one target: its effects, then its on-save effects, then its statuses and on-save statuses
     const applyLane = async (lane: Lane, token: TokenDocument.Implementation, on: { effects: boolean, statuses: boolean, onSave: boolean }, afterEffects?: () => Promise<void>) => {
       if (!lane.activity) return;
-      const apply = async (effects: ActiveEffect.Implementation[]) => {
+      const apply = async (all: ActiveEffect.Implementation[]) => {
+        // An effect giving a condition the target's rules refuse (gainingCondition) isn't applied to it
+        const effects: ActiveEffect.Implementation[] = [];
+        for (const effect of all) {
+          let refused = false;
+          if (token.actor) for (const status of effect.statuses) if (!refused) refused = await refusesCondition(token.actor, status, this.actor);
+          if (!refused) effects.push(effect);
+        }
         if (effects.length) await globalThis.DAE.doActivityEffects(lane.activity, true, [token], effects.map(ef => ef.uuid), this.#laneEffectsData(doEffectsData, lane.added));
       };
       if (on.effects) await apply(lane.applied);

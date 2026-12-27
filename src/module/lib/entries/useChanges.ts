@@ -10,6 +10,7 @@ import type { Activity } from "../../../globals.js";
 import { unTimedExecuteAsGM, preferredActiveGM } from "../../GMAction.js";
 import { rollTable, type TableDeclaration } from "../tables.js";
 import { dependedOn, holderOf, conditionDataFor, keepRoll, registerAction, runActions, type ActionRun } from "./engine.js";
+import { keepsCondition, refusesCondition } from "./bearerEvents.js";
 import type { Workflow } from "../../Workflow.js";
 import type { FoundEntry } from "./types.js";
 import type { EntryAction } from "./types.js";
@@ -263,6 +264,8 @@ function statusConfig(id: string): StatusConfig | undefined {
  */
 export async function endCondition(actor: Actor.Implementation, statusId: string, { whole = false, reason }: { whole?: boolean, reason?: string } = {}): Promise<boolean> {
   if (!actor.uuid) return false;
+  // An effect that gives it may refuse (Contagion: a save first): then the condition doesn't end
+  if (await keepsCondition(actor, statusId)) return false;
   // The condition's own effect: dnd5e's condition effect (its type names the status), or the status's fixed-id effect
   const conditionOf = (effect: ActiveEffect.Implementation) => (effect.type as string) === "condition" ? (effect.system as { type?: string }).type
     : [...effect.statuses].find(status => statusConfig(status)?._id === effect.id);
@@ -352,6 +355,10 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
       if (await directRoll(user, "check", { ability, dc: 10 + verdict.level }, run.conditionData)) ended.push(effect);
     }
   }
+  // A condition named by the filter: an effect that gives it may refuse, and then none that give it are ended
+  let kept: ActiveEffect.Implementation[] = ended;
+  for (const status of filter.statuses ?? []) if (kept.some(e => e.statuses.has(status)) && await keepsCondition(actor, status)) kept = kept.filter(e => !e.statuses.has(status));
+  ended.splice(0, ended.length, ...kept);
   if (!ended.length || !actor.uuid) return;
   const reason = { "expiry-reason": `midi-qol:entry:${run.found.entry.id}` };
   await unTimedExecuteAsGM("removeEffects", { actorUuid: actor.uuid, effects: ended.map(e => e.id!), options: reason });
@@ -398,7 +405,8 @@ async function effectAction(run: ActionRun) {
     if (status && !lasting) {
       // Removing a condition ends it wherever it comes from, not only dnd5e's bare status
       if (mode === "remove") await endCondition(actor, status.id, { whole: run.action.whole === true, reason: `midi-qol:entry:${run.found.entry.id}` });
-      else if (!actor.statuses.has(status.id)) await unTimedExecuteAsGM("toggleStatusEffect", { actorUuid: actor.uuid, statusId: status.id, options: { active: true } });
+      else if (!actor.statuses.has(status.id) && !await refusesCondition(actor, status.id, holderOf(run)))
+        await unTimedExecuteAsGM("toggleStatusEffect", { actorUuid: actor.uuid, statusId: status.id, options: { active: true } });
       continue;
     }
     // The effect the event is about (gainsCondition's): only that one, if it is on this creature
@@ -488,6 +496,10 @@ async function effectAction(run: ActionRun) {
     if (carried.length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.rolls`, Object.fromEntries(carried));
     const choices = run.conditionData.choices;
     if (choices && typeof choices === "object" && Object.keys(choices).length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.choices`, { ...choices });
+    // A condition the copy would give that the creature's rules refuse: the copy isn't applied
+    let refused = false;
+    for (const given of (Array.isArray(data.statuses) ? data.statuses : []) as string[]) if (!refused) refused = await refusesCondition(actor, given, holderOf(run));
+    if (refused) continue;
     await unTimedExecuteAsGM("createEffects", { actorUuid: actor.uuid, effects: [data] });
   }
 }
