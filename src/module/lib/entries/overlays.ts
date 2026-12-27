@@ -944,10 +944,14 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
   // The item's id for an activity the base has under another: what names it (a rule, a trigger) names the base's
   const sameAs = new Map<string, string>();
   const effectNames = (activity: ActivityLike, doc: Item.Implementation) => [...(activity.effects ?? [])].map(e => doc.effects.get(e._id ?? "")?.name ?? "");
+  // The base's activities the item keeps under their own id: none of them is another activity's by name (the item renamed
+  // one and added another under its old name: Call Lightning's storm strike)
+  const keptById = new Set(activitiesOf(item).filter(a => baseActivities.some(b => b.id === a.id && b.type === a.type)).map(a => a.id));
   for (const activity of activitiesOf(item)) {
     if (isOverlayPart(activity.flags)) continue;
     // The same id first (a copy keeps its base's ids; two unnamed activities of a type are told apart), else type and name
-    const match = baseActivities.find(a => a.id === activity.id && a.type === activity.type) ?? baseActivities.find(a => a.type === activity.type && a.name === activity.name);
+    const match = baseActivities.find(a => a.id === activity.id && a.type === activity.type)
+      ?? baseActivities.find(a => a.type === activity.type && a.name === activity.name && !keptById.has(a.id));
     if (!match) { activities[activity.id] = activity.toObject(); continue; }
     const lists: string[] = [];
     // Written for the base's activity: the item's may have another id (matched by type and name)
@@ -963,14 +967,17 @@ export function overlayDiff(item: Item.Implementation, base: Item.Implementation
     changes.push(...activityChanges);
     if (match.id !== activity.id) sameAs.set(activity.id, match.id);
     const beyond = entriesBeyond(activityEntries(activity), activityEntries(match));
-    if (beyond.length) activities[match.id] = { _id: match.id, type: activity.type, name: activity.name, flags: { [MODULE_ID]: { entries: beyond } } };
+    // Its stored name (a blank one is shown as its type's label): what the base's activity is matched by when the overlay is applied
+    const storedName = (sourceOf(item).system?.activities?.[activity.id] as { name?: string } | undefined)?.name ?? "";
+    if (beyond.length) activities[match.id] = { _id: match.id, type: activity.type, name: storedName, flags: { [MODULE_ID]: { entries: beyond } } };
   }
   const beyond = entriesBeyond(item.getFlag(MODULE_ID, "entries"), base.getFlag(MODULE_ID, "entries"));
   const ownEntries = beyond.length ? beyond : undefined;
   // What the base has that the item doesn't: deleted from the item, so the overlay takes it away
   const itemActivities = activitiesOf(item);
   for (const activity of baseActivities)
-    if (!itemActivities.some(a => a.id === activity.id || (a.type === activity.type && a.name === activity.name)))
+    // Kept by the item: under the same id with the same type (its type changed: carried whole in its place), or by type and name
+    if (!itemActivities.some(a => a.type === activity.type && (a.id === activity.id || (a.name === activity.name && !keptById.has(a.id)))))
       removes.push({ kind: "activity", name: activity.name ?? "", id: activity.id, ...(activity.type ? { type: activity.type } : {}) });
   for (const effect of base.effects)
     if (!item.effects.has(effect.id ?? ""))
