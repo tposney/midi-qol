@@ -54,6 +54,8 @@ export const yesNo = (): FormButton[] => [
 export interface OwnerAsk<T> extends Omit<AskSpec<T | null>, "type" | "data" | "actorUuid" | "label">, FormSpec {
   /** Who is asked (default: answererFor the actor) */
   user?: User.Implementation | null;
+  /** Not a form: a request of another registered handler, with its data (a pick in the target confirmation) */
+  request?: { type: string, data: object };
 }
 
 /**
@@ -65,13 +67,13 @@ export interface OwnerAsk<T> extends Omit<AskSpec<T | null>, "type" | "data" | "
 export async function askOwner<T>(actor: Actor.Implementation | null | undefined, ask: OwnerAsk<T>): Promise<T | null> {
   const user = ask.user ?? answererFor(actor);
   if (!user) return ask.fallback();
-  const { form, title, content, buttons, inline, classes, position, user: _user, ...spec } = ask;
+  const { form, title, content, buttons, inline, classes, position, user: _user, request: other, ...spec } = ask;
   // A GM answering from the player list: the request's own answers, else its default or closed (as the player closing it)
   const gmChoices = spec.gmChoices ?? {
     default: { label: "midi-qol.PlayerWaits.Choice.default", value: spec.fallback },
     close: { label: "midi-qol.PlayerWaits.Choice.close", value: () => null }
   };
-  const request = askUser<T | null>(user, { ...spec, gmChoices, type: OWNER_FORM_REQUEST, data: { form, title, content, buttons, inline, classes, position } satisfies FormSpec,
+  const request = askUser<T | null>(user, { ...spec, gmChoices, type: other?.type ?? OWNER_FORM_REQUEST, data: other?.data ?? { form, title, content, buttons, inline, classes, position } satisfies FormSpec,
     actorUuid: actor?.uuid ?? undefined, label: title });
   try { return (await request.settled).value as T | null; }
   catch { return ask.fallback(); }

@@ -494,6 +494,9 @@ async function effectAction(run: ActionRun) {
     // activity's applied effect has them
     const carried = Object.entries((run.conditionData.rolls ?? {}) as Record<string, unknown>).filter(([, value]) => typeof value === "number");
     if (carried.length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.rolls`, Object.fromEntries(carried));
+    // The rule's own scaling value (the charges or slot level it paid): which one this copy is of
+    const scaling = run.conditionData.scaling as { own?: boolean, value?: number } | undefined;
+    if (scaling?.own) foundry.utils.setProperty(data, `flags.${MODULE_ID}.scaling`, scaling.value);
     const choices = run.conditionData.choices;
     if (choices && typeof choices === "object" && Object.keys(choices).length) foundry.utils.setProperty(data, `flags.${MODULE_ID}.choices`, { ...choices });
     // A condition the copy would give that the creature's rules refuse: the copy isn't applied

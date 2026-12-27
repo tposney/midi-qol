@@ -28,11 +28,12 @@ export function namedValue(data: Record<string, unknown>, value: unknown): unkno
   return found[2].split(".").reduce<unknown>((at, key) => at && typeof at === "object" ? (at as Record<string, unknown>)[key] : undefined, values);
 }
 
-const RULE_VALUE = /@((?:rolls|counts|taken)\.[\w-]+(?:\.[\w-]+)*)/g;
+const RULE_VALUE = /@((?:rolls|counts|taken|scaling)\.[\w-]+(?:\.[\w-]+)*)/g;
 
 /**
  * A formula or an effect change's value with the numbers the rule has (`@rolls.<as>`, `@counts.<name>`,
- * `@taken.<type>`) in place; one it has no number for is left as written
+ * `@taken.<type>`, `@scaling.increase` / `.value`: its own scaled cost's, else the use's) in place; one it has no
+ * number for is left as written
  * @param text the formula or value
  * @param data the rule's condition data
  */

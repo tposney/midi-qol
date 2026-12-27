@@ -79,6 +79,7 @@ export function entryFields(): Fields {
     offer: new SelectField({ ...opt, label: F("offer") }, { choices: words("Offer", ["always", "ask", "reaction", "toggle", "casting"]) }),
     when: new SelectField({ ...opt, label: "midi-qol.Entries.Field.when" }, { choices: words("When", ["failure", "success"]) }),
     activity: new SelectField({ ...opt, label: F("activity") }, { choices: itemActivityChoices }),
+    scalingIf: new ConditionField({ ...opt, label: F("scalingIf") }),
     // The item's settings scope the rule reads (`config.*`, `@config.*`, an activity named by a setting): two rules alike but for it
     settings: new f.StringField({ ...opt, label: F("settings") }),
     cost: group(F("cost"), {

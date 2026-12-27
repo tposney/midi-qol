@@ -70,6 +70,8 @@ export interface Entry {
   /** A roll event's rule with no bonus of its own, asked or a reaction: offered only after a failed (or successful) roll */
   when?: "failure" | "success";
   activity?: string;
+  /** Its activity's scaling values on offer: tried for each as `scaling`; one it refuses is shown but not chosen */
+  scalingIf?: string;
   cost?: EntryCost;
   choose?: Record<string, unknown>;
   limit?: EntryLimit;

@@ -113,7 +113,7 @@ on them. Only the item's own Other Activity and the ammunition's activity are de
   limit: { per: "turn" },
   activity: "<the smite's activity>",
   if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
-  do: [{ type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage" }]
+  do: [{ type: "bonus", kind: "activity", rolls: "damage" }]
 }
 ```
 

@@ -6,10 +6,10 @@ import { activityChoiceKey, isAutoChoice, rememberChoices, rememberCheckbox, rem
 import { conditionsPresent } from "./entries/conditionRemoval.js";
 import { askOwner, damageTypeOption, FIELDS_FORM, iconSelect, type FormOption } from "./askOwner.js";
 import { configSettings } from "../settings.js";
-import { evalCondition, findNearby, updateUserTargets } from "../utils.js";
+import { evalCondition, findNearby } from "../utils.js";
 import { tokenFor } from "./tokenResolver.js";
 import { tokenOf } from "./tokenDocumentSet.js";
-import { confirmTargets } from "../services/targetConfirmation/service.js";
+import { chooseTokens } from "../services/targetConfirmation/chooseTokens.js";
 
 /*
  * Choices: named choices an activity declares
@@ -480,24 +480,22 @@ export async function askEntryChoice(declaration: ChoiceDeclaration, workflow: W
     return value === CLOSED ? undefined : value as ChoiceValue;
   }
   // The user's targets and the choice's creatures to start with; any creature added or removed in the target confirmation
-  if (confirmsTargets(declaration) && workflow.activity) {
+  if (confirmsTargets(declaration)) {
     // Targeted to start with (`from: ["allies"]` or `["enemies"]`): those of its side, or of another; else all it can see
     const context = contextOf(declaration, workflow, subjects);
     const side = context.declaration.from?.[0], own = tokenFor(subjectOf(context))?.disposition;
     const options = choiceOptions(declaration, workflow, subjects);
     // Only the creatures its filter allows can be picked
-    const allowed = options.map(option => option.value).filter(Boolean);
-    const offered = options.flatMap(({ doc }) => doc instanceof TokenDocument
-      && (side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true) ? [doc.id] : []);
+    const tokens = options.flatMap(({ doc }) => doc instanceof TokenDocument ? [doc] : []);
+    const offered = tokens.filter(doc => side === "allies" ? doc.disposition === own : side === "enemies" ? doc.disposition !== own : true);
     // At most `max` may be picked: more than that offered, none is targeted to start with (the user picks)
     const max = evaluateNumber(context.declaration.max, workflow, context.declaration);
-    const start = max !== undefined && offered.length > max ? [] : offered;
-    updateUserTargets([...[...game.user?.targets ?? []].map(token => token.id), ...start]);
+    const targeted = new Set([...game.user?.targets ?? []].map(token => token.document));
+    const preselected = [...tokens.filter(doc => targeted.has(doc) && !offered.includes(doc)), ...(max !== undefined && offered.length > max ? [] : offered)];
     // A use that confirms no targets (a triggered one) is not asked
-    const confirmed = ["none", "never"].includes(workflow.workflowOptions?.targetConfirmation ?? "")
-      || await confirmTargets(workflow.activity, "preTemplate", { title: title || declaration.label, anyCreature: true, workflowOptions: { includeTargets: allowed } });
-    const picked = [...game.user?.targets ?? []].map(token => token.document.uuid ?? "").filter(uuid => allowed.includes(uuid));
-    return confirmed ? (max !== undefined ? picked.slice(0, max) : picked) : undefined;
+    const picked = ["none", "never"].includes(workflow.workflowOptions?.targetConfirmation ?? "") ? preselected
+      : await chooseTokens({ tokens, preselected, min: 0, max: max ?? tokens.length, actor: answererOf([declaration], workflow, subjects), title: title || declaration.label });
+    return picked?.slice(0, max).map(doc => doc.uuid ?? "");
   }
   const answers = await askChoices([declaration], workflow, subjects, title);
   return answers?.[declaration.id];

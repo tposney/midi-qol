@@ -364,6 +364,9 @@ activity conditions and target filters are not rules: bare names there are the u
   ```
 
 - **A triggered use on creatures around the target**: `to: "near"` with `near: { within, of: "target", withTarget, max }`.
+  With a number for `max` the holder's player picks them in the target confirmation, on their own screen whoever's
+  client runs the rule: the nearest are targeted to start with and others are added by targeting them. `withSelf: true`
+  lets the holder be one of them (Lifeburst's heal around the creature hit).
   Walls between leave a creature out; `wallsBlock: false` in `near` takes those behind walls too (every creature of a
   kind on the map: a large `within`).
 
@@ -523,16 +526,51 @@ activity conditions and target filters are not rules: bare names there are the u
   { "key": "system.skills.prc.roll.mode", "type": "add", "value": -1, "phase": "initial" }
   ```
 
-- **Paid by a spell**: the rule's `activity` is the spell's activity, so the lowest slot left is spent; with
-  `chooseSlot: true` on the bonus action, the row's slot select picks it from dnd5e's options (`MidiQOL.usage`: the
-  spell's level or higher, pact and method slots, empty ones disabled), `@bonus.scaling` its level. dnd5e spends the
-  slot; a Bonus Action activation also costs the Bonus Action. No slot left: not offered.
+- **Paid by a spell**: the rule's `activity` is the spell's activity. The row's slot select picks the slot from dnd5e's
+  options (`MidiQOL.usage`: the spell's level or higher, pact and method slots, empty ones disabled), starting at the
+  lowest left, which is also what an unasked rule spends. The rule reads the choice as dnd5e's `scaling`
+  (`@scaling.increase`: the levels above the spell's own). dnd5e spends the slot; a Bonus Action activation also costs
+  the Bonus Action. No slot left: not offered.
+
+- **Paid by charges, as many as the player picks** (an extra die per charge): the rule's `activity` spends the item's
+  uses with dnd5e's consumption scaling allowed (the activity sheet's Consumption: scaling allowed, a maximum such as
+  `@item.uses.value`; as a wand's charges). Nothing in the rule turns it on. At a roll event the row picks the scaling
+  value; at any other event the offer's row does. dnd5e spends the charges, and the rule reads the choice as dnd5e's
+  `scaling` in its bonus formula, its actions and the effects it applies (`@scaling.value`: the number picked, from 1;
+  `@scaling.increase`: those above the first). The rule's own `if` is decided before the choice: there `scaling` is
+  still the use's (also `item.flags.dnd5e.scaling`). Tests 153.17, 153.18, 145.54.
+  ```js
+  // A check outside a use: 1d6 for each charge
+  { id: "flourish", on: "roll.preResult", who: { is: "self" }, offer: "ask", activity: "chargeActivity000",
+    if: "event.skill === 'prf'", do: [{ type: "bonus", kind: "add", formula: "(@scaling.value)d6", rolls: ["skill"] }] }
+  // Damage on a hit: the activity's own damage added, its dice scaled by its damage part's scaling (no formula)
+  { id: "shock", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "chargeDamage0000",
+    if: "event.kind === 'damage' && !!tags.result.hit", do: [{ type: "bonus", kind: "activity", rolls: "damage" }] }
+  ```
 
   Example (Searing Smite, item rule; `M4KS57lcf4K6fUMU` is the spell's *Damage* activity):
   ```js
   { id: "smite", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "M4KS57lcf4K6fUMU",
     if: "tags.use.attack === 'mwak' && !!tags.result.hit",
-    do: [{ type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage" }] }
+    do: [{ type: "bonus", kind: "activity", rolls: "damage" }] }
+  ```
+
+- **Each scaling value once a day** (each slot level, each number of charges): the rule's `scalingIf`, a condition
+  tried for every value on offer with that value as `scaling`; a value it refuses is shown but can't be picked, and
+  with none left the rule is not offered. What makes a value used is an effect the rule applies to its holder: the copy
+  records the value it was applied at (`flags.midi-qol.scaling`), and lasts until the next new day (the effect's own
+  `duration.expiry: "newDay"`: the calendar's sunrise or a rest that starts a new day, by DAE). Give the effect DAE's
+  *Stacking* "multi" (one copy per value) and *Expiry Mode* Delete (`flags.dae.expiryMode: "delete"`), so a spent mark
+  never lingers disabled. Once a day with no scaling is the same mark and `if: "!hasEffect(self, { effect: '<id>' })"`
+  (Geas, Content test 218.116); `limit: { per: "day" }` counts midnight to midnight instead. Test 145.57.
+
+  Example (Griffon's Saddlebag Lifeburst, item rule; `gsbLifeburst0000` is its heal, whose cost is a spell slot scaled
+  by level, 1st to 3rd; `gsbLifeUsed00000` its *Level Used* effect):
+  ```js
+  { id: "lifeburst", on: "use.target.each", offer: "ask", activity: "gsbLifeburst0000", if: "!!outcome?.attack?.hit",
+    scalingIf: "!self.actor.effects.some(e => e.active && e.flags?.['midi-qol']?.fromEffect === 'gsbLifeUsed00000' && e.flags['midi-qol'].scaling === scaling.value)",
+    do: [{ type: "use", activity: "gsbLifeburst0000", to: "near", near: { within: 5, of: "target", max: 4, disposition: "ally", withSelf: true }, consume: false },
+         { type: "effect", mode: "apply", what: "gsbLifeUsed00000", to: "self" }] }
   ```
 
 - **Options that can't all be paid for are one choice**: nothing to write. A prompt's rows carry the pools they draw on
@@ -552,7 +590,7 @@ activity conditions and target filters are not rules: bare names there are the u
 
 - **An activity added to its owner's hit** (its own damage, use condition, save and effects on the weapon's card): a rule
   on the spell, `on: "roll.postResult"`, `who: { is: "self" }`, `offer: "ask"` (none: always, unasked, the lowest slot),
-  the spell's `activity`, a `bonus` action `kind: "activity", chooseSlot: true, rolls: "damage"`. Taken, the slot (and
+  the spell's `activity`, a `bonus` action `kind: "activity", rolls: "damage"`. Taken, the slot (and
   Bonus Action) is spent, the activity's damage is rolled at the slot's level as the use's other damage, its effects reach
   the target at that level and a concentration spell starts concentrating. The damage is doubled by a critical unless
   `critical: "never"`, and only if dnd5e's data allows it: the activity's `damage.critical.allow: true` (dnd5e's SRD
@@ -568,8 +606,8 @@ activity conditions and target filters are not rules: bare names there are the u
   and `banefulDamage000` stand for two activity ids; the rule's `activity` is the first):
   ```js
   do: [
-    { type: "bonus", kind: "activity", chooseSlot: true, rolls: "damage", if: "!['fiend', 'undead'].includes(tags.target.type)" },
-    { type: "bonus", kind: "activity", activity: "banefulDamage000", chooseSlot: true, rolls: "damage", if: "['fiend', 'undead'].includes(tags.target.type)" }
+    { type: "bonus", kind: "activity", rolls: "damage", if: "!['fiend', 'undead'].includes(tags.target.type)" },
+    { type: "bonus", kind: "activity", activity: "banefulDamage000", rolls: "damage", if: "['fiend', 'undead'].includes(tags.target.type)" }
   ]
   ```
 
@@ -582,7 +620,7 @@ activity conditions and target filters are not rules: bare names there are the u
   ```js
   { id: "radiant", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "spellDamage00000",
     if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
-    do: [{ type: "bonus", kind: "add", formula: "(@bonus.scaling + 1)d8", damageType: "radiant", chooseSlot: true, rolls: "damage" }] }
+    do: [{ type: "bonus", kind: "add", formula: "(@scaling.increase + 2)d8", damageType: "radiant", rolls: "damage" }] }
   ```
 
 - **What a roll's bonuses added, on the card**: automatic, for every bonus a use's attack, damage or save roll takes: a

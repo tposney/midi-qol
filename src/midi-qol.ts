@@ -145,7 +145,6 @@ import { installUse } from "./module/activities/useRelaunch.js";
 import { useAs } from "./module/activities/use.js";
 import { confirmTargets, setupTargets } from "./module/activities/useTargets.js";
 import { attachRegionActivityBehavior, registerRegionForms } from "./module/activities/regions.js";
-import { registerChooseTokensForm } from "./module/services/targetConfirmation/chooseTokens.js";
 import { planTeleport } from "./module/activities/teleport.js";
 import { cardDamageRolls, cardsApi } from "./module/lib/cardState.js";
 import { installFormulaAndPlacement } from "./module/rolls/formula.js";
@@ -765,7 +764,7 @@ Hooks.once('init', async function () {
   registerMidiRollKinds();
   damageModifiersService.register("midi-qol.targetedBonuses", targetedDamageBonusContributor, { label: "midi-qol.Services.Member.targetedBonuses" });
   defineTargetConfirmationService(resolveTargetConfirmation);
-  defineChooseTokensService();
+  defineChooseTokensService(pickTargets);
   defineRollBonusesService();
   // The flags first: their rows lead the prompt
   registerOptionalFlagBonuses();
@@ -829,7 +828,6 @@ Hooks.once('init', async function () {
   registerMacroAction();
   registerOwnerForms();
   registerRegionForms();
-  registerChooseTokensForm();
   registerEntryOffers();
   registerCastingOffers();
   registerResponseEvents();
@@ -1206,7 +1204,8 @@ Hooks.on("dae.addSpecialDurations", daeSpecialDurations => {
   daeSpecialDurations["isMoved"] = i18n("dae.isMoved");
   daeSpecialDurations["longRest"] = i18n("DND5E.REST.Long.Label");
   daeSpecialDurations["shortRest"] = i18n("DND5E.REST.Short.Label");
-  daeSpecialDurations["newDay"] = `${i18n("DND5E.REST.NewDay.Label")}`;
+  // An expiry event where DAE registers it (ended at the calendar's sunrise too); a special duration, ended at a rest, with an older DAE
+  if (!("newDay" in ((CONFIG.ActiveEffect as unknown as { expiryEvents?: Record<string, string> }).expiryEvents ?? {}))) daeSpecialDurations["newDay"] = `${i18n("DND5E.REST.NewDay.Label")}`;
   Object.keys(GameSystemConfig.abilities).forEach(abl => {
     let ablString = GameSystemConfig.abilities[abl].label;
     daeSpecialDurations[`isSave.${abl}`] = `${i18n("dae.isRollBase")} ${ablString} ${i18n("dae.isSaveDetail")}`;
@@ -1499,7 +1498,7 @@ import { stanchDC } from './module/lib/stanch.js';
 import { applyStatusCondition as applyStatusConditionFn, getTokenDocument as getTokenDocumentFn } from './module/utils.js';
 import { setupTokenNames, tokenName, tokenNameMarkup } from './module/lib/tokenNames.js';
 import { setupCardNoteMessage } from './module/ChatClasses/CardNoteMessage.js';
-import { computeTargetsFromTemplates, requiresTargetConfirmation, resolveTargetConfirmation, selectTargetsFromTemplates, showItemInfo } from './module/activities/activityHelpers.js';
+import { computeTargetsFromTemplates, pickTargets, requiresTargetConfirmation, resolveTargetConfirmation, selectTargetsFromTemplates, showItemInfo } from './module/activities/activityHelpers.js';
 import { setupUsageCard } from './module/activities/usageCard.js';
 import { installActivitySheets } from './module/activities/activitySheets.js';
 import { initUseRelaunch } from './module/activities/useRelaunch.js';

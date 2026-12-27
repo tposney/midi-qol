@@ -120,9 +120,11 @@ export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: 
     activity, to: text(a.to), rollAs: text(a.rollAs), condition: text(a.condition), ability: text(a.ability),
     chain: typeof a.chain === "string" || typeof a.chain === "number" ? String(a.chain) : undefined,
     consume: flag(a.consume), configure: flag(a.configure), side: side?.uuid ?? undefined,
+    about: typeof run.found.entry.label === "string" ? game.i18n?.localize(run.found.entry.label) : undefined,
+    scaling: (run.conditionData.scaling as { own?: boolean, increase?: number } | undefined)?.own ? (run.conditionData.scaling as { increase: number }).increase : undefined,
     ...(near ? { near: { within: Number(near.within ?? 30), max: near.max === undefined ? undefined : String(near.max),
       disposition: (near.disposition === "enemy" || near.disposition === "ally" ? near.disposition : "any") as NearDisposition,
-      of: near.of === "target" ? "target" : undefined, withTarget: !!near.withTarget, wallsBlock: near.wallsBlock !== false } } : {}),
+      of: near.of === "target" ? "target" : undefined, withTarget: !!near.withTarget, withSelf: !!near.withSelf, wallsBlock: near.wallsBlock !== false } } : {}),
     ...(spot ? { placements: [spot] } : {}), ...(a.place === "target" ? { place: "target" as const } : {}),
     // `place: "area"`: its own template at the centre of the event's area (a use event: the area that use placed)
     ...(a.place === "area" ? { templateAt: () => eventArea(run)?.center ?? undefined } : {}),
@@ -150,7 +152,7 @@ export async function useBySpec(activity: Activity, spec: UseSpec, given: { usag
     if (!(await evalCondition(spec.condition, given.data(target), { async: true, errorReturn: false }))) return;
   }
   if (near && anchor) {
-    const found = await nearTargets({ anchor, side: given.side, near: spec.near, exclude: given.exclude, activity, data: given.limitData, label: given.label });
+    const found = await nearTargets({ anchor, side: given.side, near: spec.near, exclude: given.exclude, activity, data: given.limitData, about: { text: spec.about ?? given.label, item: activity.item } });
     targetUuids = found.flatMap(token => token.uuid ? [token.uuid] : []);
     if (!targetUuids.length) return;
   }
@@ -158,6 +160,7 @@ export async function useBySpec(activity: Activity, spec: UseSpec, given: { usag
   if (templateAt) usage.midiOptions.templateLocation = templateAt;
   const ability = spec.ability === "spellcasting" ? (given.abilityItem?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
   if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
+  if (spec.scaling !== undefined) usage.scaling = spec.scaling;
   if (spec.consume === false) {
     usage.consume = { resources: false, spellSlot: false, action: false };
     // A Cast activity's cost is paid by the spell it casts, from `cause.resources` (dnd5e defaults it on)
@@ -167,7 +170,8 @@ export async function useBySpec(activity: Activity, spec: UseSpec, given: { usag
   const first = spec.place === "target" && targetUuids[0] ? fromUuidSync(targetUuids[0], { strict: false }) as TokenDocument.Implementation | null : null;
   const placements = first ? [{ x: first.x, y: first.y, elevation: first.elevation }] : spec.placements;
   if (placements?.length) Object.assign(usage, { create: { summons: true }, summons: { placements } });
-  const use = () => completeActivityUse(activity, usage, { configure: spec.configure ?? true }, {});
+  // Used at the rule's own scaling: dnd5e's dialog has nothing left to ask
+  const use = () => completeActivityUse(activity, usage, { configure: spec.configure ?? spec.scaling === undefined }, {});
   return await (spec.around ? spec.around(activity.uuid ?? "", targetUuids, use) : use()) as Workflow | undefined;
 }
 

@@ -1,4 +1,4 @@
-import { consumeUsage } from "../usage.js";
+import { consumeUsage, scalingOf, usageChoices, type UsageChoices, type UsageOption } from "../usage.js";
 import { actionPool, poolsAttr, wirePools, type PromptPools } from "../promptCosts.js";
 import { registerRequestHandler, type IncomingRequest } from "../requests.js";
 import type { Activity } from "../../../globals.js";
@@ -8,7 +8,7 @@ import { configSettings } from "../../settings.js";
 import { askOwner, registerOwnerForm, answerForm } from "../askOwner.js";
 import type { FoundEntry } from "./types.js";
 import { promptControlHTML, readPromptControls, wirePromptControls, type PromptControlData } from "../../services/promptControls/service.js";
-import { actorToggleEntries } from "./engine.js";
+import { actorToggleEntries, holds } from "./engine.js";
 import { ruleFor } from "./rules.js";
 import { activityOf } from "./config.js";
 import { autoChoices, rememberedChoices } from "../rememberedChoices.js";
@@ -96,11 +96,26 @@ const CONSUME_RESOURCES = { consume: { resources: true, action: false, spellSlot
  * An entry whose activity has consumption targets is paid through dnd5e before it runs (its resources only: no
  * action, no slot); false if dnd5e refused (not enough left; dnd5e says why). Other entries pay after (spendEntryCost).
  */
-export async function payEntryConsumption(f: FoundEntry): Promise<boolean> {
+export async function payEntryConsumption(f: FoundEntry, scaling = 0): Promise<boolean> {
   const activity = consumingActivity(f);
   if (!activity) return true;
-  return consumeUsage(activity, CONSUME_RESOURCES);
+  return consumeUsage(activity, { ...CONSUME_RESOURCES, scaling });
 }
+
+/** The scaling values the entry's activity's consumption allows (a wand's charges, a slot's levels); none: it doesn't scale */
+export const entryScaling = (f: FoundEntry): UsageChoices | undefined => usageChoices(consumingActivity(f) as Parameters<typeof usageChoices>[0]);
+
+/** Scaling choices with the values a rule's `scalingIf` refuses (each tried as `scaling`) shown but not chosen */
+export async function scalingAllowed(choices: UsageChoices | undefined, f: FoundEntry, conditionData: Record<string, unknown>): Promise<UsageChoices | undefined> {
+  if (!choices || !f.entry.scalingIf) return choices;
+  const options: UsageOption[] = [];
+  for (const option of choices.options)
+    options.push(option.disabled || await holds(f.entry.scalingIf, { ...conditionData, scaling: scalingOf(option.level - choices.baseLevel) }) ? option : { ...option, disabled: true });
+  return { ...choices, options, selected: options.find(o => !o.disabled)?.value };
+}
+
+/** entryScaling, less what the rule's `scalingIf` refuses */
+export const offeredScaling = (f: FoundEntry, conditionData: Record<string, unknown>) => scalingAllowed(entryScaling(f), f, conditionData);
 
 /** What paying for the entry spends: one use of its activity, else of its item (none: free; an activity that consumes for itself pays that way) */
 const costHolder = (f: FoundEntry) => !f.entry.activity || consumingActivity(f) ? undefined : usesOf(entryActivity(f) as Activity | undefined);
@@ -153,10 +168,10 @@ export function costAllows(f: FoundEntry): boolean {
 }
 
 /** costAllows, and an activity that consumes for itself can pay (dnd5e's check) */
-export async function canPay(f: FoundEntry): Promise<boolean> {
+export async function canPay(f: FoundEntry, scaling = 0): Promise<boolean> {
   if (!costAllows(f)) return false;
   const activity = consumingActivity(f);
-  return !activity || canConsume(activity, CONSUME_RESOURCES);
+  return !activity || canConsume(activity, { ...CONSUME_RESOURCES, scaling });
 }
 
 export async function spendEntryCost(f: FoundEntry): Promise<void> {

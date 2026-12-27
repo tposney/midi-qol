@@ -14,7 +14,8 @@ import { Activity, ActivityUseConfiguration, RollMessageConfig, TokenOrDocument 
 import { MODULE_ID, debugEnabled, warn, i18n, GameSystemConfig } from "../../midi-qol.js";
 import { Workflow } from "../Workflow.js";
 import { activityTargetFilter } from "../lib/targetFilter.js";
-import { TargetConfirmationDialog, TargetConfirmationOptions } from "../apps/TargetConfirmation.js";
+import { activityPick, TargetConfirmationDialog, TargetConfirmationOptions, type TargetPick } from "../apps/TargetConfirmation.js";
+import type { IncomingRequest } from "../lib/requests.js";
 import { configSettings, targetConfirmation } from "../settings.js";
 import { installedModules } from "../setupModules.js";
 import { collisionLevel, getFlankingEffect, CERemoveEffect, sumRolls, computeTemplateShapeDistance, checkActivityRange, checkDefeated, checkIncapacitated, getCoverBonus, hasWallBlockingCondition, isValidTarget, activityHasAreaTarget, activityHasAutoPlaceTemplate, activityHasEmanationNoTemplate, getActivityAutoTargetAction, getAoETargetType, updateUserTargets, rangeToSceneUnits, tokenSourcePosition, tokenSourceCenter, getTokenVisionElevation, userTargetsKeepingUndrawn, convertLengthTo, MidiOptions } from "../utils.js";
@@ -281,7 +282,25 @@ export async function postTemplateConfirmTargets(activity: Activity, options: Mi
  * @param activity the activity being used
  * @param options the dialog's options, with the use's `workflowOptions`
  */
-export async function resolveTargetConfirmation(activity: Activity, options: TargetConfirmationOptions = {}): Promise<boolean> {
+export function resolveTargetConfirmation(activity: Activity, options: TargetConfirmationOptions = {}): Promise<boolean> {
+  return showTargetPick(activityPick(activity, options), options);
+}
+
+/**
+ * The tokens picked for `pick` in the Target Confirmation dialog (uuids), the user's own targets put back after; null
+ * when cancelled. On an asked client `request` is the request it answers.
+ */
+export async function pickTargets(pick: TargetPick, request?: IncomingRequest): Promise<string[] | null> {
+  const own = [...game.user?.targets ?? []].map(token => token.id);
+  try {
+    if (!await showTargetPick(pick, {}, request) || (request && (request.settledHow || !await request.claim()))) return null;
+    return [...game.user?.targets ?? []].flatMap(token => token.document.uuid ? [token.document.uuid] : []);
+  } finally { updateUserTargets(own); }
+}
+
+/** The dialog for a pick; with a request, its countdown is shown and it closes when answered elsewhere */
+async function showTargetPick(pick: TargetPick, options: TargetConfirmationOptions, request?: IncomingRequest): Promise<boolean> {
+  const sheet = (fromUuidSync(pick.actorUuid ?? "", { strict: false }) as Actor.Implementation | null)?.sheet as foundry.applications.api.ApplicationV2 | undefined;
   if (!canvas.tokens?.active) {
     await canvas.tokens?.activate();
   }
@@ -292,16 +311,17 @@ export async function resolveTargetConfirmation(activity: Activity, options: Tar
   const tokenControl = uiControls?.controls.tokens;
   const tokenTargetTool = tokenControl?.tools?.target;
   await uiControls?.activate({ control: tokenControl.name, tool: tokenTargetTool.name });
-  const wasMaximized = !((activity.actor?.sheet as foundry.applications.api.ApplicationV2)?.minimized);
-  if (wasMaximized) await activity.actor?.sheet?.minimize();
+  const wasMaximized = !!sheet && !sheet.minimized;
+  if (wasMaximized) await sheet.minimize();
 
   let targets = new Promise((resolve, reject) => {
     // No timeout: the dialog is closed
     options ??= {};
     options.callback = resolve;
-    const dialog = new TargetConfirmationDialog(activity.actor!, activity, game.user!, options);
+    const dialog = new TargetConfirmationDialog(pick, options);
+    request?.onSettled(() => { void dialog.close(); });
     // A dialog that fails to render cancels the use rather than leaving it waiting.
-    dialog.render({ force: true }).catch(err => {
+    dialog.render({ force: true }).then(() => request?.countdown()?.attach(dialog.element)).catch(err => {
       console.error("midi-qol | Target Confirmation failed to render", err);
       dialog.doCallback(false);
     });
@@ -311,7 +331,7 @@ export async function resolveTargetConfirmation(activity: Activity, options: Tar
   if (savedTool) await ui.controls?.activate({ control: savedControl.name, tool: savedTool.name });
 
 
-  if (wasMaximized) await activity.actor?.sheet?.maximize();
+  if (wasMaximized) await sheet.maximize();
   return !!shouldContinue;
 }
 

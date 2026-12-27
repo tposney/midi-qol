@@ -1,4 +1,5 @@
 import { tokenFor } from "./lib/tokenResolver.js";
+import { scalingMax } from "./lib/usage.js";
 import { trace } from "./api/trace.js";
 import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
@@ -3439,9 +3440,7 @@ export class Workflow {
     await this.buildOtherDamageMatches();
     if (!this.otherDamageMatches?.count || !await this.#otherAffordable()) return undefined;
     // dnd5e's scaling value (the increase + 1), up to the activity's limit
-    const scale = other.consumption?.scaling;
-    // @ts-expect-error no dnd5e-types
-    const limit = scale?.allowed ? (scale.max ? Number(dnd5e.utils.simplifyBonus(scale.max, other.getRollData())) || 1 : 20) : 1;
+    const limit = scalingMax(other);
     const name = other.name && other.name !== this.item?.name ? `${this.item?.name ?? ""}: ${other.name}` : this.item?.name ?? other.name;
     return {
       id: "cost", label: name, ...(this.item?.img ? { img: this.item.img } : {}), phases: ["postResult"], optional: true, effect: { kind: "custom" }, spendsOwnCost: true,

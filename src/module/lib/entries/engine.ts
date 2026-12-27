@@ -10,6 +10,7 @@ import { Registry } from "../../api/registry.js";
 import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
 import type { RollModifier } from "../../services/rollModifiers/service.js";
+import { scalingOf } from "../usage.js";
 import type { Activity } from "../../../globals.js";
 import { conditionHelpers, createConditionData, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
 import { bareAmong, CREATURE_NAMES, CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, formulaRefs, formulaTexts, missingAt, ruleReads, RULE_REPORT, ruleReportOf, settingUses, textReads, unknownAmong,
@@ -35,7 +36,7 @@ import { addEconomy, addOriginFacts, entryConditionExtras } from "./conditionDat
 import { MIDI_EVENT_FIELDS, type EventFields } from "./eventFields.js";
 import { hasRules, matchesRole, ruleFor } from "./rules.js";
 import { choiceSourceNames, askEntryChoice, askEntryChoicesTogether, emptyMulti, nothingToChoose as noChoices, targetShare, type ChoiceDeclaration, type ChoiceSubjects, type ChoiceValue } from "../choices.js";
-import { askOfferChoices, offerName, canPay, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
+import { askOfferChoices, offerName, offeredScaling, canPay, costAllows, editToggles, listToggles, offerOption, payEntryConsumption, payEntryPools, refundEntryPools, setToggle, spendEntryCost, toggleOn, type PoolReceipt } from "./offers.js";
 import { belongsToItem, isSpellFollowUp, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
@@ -989,7 +990,10 @@ async function refusal(f: FoundEntry, context: EventContext, conditionData: Reco
   if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) return "condition";
   if (free) return undefined;
   if (!limitAllows(f, context)) return "limit";
-  return await canPay(f) ? undefined : "cost";
+  // Its lowest scaling value on offer is what must be payable (a level 1 slot gone, a level 2 one left)
+  const scales = await offeredScaling(f, conditionData);
+  if (scales && !scales.selected) return "cost";
+  return await canPay(f, scales ? Number(scales.selected) - 1 : 0) ? undefined : "cost";
 }
 
 /** Rules that come from code changed (a rule, an overlay or a reader registered or removed): loaded creatures are registered again */
@@ -1719,7 +1723,11 @@ export async function takeEntry(eventId: string, f: FoundEntry, context: EventCo
   const ran: string[] = [];
   const free = !!kept || !!prepaid;
   // A kept choice (choose.keep) was paid for when it was made; one chosen at casting, then
-  if (!free && !await payEntryConsumption(f)) return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
+  // Its activity's consumption scaling (charges): the value its offer's row chose, read by its actions as `scaling`
+  const scales = await offeredScaling(f, conditionData);
+  const scaling = scales ? Math.max(0, (Number((conditionData.offer as { scaling?: unknown } | undefined)?.scaling ?? scales.selected) || 1) - 1) : undefined;
+  if (scaling !== undefined) conditionData.scaling = scalingOf(scaling);
+  if (!free && !await payEntryConsumption(f, scaling)) return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
   const pools = free ? [] : await payEntryPools(f);
   if (pools === false) return { entry: f.entry.id, document: documentUuid(f.document), actions: ran };
   // Its own choice, asked as it is taken (or kept from earlier) and kept on the use as choices[<entry id>]; closed, it is not taken

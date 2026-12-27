@@ -164,8 +164,7 @@ export function registerMidiActionModels(): void {
     // mode / outcome
     mode: select(F("mode"), words("bonus", "mode", MODIFIERS)), success: tri(F("success")),
     when: select(F("when"), words("bonus", "when", ["failure", "success"])), spendIf: select(F("spendIf"), words("bonus", "spendIf", ["success", "failure"])),
-    // A spell's activity: its slot picked in the prompt (else the lowest left is spent)
-    chooseSlot: bool(F("chooseSlot")), label: label() }),
+    label: label() }),
     { kind: "add", formula: "1d4" }, "kind");
   model("modifier", () => ({ mode: select(F("modifier"), words("modifier", "mode", ["advantage", "disadvantage", "noAdvantage", "noDisadvantage", "critical", "noCritical", "criticalThreshold", "fumble", "noFumble", "success", "fail", "min", "max"])),
     value: num(F("value")), rolls: rolls(), to: to("modifier", ["self", "target", "targets", "source"]), label: label() }), { mode: "advantage" }, "mode");
@@ -214,7 +213,7 @@ export function registerMidiActionModels(): void {
       area: say("midi-qol.Entries.Option.use.to.area"), ...Object.fromEntries(["source", "origin", "roller"].map(v => [v, creatureLabel(v)])) })),
     place: select(F("usePlace"), words("use", "place", ["target", "area", "random"])), within: num(F("useWithin")),
     near: group(F("near"), { within: num(F("nearWithin")), max: formula(F("nearMax")),
-      of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")),
+      of: select(F("nearOf"), words("use", "nearOf", ["self", "target"])), withTarget: bool(F("nearWithTarget")), withSelf: bool(F("nearWithSelf")),
       wallsBlock: new f.BooleanField({ required: false, initial: true, label: "midi-qol.rangeTargetOptions.wallsBlock" }),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),

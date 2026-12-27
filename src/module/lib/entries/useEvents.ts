@@ -26,7 +26,7 @@ import { onFact } from "../../api/contracts.js";
 import type { DamageApplied } from "../worldFacts.js";
 import { activityByRef } from "./activityActions.js";
 import { endUseEffects } from "./useChanges.js";
-import { askOffers, entryLabel, offerOption, toggleOn } from "./offers.js";
+import { askOffers, entryLabel, offeredScaling, offerOption, toggleOn } from "./offers.js";
 import { raiseAreaCover } from "./areaEvents.js";
 
 import { dependedOn, holderOf, chosenOr, collectEntries, conditionDataFor, ruleFormula, entryHolds, eventSource, holds, limitAllows, registerAction, registerEvent, runActions, runEvent, spendEntryLimit, type ActionRun, type EventContext } from "./engine.js";
@@ -833,6 +833,15 @@ export function rollEventContexts(query: RollEventQuery): { collect: EventContex
   return { collect, condition: target ? { ...collect, target } : collect };
 }
 
+/** An offered rule whose activity's consumption scales (a wand's charges, a slot's levels): its scaling value, picked in its row (`offer.scaling`) */
+const scalingControl: PromptControlContributor = {
+  async controls(query) {
+    const choices = query.source === "entry" && query.action === query.entry.do[0] ? await offeredScaling(query.found, query.conditionData) : undefined;
+    return choices?.selected ? [{ name: "scaling", label: game.i18n?.localize("DND5E.ScalingValue") ?? "Scaling", type: "select", default: choices.selected,
+      options: choices.options.map(({ value, label, disabled }) => ({ value, label, disabled })) }] : [];
+  }
+};
+
 /** Roll rules whose actions are running: not asked again by a roll those actions make */
 const runningRollRules = new Set<string>();
 export const rollRuleRunning = (key: string) => runningRollRules.has(key);
@@ -934,6 +943,7 @@ export function registerUseEvents() {
   registerAction("designate", designateAction);
   registerAction("bonus", bonusAction);
   register("promptControls", "midi-qol.chosenDice", chosenDiceControl, { label: "midi-qol.Services.Member.rerollDice" });
+  register("promptControls", "midi-qol.scaling", scalingControl, { label: "DND5E.ScalingValue" });
   /** `{ type: "heal", formula, healingType?, to? }`: healing (`healingType`: healing or temphp): at once for `to: "self"` or a target after the use's damage, else added to the use's rolls for its targets; outside a use, at once to `to` (default the bearer) */
   registerAction("heal", run => run.context.workflow ? useDamageAction(run, true) : dealNow(run, true));
   register("rollModifiers", "midi-qol.entries", { for: entryRollModifiers }, { label: "midi-qol.Services.Member.rules" });

@@ -21,7 +21,7 @@ export interface ChainState {
 export type NearDisposition = "any" | "enemy" | "ally";
 
 /** `to: "near"`: `wallsBlock: false`: those behind a wall too */
-export interface NearSpec { within?: number, max?: string, disposition?: NearDisposition, of?: "self" | "target", withTarget?: boolean, wallsBlock?: boolean }
+export interface NearSpec { within?: number, max?: string, disposition?: NearDisposition, of?: "self" | "target", withTarget?: boolean, withSelf?: boolean, wallsBlock?: boolean }
 
 /**
  * A use of an activity that a rule's `use` action or Trigger Activity's settings ask for, whatever event it is made at.
@@ -36,6 +36,10 @@ export interface UseSpec {
   rollAs?: string;
   /** A condition (the first target as target) */
   condition?: string;
+  /** What the use is for, told to whoever picks its creatures: the rule's label */
+  about?: string;
+  /** dnd5e's scaling it is used at: the rule's own, chosen as it paid */
+  scaling?: number;
   consume?: boolean;
   configure?: boolean;
   /** The most triggered uses along a chain (a formula); absent: once */
@@ -85,7 +89,9 @@ export interface NearQuery {
   /** Disposition relative to `source` */
   disposition?: NearDisposition;
   source?: TokenDocument.Implementation | null;
-  /** Token UUIDs never offered (the anchor, the source and what the chain took are always left out) */
+  /** The source may be offered too */
+  withSource?: boolean;
+  /** Token UUIDs never offered (the anchor and what the chain took are always left out; the source unless `withSource`) */
   exclude?: Iterable<string>;
   /** Only these (the triggered activity's target condition) */
   filter?: (token: TokenDocument.Implementation) => boolean;
@@ -108,7 +114,7 @@ export function nearCandidates(query: NearQuery): TokenDocument.Implementation[]
   if (!scene) return [];
   const exclude = new Set(query.exclude ?? []);
   if (query.anchor.uuid) exclude.add(query.anchor.uuid);
-  if (query.source?.uuid) exclude.add(query.source.uuid);
+  if (query.source?.uuid && !query.withSource) exclude.add(query.source.uuid);
   const sourceDisposition = query.source?.disposition ?? 0;
   const out: { token: TokenDocument.Implementation, distance: number }[] = [];
   for (const token of scene.tokens) {
@@ -123,30 +129,35 @@ export function nearCandidates(query: NearQuery): TokenDocument.Implementation[]
   return out.sort((a, b) => a.distance - b.distance).map(o => o.token);
 }
 
+/** What a pick is for, told to the one picking: the rule's words (else its activity's name) and its item */
+export interface PickAbout { text: string, item?: Item.Implementation | null }
+
 /**
  * Up to `max` of the candidates: asked when the actor has a player owner (the nearest ticked), else the nearest.
  * Undefined when the dialog was closed (none taken).
  */
-export async function pickNearTargets(candidates: TokenDocument.Implementation[], max: number, { actor, label }: { actor?: Actor.Implementation | null, label: string }): Promise<TokenDocument.Implementation[] | undefined> {
+export async function pickNearTargets(candidates: TokenDocument.Implementation[], max: number, { actor, about, within, anchor }: { actor?: Actor.Implementation | null, about: PickAbout, within: number, anchor: TokenDocument.Implementation }): Promise<TokenDocument.Implementation[] | undefined> {
   if (max <= 0 || !candidates.length) return [];
   if (!actor?.hasPlayerOwner) return candidates.slice(0, max);
-  const picked = await chooseTokens({ tokens: candidates, min: 0, max, actor, title: `${actor.name}: ${label}`,
-    hint: game.i18n?.format("midi-qol.Chain.Pick", { max: String(max) }) ?? "", preselected: candidates.slice(0, max) });
+  const feet = game.i18n?.format("midi-qol.Creature.near.feet", { n: String(within) }) ?? String(within);
+  const picked = await chooseTokens({ tokens: candidates, min: 0, max, actor, title: `${about.item?.name ?? about.text} \u2014 ${actor.name}`, about: { text: about.text, img: about.item?.img ?? undefined },
+    hint: game.i18n?.format("midi-qol.Chain.Pick", { max: String(max), within: feet, anchor: anchor.name ?? "" }) ?? "", preselected: candidates.slice(0, max) });
   return picked ?? undefined;
 }
 
 /**
- * `to: "near"`: the creatures within `near.within` feet of the anchor a use goes to, by disposition to `side` (never one
- * of them) and the activity's target condition. `max` (a formula over `data`): that many, picked by the side's player or
+ * `to: "near"`: the creatures within `near.within` feet of the anchor a use goes to, by disposition to `side` (one of
+ * them only with `withSelf`) and the activity's target condition. `max` (a formula over `data`): that many, picked by the side's player or
  * the nearest; none or "all": every one. `withTarget`: the anchor too.
  */
 export async function nearTargets(query: { anchor: TokenDocument.Implementation, side?: TokenDocument.Implementation | null, near?: NearSpec,
-  exclude?: Iterable<string>, activity: Activity, data: Record<string, unknown>, label: string }): Promise<TokenDocument.Implementation[]> {
+  exclude?: Iterable<string>, activity: Activity, data: Record<string, unknown>, about: PickAbout }): Promise<TokenDocument.Implementation[]> {
   const { anchor, near } = query;
-  const candidates = nearCandidates({ anchor, within: Number(near?.within ?? 30), disposition: near?.disposition ?? "any", source: query.side,
-    exclude: query.exclude, filter: activityTargetFilter(query.activity), wallsBlock: near?.wallsBlock !== false });
+  const within = Number(near?.within ?? 30);
+  const candidates = nearCandidates({ anchor, within, disposition: near?.disposition ?? "any", source: query.side,
+    exclude: query.exclude, filter: activityTargetFilter(query.activity), wallsBlock: near?.wallsBlock !== false, withSource: near?.withSelf });
   const every = near?.max === undefined || near.max === "" || near.max === "all";
   const picked = every ? candidates
-    : await pickNearTargets(candidates, Math.max(0, Math.floor(evaluateChainLimit(near?.max, query.data))), { actor: query.side?.actor, label: query.label }) ?? [];
+    : await pickNearTargets(candidates, Math.max(0, Math.floor(evaluateChainLimit(near?.max, query.data))), { actor: query.side?.actor, about: query.about, within, anchor }) ?? [];
   return near?.withTarget ? [anchor, ...picked] : picked;
 }

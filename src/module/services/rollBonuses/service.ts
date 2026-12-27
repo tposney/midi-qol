@@ -564,7 +564,8 @@ export async function applyOfferedBonus(bonus: OfferedBonus, ctx: BonusContext, 
     // An activity added to the use, once it is paid for: a spell at the level of its slot, cast by it
     if (effect.kind === "activity" && paid !== false && ctx.query.workflow) {
       const activity = fromUuidSync(effect.activity) as Activity | null;
-      if (activity) await ctx.query.workflow.addActivity(activity, { label: bonus.label, ...(bonus.spell ? { level: selection?.scaling ?? bonus.spell.level, cast: true } : {}),
+      if (activity) await ctx.query.workflow.addActivity(activity, { label: bonus.label, ...(bonus.spell ? { level: selection?.scaling ?? bonus.spell.level, cast: true }
+        : bonus.usage?.scaled && selection?.scaling ? { scaling: selection.scaling - 1 } : {}),
         ...(effect.mode ? { mode: effect.mode } : {}), ...(effect.critical ? { critical: effect.critical } : {}) });
     }
   } catch (err) {

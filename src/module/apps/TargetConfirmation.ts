@@ -1,5 +1,5 @@
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
-import { activityTargetFilter, type TokenFilter } from "../lib/targetFilter.js";
+import { activityTargetFilter } from "../lib/targetFilter.js";
 import { isFlankedMode } from "../../rules/flanking/index.js";
 import { markFlanking } from "../../rules/flanking/marking.js";
 import { computeFlankingStatus } from "../services/flanking/service.js";
@@ -10,6 +10,7 @@ import { TOTAL_COVER, HALF_COVER, THREE_QUARTERS_COVER, activityHasAreaTarget, c
 import { shouldEnforceSingleTarget } from "../activities/activityHelpers.js";
 import { getTokenPlayerName } from "../utils.js";
 import { TroubleShooter } from "./TroubleShooter.js";
+import { getDistance } from "../services/distance/service.js";
 import ApplicationV2 = foundry.applications.api.ApplicationV2
 import { WorkflowOptions } from "../Workflow.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -17,36 +18,93 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const OVERLAY_ALPHA = 0.6;
 const OVERLAY_NAME = "MidiTargetConfirmationMouseOverOverlay";
 
+/**
+ * What the dialog picks among and shows. Plain data (a pick asked of another client is sent as this), but for
+ * `selectable` and `details`, which only a use's own confirmation has (activityPick)
+ */
+export interface TargetPick {
+  /** Whose token sides and ranges are from, and whose sheet is put aside */
+  actorUuid?: string;
+  /** How many may be picked (no `max`: any number) */
+  min?: number;
+  max?: number;
+  /** The only tokens that may be picked, and those that may not (uuids) */
+  include?: string[];
+  exclude?: string[];
+  /** Targeted to start with (uuids); none: the user's targets as they are */
+  start?: string[];
+  /** Each target's distance is shown from this token (a uuid) */
+  from?: string;
+  title?: string;
+  /** What the pick is for (with an image), what to pick (in place of the count), and why a confirmation was asked for */
+  about?: { text: string, img?: string };
+  hint?: string;
+  reason?: string;
+  /** What is picked, in the instructions ("creature", "enemy"); none: targets */
+  targetType?: string;
+  /** "Roll" on the button that confirms (a use's); else "Confirm" */
+  rolls?: boolean;
+  selectable?(token: Token.Implementation): boolean;
+  /** The lines under a target (range, cover) */
+  details?(target: Token.Implementation): string[] | Promise<string[]>;
+}
+
+/** A use's own confirmation: what its activity targets, how many, and each target's range, cover and flanking */
+export function activityPick(activity: Activity, options: TargetConfirmationOptions = {}): TargetPick {
+  let max = activity.target?.affects?.count ? Number(activity.target.affects.count) : undefined;
+  const inCombat = activity.item.parent && isInCombat(activity.item.parent);
+  const requiresTargets = configSettings.requiresTargets === "always"
+    || (configSettings.requiresTargets === "tokens" && (canvas?.scene?.tokens.size ?? 0) > 0)
+    || (configSettings.requiresTargets === "combat" && inCombat);
+  // @ts-expect-error no dnd5e-types
+  if (activity.item.type === "weapon" && requiresTargets && shouldEnforceSingleTarget(activity)) max = 1;
+  const token = tokenOf(tokenFor(activity.actor));
+  const filter = activityTargetFilter(activity);
+  const side = (target: Token.Implementation) => (token?.document?.disposition ?? 1) * target.document.disposition;
+  const type = activity.target?.affects?.type;
+  return {
+    actorUuid: activity.actor?.uuid ?? undefined, max, include: options.workflowOptions?.includeTargets, exclude: options.workflowOptions?.excludeTargets,
+    title: options.title, reason: options.targetConfirmationReason, targetType: type, rolls: true,
+    selectable: target => !(type === "enemy" && side(target) >= 0) && !(type === "ally" && side(target) < 0) && (!filter || filter(target)),
+    details: async target => {
+      const details: string[] = [];
+      if (isFlankedMode() && token && await computeFlankingStatus(token, target)) details.push((i18n("midi-qol.Flanked") ?? "Flanked"));
+      let attackerToken = token;
+      if (token && checkMechanic("checkRange") !== "none" && (["mwak", "msak", "rwak", "rsak", "utility", "check", "save", "damage"].includes(activity.actionType))) {
+        const { result, attackingToken } = checkActivityRange(activity, token, new Set([target]), false);
+        if (attackingToken?.object) attackerToken = attackingToken.object;
+        const range = { normal: "DND5E.RangeNormal", dis: "DND5E.RangeLong", fail: "midi-qol.OutOfRange" }[result as string];
+        if (range) details.push(i18n(range));
+      }
+      // Cover display: always check status-based cover (coverTotal etc.); only show "No Cover" when a cover module is configured
+      if (!activityHasAreaTarget(activity)) {
+        const hasCoverModule = typeof configSettings.optionalRules.coverCalculation === "string" && configSettings.optionalRules.coverCalculation !== "none";
+        const targetCover = attackerToken ? getCoverBonus(attackerToken, target, activity) : 0;
+        const named = { [HALF_COVER]: i18n("DND5E.CoverHalf"), [THREE_QUARTERS_COVER]: i18n("DND5E.CoverThreeQuarters"), [TOTAL_COVER]: i18n("DND5E.CoverTotal"), 0: i18n("No") }[targetCover];
+        if (targetCover > 0 || hasCoverModule) details.push(named !== undefined ? `${named} ${i18n("DND5E.Cover")}` : `+${targetCover} ${i18n("DND5E.Cover")}`);
+      }
+      return details;
+    }
+  };
+}
+
 export class TargetConfirmationDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   callback: ((data) => {}) | undefined;
-  data: {
-    actor: Actor.Implementation;
-    activity: Activity;
-    user: User | null;
-    targets: Token.Implementation[];
-    options: any;
-    maxTargets: number | null | undefined;
-  };
+  pick: TargetPick;
+  data: { targets: Token.Implementation[], options: any };
   notAllowedTexture: PIXI.Texture | null = null;
   hookId: number | undefined;
   hoverHookId: number | undefined;
   moveHookId: number | undefined;
 
-  constructor(actor: Actor.Implementation, activity: Activity, user: User.Implementation, options: TargetConfirmationOptions = {}) {
+  /** `(pick, options)`; also as released: `(actor, activity, user, options)`, a use's own confirmation */
+  constructor(pick: TargetPick | Actor.Implementation, second?: Activity | TargetConfirmationOptions, _user?: User.Implementation | null, third?: TargetConfirmationOptions) {
+    const options = (pick instanceof Actor ? third : second as TargetConfirmationOptions | undefined) ?? {};
     super(options);
+    this.pick = pick instanceof Actor ? activityPick(second as Activity, options) : pick;
     this.position.left = TargetConfirmationDialog.xPosition;
     this.position.top = TargetConfirmationDialog.yPosition;
-    let maxTargets = activity.target?.affects?.count ? Number(activity.target.affects.count) : +Infinity;
-    const inCombat = activity.item.parent && isInCombat(activity.item.parent);
-
-    const requiresTargets = configSettings.requiresTargets === "always"
-      || (configSettings.requiresTargets === "tokens" && (canvas?.scene?.tokens.size ?? 0) > 0)
-      || (configSettings.requiresTargets === "combat" && inCombat);
-    // @ts-expect-error no dnd5e-types
-    if (activity.item.type === "weapon" && requiresTargets && shouldEnforceSingleTarget(activity)) {
-      maxTargets = 1;
-    }
-    this.data = { actor, activity, user, targets: [], options, maxTargets };
+    this.data = { targets: [], options };
     // Carries the alt/ctrl keys pressed when completing the dialog
     this.callback = function (value) {
       foundry.utils.setProperty(options, "workflowOptions.advantage", options.workflowOptions?.advantage);
@@ -54,20 +112,18 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
       foundry.utils.setProperty(options, "workflowOptions.fastForward", options.workflowOptions?.fastForward);
       return options.callback ? options.callback(value) : value;
     }
+    if (this.pick.start) updateUserTargets(this.pick.start.map(uuid => (fromUuidSync(uuid, { strict: false }) as TokenDocument.Implementation | null)?.id ?? null));
     this.validateAndUpdateTargets();
- 
-    if (isFlankedMode() && game.user?.targets) {
-      const actor = this.data.activity.actor;
-      const token = tokenOf(tokenFor(actor));
-      if (token)
-        for (let target of game.user?.targets)
-          markFlanking(token, target)
-    }
+    const token = this.pick.rolls && isFlankedMode() ? this.#origin : undefined;
+    if (token) for (const target of game.user?.targets ?? []) markFlanking(token, target);
     return this;
   }
 
+  /** The token sides, ranges and distances are from */
+  get #origin() { return tokenOf(tokenFor(this.pick.actorUuid)); }
+
   get title() {
-    return this.data.options.title ?? i18n("midi-qol.TargetConfirmation.Name");
+    return this.pick.title ?? i18n("midi-qol.TargetConfirmation.Name");
   }
 
   static get xPosition() {
@@ -187,30 +243,14 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   }
 
   isTargetSelectable(token: Token.Implementation): boolean {
-      if (this.data.options?.workflowOptions?.includeTargets && !this.data.options.workflowOptions.includeTargets?.includes(token.document.uuid)) return false;
-      if (this.data.options?.workflowOptions?.excludeTargets && this.data.options.workflowOptions.excludeTargets?.includes(token.document.uuid)) return false;
-      if (this.data.options?.anyCreature) return true;
-
-      const actor = this.data.activity.actor;
-      const attackerToken = tokenOf(tokenFor(actor));
-      switch (this.data.activity.target?.affects?.type ?? "any") {
-        case "enemy":
-          if ((attackerToken?.document?.disposition ?? 1) * token.document.disposition >= 0) return false;
-          break;
-        case "ally":
-          if ((attackerToken?.document?.disposition ?? 1) * token.document.disposition < 0) return false;
-          break;
-        default: break;
-      }
-      this.#targetFilter ??= activityTargetFilter(this.data.activity) ?? null;
-      if (this.#targetFilter && !this.#targetFilter(token)) return false;
-      return true;
+    const { include, exclude, selectable } = this.pick, uuid = token.document.uuid ?? "";
+    return !(include && !include.includes(uuid)) && !exclude?.includes(uuid) && (selectable?.(token) ?? true);
   }
-  #targetFilter: TokenFilter | null | undefined;
 
   async _prepareContext(options: ApplicationV2.RenderOptions) {
-    let context: Omit<typeof this.data, 'targets'> & ApplicationV2.RenderContext & {
+    let context: ApplicationV2.RenderContext & {
       blurb?: string;
+      about?: TargetPick["about"];
       reason?: string;
       buttons?: {
         type?: string;
@@ -219,6 +259,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
         action?: string;
         default?: boolean;
         hidden?: boolean;
+        disabled?: boolean;
       }[]
       targets: (Token.Implementation | {
         name: string;
@@ -228,11 +269,11 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
         hasDetails: boolean;
         uuid: string | null;
       })[]
-    } = { ...this.data, ...await super._prepareContext(options) };
+    } = { ...await super._prepareContext(options), targets: [] };
     const targets = Array.from(game.user?.targets ?? []);
     context.targets = [];
-    const actor = this.data.activity.actor;
-    const token = tokenOf(tokenFor(actor));
+    const token = this.#origin;
+    const from = this.pick.from ? tokenOf(tokenFor(this.pick.from)) : undefined;
     for (let target of targets) {
       // Already validated: before first render and on each targeting change
 
@@ -241,95 +282,40 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
         img = await game.video?.createThumbnail(img as string, { width: 50, height: 50 }) ?? "";
       }
 
-      let details: string[] = [];
-      if (isFlankedMode()) {
-        if (token && await computeFlankingStatus(token, target)) details.push((i18n("midi-qol.Flanked") ?? "Flanked"));
-      }
+      const details = await this.pick.details?.(target) ?? [];
+      const distance = from ? getDistance(from, target, {}) : -1;
+      if (distance >= 0) details.push(`${Math.round(distance)} ${canvas?.scene?.grid.units ?? ""}`);
 
-      let attackerToken = token;
-      if (token && checkMechanic("checkRange") !== "none" && (["mwak", "msak", "rwak", "rsak", "utility", "check", "save", "damage"].includes(this.data.activity.actionType))) {
-        const { result, attackingToken } = checkActivityRange(this.data.activity, token, new Set([target]), false);
-        if (attackingToken?.object) attackerToken = attackingToken.object;
-        switch (result) {
-          case "normal":
-            details.push(`${i18n("DND5E.RangeNormal")}`);
-            break;
-          case "dis":
-            details.push(`${i18n("DND5E.RangeLong")}`);
-            break;
-          case "fail":
-            details.push(`${i18n("midi-qol.OutOfRange")}`);
-            break;
-        }
-      }
-      // Cover display: always check status-based cover (coverTotal etc.); only show "No Cover" when a cover module is configured
-      if (!activityHasAreaTarget(this.data.activity)) {
-        const hasCoverModule = typeof configSettings.optionalRules.coverCalculation === "string" && configSettings.optionalRules.coverCalculation !== "none";
-        const targetCover = attackerToken ? getCoverBonus(attackerToken, target, this.data.activity) : 0;
-        if (targetCover > 0 || hasCoverModule) {
-          switch (targetCover) {
-            case HALF_COVER:
-              details.push(`${i18n("DND5E.CoverHalf")} ${i18n("DND5E.Cover")}`);
-              break;
-            case THREE_QUARTERS_COVER:
-              details.push(`${i18n("DND5E.CoverThreeQuarters")} ${i18n("DND5E.Cover")}`);
-              break;
-            case TOTAL_COVER:
-              details.push(`${i18n("DND5E.CoverTotal")} ${i18n("DND5E.Cover")}`);
-              break;
-            case 0:
-              details.push(`${i18n("No")} ${i18n("DND5E.Cover")}`);
-              break;
-            default:
-              details.push(`+${targetCover} ${i18n("DND5E.Cover")}`);
-              break;
-          }
-        }
-      }
-
-      let name: string;
-      if (game.user?.isGM) {
-        name = getTokenName(target);
-      } else {
-        name = getTokenPlayerName(target) ?? "";
-      }
-      const relativeDisposition = (token?.document.disposition ?? 0) * target.document.disposition;
-      let displayedDisposition: string | undefined = undefined;
-      if (target.document.disposition !== CONST.TOKEN_DISPOSITIONS.SECRET) {
-        if (relativeDisposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY) {
-          displayedDisposition = i18n("TOKEN.DISPOSITION.FRIENDLY");
-        }
-      }
-      context.targets.push({
-        name,
-        img,
-        displayedDisposition,
-        details: details.join(" - "),
-        hasDetails: details.length > 0,
-        uuid: target.document.uuid
-      });
+      const friendly = target.document.disposition !== CONST.TOKEN_DISPOSITIONS.SECRET
+        && (token?.document.disposition ?? 0) * target.document.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
+      context.targets.push({ name: game.user?.isGM ? getTokenName(target) : getTokenPlayerName(target) ?? "", img,
+        displayedDisposition: friendly ? i18n("TOKEN.DISPOSITION.FRIENDLY") : undefined, details: details.join(" - "), hasDetails: details.length > 0, uuid: target.document.uuid });
     }
-    if (this.data.activity.target) {
-      // No count (unlimited): "any number", not "up to Infinity"
-      if (this.data.maxTargets && Number.isFinite(this.data.maxTargets))
-        context.blurb = i18nFormat("midi-qol.TargetConfirmation.Blurb", { targetCount: this.data.maxTargets, targetType: this.data.activity.target.affects.type || "targets" })
-      else context.blurb = i18n("midi-qol.TargetConfirmation.BlurbAny");
-    }
+    // No count (unlimited): "any number", not "up to Infinity"
+    const { min, max, hint } = this.pick;
+    context.about = this.pick.about;
+    context.blurb = hint ? `${foundry.utils.escapeHTML(hint)}<br>${i18n("midi-qol.TargetConfirmation.HowTo")}` : max !== undefined && Number.isFinite(max)
+      ? i18nFormat("midi-qol.TargetConfirmation.Blurb", { targetCount: min && min < max ? `${min}-${max}` : max, targetType: this.pick.targetType || "targets" })
+      : i18n("midi-qol.TargetConfirmation.BlurbAny");
     // Why it was asked for, when the use says (most uses don't)
-    context.reason = this.data.options.targetConfirmationReason || undefined;
+    context.reason = this.pick.reason || undefined;
     context.buttons = [
-      { type: "button", icon: "fa-solid fa-dice-d20", label: "DND5E.Roll", action: "roll", default: true },
+      { type: "button", icon: this.pick.rolls ? "fa-solid fa-dice-d20" : "fa-solid fa-check", label: this.pick.rolls ? "DND5E.Roll" : "Confirm", action: "roll", default: true, disabled: targets.length < (min ?? 0) },
       { type: "button", icon: "fa-solid fa-stop", label: "Cancel", action: "cancel" },
       { type: "button", icon: "fa-solid fa-check", label: "midi-qol.TargetConfirmation.Clear", action: "clearTargets", hidden: true }
     ];
     return context;
   }
 
+  /** More targeted than may be picked: the user is told */
+  #tooMany(): boolean {
+    const max = this.pick.max, many = !!max && (game.user?.targets?.size ?? 0) > max;
+    if (many) ui.notifications?.warn(i18nFormat("midi-qol.wrongNumberTargets", { allowedTargets: max }));
+    return many;
+  }
+
   static #onRoll(this: TargetConfirmationDialog) {
-    if (this.data.maxTargets && (game.user?.targets?.size ?? 0) > this.data.maxTargets) {
-      ui.notifications?.warn(i18nFormat("midi-qol.wrongNumberTargets", { allowedTargets: this.data.maxTargets }));
-      return;
-    }
+    if (this.#tooMany()) return;
     this.doCallback(true);
     this.close();
   }
@@ -357,34 +343,14 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     }
 
     if (canvas) {
-      let imgs = this.element.getElementsByTagName("img");
-      for (let i of Array.from(imgs)) {
-        i.style.border = 'none';
-        i.closest(".midi-qol-box")?.addEventListener("contextmenu", (event) => {
-          const token = tokenOf(tokenFor(i.id));
-          if (token) {
-            token.setTarget(false, { releaseOthers: false });
-            this.render();
-          }
-        });
-        i.closest(".midi-qol-box")?.addEventListener('click', async function () {
-          const token = tokenOf(tokenFor(i.id));
-          if (token) await canvas.ping(token.center);
-        });
-        i.closest(".midi-qol-box")?.addEventListener('mouseover', function () {
-          const token = tokenOf(tokenFor(i.id));
-          if (token) {
-            token.hover = true;
-            token.refresh();
-          }
-        });
-        i.closest(".midi-qol-box")?.addEventListener('mouseout', function () {
-          const token = tokenOf(tokenFor(i.id));
-          if (token) {
-            token.hover = false;
-            token.refresh();
-          }
-        });
+      for (const img of Array.from(this.element.getElementsByTagName("img"))) {
+        img.style.border = "none";
+        const box = img.closest(".midi-qol-box"), token = () => tokenOf(tokenFor(img.id));
+        const hover = (hovered: boolean) => () => { const t = token(); if (t) { t.hover = hovered; t.refresh(); } };
+        box?.addEventListener("contextmenu", () => { const t = token(); if (t) { t.setTarget(false, { releaseOthers: false }); this.render(); } });
+        box?.addEventListener("click", () => { const t = token(); if (t) void canvas.ping(t.center); });
+        box?.addEventListener("mouseover", hover(true));
+        box?.addEventListener("mouseout", hover(false));
       }
     }
     this.#keepOnScreen();
@@ -408,8 +374,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
         this.validateAndUpdateTargets();
       }
       // Validate max number of targets after target validation, so that invalid targets can be removed without triggering a warning
-      if (this.data.maxTargets && game.user.targets?.size > this.data.maxTargets)
-        ui.notifications?.warn(i18nFormat("midi-qol.wrongNumberTargets", { allowedTargets: this.data.maxTargets }));
+      this.#tooMany();
 
       const newTargets = Array.from(game.user.targets ?? []);
       // Do not re-render if the targets have not changed
@@ -426,7 +391,7 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
     const refresh = foundry.utils.debounce(() => { if (this.rendered) this.render(); }, 100);
     this.moveHookId = Hooks.on("updateToken", (tokenDocument, changed) => {
       if (!("x" in changed || "y" in changed || "elevation" in changed)) return;
-      const attacker = tokenOf(tokenFor(this.data.actor));
+      const attacker = this.#origin;
       if (tokenDocument.id === attacker?.id || [...(game.user?.targets ?? [])].some(t => t.id === tokenDocument.id)) refresh();
     });
   }
@@ -463,8 +428,6 @@ export type TargetConfirmationOptions = Partial<ApplicationV2.Configuration> & {
   callback?: (value: unknown) => void;
   workflowOptions?: WorkflowOptions;
   title?: string;
-  /** Any creature may be targeted, whatever the activity targets (a rule's choice of creatures) */
-  anyCreature?: boolean;
   /** Why the confirmation was asked for, shown above the instructions (most confirmations have none) */
   targetConfirmationReason?: string;
 }

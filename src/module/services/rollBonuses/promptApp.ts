@@ -231,7 +231,7 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selection.usage = candidate.usage.selected;
         selection.scaling = usageLevel(candidate.usage, selection.usage);
       }
-      own({ type: "select", name: "usage", label: game.i18n?.localize("DND5E.SpellCastUpcast") ?? "Cast at Level",
+      own({ type: "select", name: "usage", label: game.i18n?.localize(candidate.usage.scaled ? "DND5E.ScalingValue" : "DND5E.SpellCastUpcast") ?? "Cast at Level",
         options: candidate.usage.options.map(o => ({ value: o.value, label: o.label, disabled: o.disabled })) }, selection.usage);
     } else if (candidate.scaling) {
       const min = candidate.scaling.min ?? 1;

@@ -3,14 +3,14 @@ import { usesOf } from "../usableNow.js";
 import { bonusEffectOf } from "./actionFields.js";
 import { register } from "../../api/services.js";
 import { spendBonusCost, type BonusCandidate, type BonusCost, type BonusEffect, type BonusPhase, type BonusRollKind, type BonusSelection, type RollBonusQuery } from "../../services/rollBonuses/service.js";
-import { consumeUsage, usageChoices, usageConfig, usageLevel } from "../usage.js";
+import { consumeUsage, scalingOf, usageChoices, usageConfig, usageLevel, type UsageChoices } from "../usage.js";
 import { addedCastRefused } from "../addedCast.js";
 import { actionsLeft } from "../promptCosts.js";
 import { collectEntries, conditionDataFor, entryHolds, holds, limitAllows, ruleFormula, runActions, spendEntryLimit, type EventContext } from "./engine.js";
 import { hasModifier, rollEventContexts, rollRuleRunning, runRollRule } from "./useEvents.js";
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
-import { askOffers, entryActivity, offerOption, toggleOn } from "./offers.js";
+import { askOffers, entryActivity, offerOption, scalingAllowed, toggleOn } from "./offers.js";
 import { hasUsedReaction } from "../../utils.js";
 
 /*
@@ -52,19 +52,23 @@ function withBonusAction(cost: BonusCost | undefined, activity: Activityish | un
 }
 
 /**
- * A spell's activity that spends a slot: dnd5e's slot options (lib/usage.ts). With `chooseSlot` the prompt picks the
- * slot (`@bonus.scaling` its level), else the lowest left is spent. Paid when taken: the slot (and the activity's
- * consumption targets, when it has them) by dnd5e, the rest (the action, uses) by midi. None left: not offered.
+ * An activity whose use is scaled (lib/usage.ts): a spell's slot (dnd5e's slot options), or the activity's own
+ * consumption scaling (a wand's charges). With more than one to choose from the prompt picks it; the rule reads the
+ * choice as `scaling`. Paid when taken: the slot and the activity's consumption targets by dnd5e, the rest (the
+ * action, uses) by midi. None left: not offered.
  */
-function slotUsage(actor: Actor.Implementation, activity: Activityish | undefined, cost: BonusCost | undefined, choose: boolean, label: string)
+function scaledUsage(actor: Actor.Implementation, activity: Activityish | undefined, cost: BonusCost | undefined, choices: UsageChoices | undefined, label: string)
   : Pick<BonusCandidate, "cost" | "usage" | "configure" | "spendsOwnCost" | "onChosen"> & { level: number } | false | undefined {
-  const choices = usageChoices(activity as Parameters<typeof usageChoices>[0]);
   if (!choices) return undefined;
   if (!choices.selected) return false;
   const withSlot = (slot: string | undefined) => {
     const option = choices.options.find(o => o.value === slot);
+    if (!option) return cost;
+    // Its uses as many times over as the scaling value (shown, and checked by the prompt; dnd5e spends them)
+    const times = (uses: BonusCost["itemUses"]) => uses && Object.fromEntries(Object.entries(uses).map(([id, use]) => [id, { ...use, cost: use.cost * option.level }]));
+    if (choices.scaled) return { ...cost, ...(cost?.itemUses ? { itemUses: times(cost.itemUses) } : {}), ...(cost?.activityUses ? { activityUses: times(cost.activityUses) } : {}) };
     const available = Number((actor.system as { spells?: Record<string, { value?: number }> }).spells?.[slot ?? ""]?.value ?? 0);
-    return option ? { ...cost, spellSlots: { [option.value]: { cost: 1, available } } } : cost;
+    return { ...cost, spellSlots: { [option.value]: { cost: 1, available } } };
   };
   // dnd5e spends the activity's consumption targets with the slot; otherwise its uses are midi's to spend
   const ownTargets = !!(activity as { consumption?: { targets?: unknown[] } } | undefined)?.consumption?.targets?.length;
@@ -73,7 +77,7 @@ function slotUsage(actor: Actor.Implementation, activity: Activityish | undefine
     // The level of the slot spent when none is chosen (the lowest left)
     level: usageLevel(choices),
     cost: withSlot(choices.selected),
-    ...(choose ? { usage: choices, configure: (selection: BonusSelection) => {
+    ...(choices.options.length > 1 ? { usage: choices, configure: (selection: BonusSelection) => {
       const option = choices.options.find(o => o.value === selection.usage);
       return option && !option.disabled ? { cost: withSlot(option.value) }
         : { disabled: game.i18n?.format("DND5E.SpellCastNoSlotsLeft", { name: activity?.item?.name ?? "" }) ?? "" };
@@ -86,9 +90,15 @@ function slotUsage(actor: Actor.Implementation, activity: Activityish | undefine
   };
 }
 
-/** A bonus's formulas with the rule's data in place (`@self.prof`, `@rolls.<as>`); `@bonus.*` is filled when it is taken */
-function filledBonus(bonus: BonusEffect, data: Record<string, unknown>): BonusEffect {
-  const fill = (formula: string) => ruleFormula(formula, data, ["bonus"]);
+/**
+ * A bonus's formulas with the rule's data in place (`@self.prof`, `@rolls.<as>`); `@bonus.*` is filled when it is
+ * taken. A rule whose own activity is scaled (`own`) reads its choice as dnd5e's `@scaling`, chosen as it is taken
+ */
+function filledBonus(bonus: BonusEffect, data: Record<string, unknown>, own?: UsageChoices): BonusEffect {
+  const above = (base: number) => base ? `(@bonus.scaling - ${base})` : "@bonus.scaling";
+  const chosen = (formula: string) => !own ? formula : formula
+    .replace(/@scaling\.increase\b/g, above(own.baseLevel)).replace(/@scaling(?:\.value)?\b(?!\.)/g, above(own.baseLevel - 1));
+  const fill = (formula: string) => ruleFormula(chosen(formula), data, ["bonus"]);
   if (bonus.kind === "add" || bonus.kind === "replace") return { ...bonus, formula: fill(bonus.formula) };
   if (bonus.kind === "reroll") return { ...bonus, ...(typeof bonus.max === "string" ? { max: fill(bonus.max) } : {}), ...(bonus.addFormula ? { addFormula: fill(bonus.addFormula) } : {}) };
   return bonus;
@@ -133,10 +143,11 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     for (const [index, action] of f.entry.do.entries()) {
       let bonus = bonusEffectOf(action);
       if (!bonus) continue;
-      bonus = filledBonus(bonus, conditionData);
       // The action's own activity (of the entry's item), else the entry's: what it costs, and for the kind `activity`
       // the activity added to the use
       const activity = (typeof action.activity === "string" && item ? activityOf(item, action.activity) as Activityish | undefined : undefined) ?? entryActivityOf;
+      const own = await scalingAllowed(usageChoices(activity as Parameters<typeof usageChoices>[0]), f, conditionData);
+      bonus = filledBonus(bonus, conditionData, own);
       if (bonus.kind === "activity") {
         if (!activity?.uuid || !query.workflow) continue;
         bonus = { ...bonus, activity: activity.uuid };
@@ -154,7 +165,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       const asks = offer === "ask" || offer === "reaction";
       const payer = holder ?? query.actor;
       const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction", payer), activity, payer);
-      const slotUse = slotUsage(holder ?? query.actor, activity, cost, action.chooseSlot === true, label);
+      const slotUse = scaledUsage(holder ?? query.actor, activity, cost, own, label);
       if (slotUse === false) continue;
       const { level: slotLevel, ...slot }: Partial<NonNullable<typeof slotUse>> = slotUse ?? {};
       candidates.push({
@@ -170,6 +181,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
         onChosen: async ctx => {
           if (await slot.onChosen?.(ctx) === false) return false;
           await spendEntryLimit(f, context);
+          if (own) conditionData.scaling = scalingOf((ctx.selection?.scaling ?? usageLevel(own)) - own.baseLevel);
           if (others.length && !othersRan) {
             othersRan = true;
             await runRollRule(key, () => runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []));
