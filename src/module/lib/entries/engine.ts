@@ -17,6 +17,7 @@ import { bareAmong, CREATURE_NAMES, CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, 
   RULE_NAMES, VIEW_NAMES, type RuleRead, type RuleReport } from "./bareNames.js";
 import { configSpec, effectOf, entryItem, fieldPath, type ConfigField } from "./config.js";
 import { getDistance } from "../../services/distance/service.js";
+import { rulesDocumentOf } from "../rulesDocument.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { updateDocument } from "../../GMAction.js";
 import { addTally, tallyValues, type TallyRecord } from "./limits.js";
@@ -883,12 +884,10 @@ function addedToUse(context: EventContext): { id: string, item: Item.Implementat
   });
 }
 
-/** A stand-in's object (a door attacked through its token, flags.midi-qol.standInFor): the object's own rules are its bearer's */
+/** A stand-in's object (a door attacked through its token: the document its actor's data names, lib/rulesDocument.ts): the object's own rules are its bearer's */
 function standInObjectEntries(context: EventContext): FoundEntry[] {
-  const token = context.target?.actor === context.actor ? context.target : context.actor.token;
-  const uuid = token ? foundry.utils.getProperty(token, `flags.${MODULE_ID}.standInFor`) : undefined;
-  const object = typeof uuid === "string" ? fromUuidSync(uuid, { strict: false }) : undefined;
-  if (!(object instanceof foundry.abstract.Document)) return [];
+  const object = rulesDocumentOf(context.actor);
+  if (!object || object === context.actor) return [];
   return entriesOfDocument(object as never).map(entry => ({ entry, home: "object" as const, document: object, who: { is: "owner" as const }, actor: context.actor }));
 }
 

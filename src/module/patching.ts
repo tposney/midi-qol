@@ -1,4 +1,5 @@
 import { clickToAttackTakes } from "./services/clickToAttack/service.js";
+import { isObjectStandIn, rulesDocumentOf } from "./lib/rulesDocument.js";
 import { overlayMarkerOff, removedByOverlay } from "./lib/entries/overlays.js";
 import { entries, reportServiceProblem } from "./api/services.js";
 import { MIDI_ROLL_ADAPTERS } from "./services/rollRequests/ids.js";
@@ -354,7 +355,10 @@ export function initPatching() {
   CONFIG.Item.documentClass = MidiItem;
 
   //@ts-expect-error - Mixin pattern type inference
-  class MidiActor extends MidiDependentDocumentMixin(CONFIG.Actor.documentClass) { };
+  class MidiActor extends MidiDependentDocumentMixin(CONFIG.Actor.documentClass) {
+    /** The document whose rules this actor runs: its own, or the object it stands in for (lib/rulesDocument.ts) */
+    get rulesDocument() { return rulesDocumentOf(this as unknown as Actor.Implementation); }
+  };
   //@ts-expect-error
   CONFIG.Actor.documentClass = MidiActor;
 }
@@ -507,6 +511,8 @@ async function actorOnUpdate(this: Actor.Implementation, wrapped: Function, data
  * @param actor the actor whose statuses are brought up to date
  */
 export async function processWoundedStatus(actor: Actor.Implementation) {
+  // An object's stand-in is no creature: nothing bleeds or dies (and it is deleted as its object breaks)
+  if (isObjectStandIn(actor)) return;
   // @ts-expect-error no dnd5e-types
   const attributes = actor.system.attributes;
   if (!attributes?.hp) return;

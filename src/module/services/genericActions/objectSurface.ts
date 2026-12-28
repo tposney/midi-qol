@@ -9,8 +9,9 @@ import type { GenericActionTarget } from "./registry.js";
  *   genericActionTarget (single): what the user's generic actions act on when it isn't a token (a door, a tile);
  *     its provider calls the hook midi-qol.genericActionTargetChanged(user) when that changes;
  *   genericActionAccess (single): an object's own limits on who may use it and from how far, over each generic action's.
- * A stand-in is a token flagged `flags.midi-qol.standInFor` (its object's uuid): midi's targeting counts it only in an
- * explicit target list or for a use that targets objects, hidden or not (utils isValidTarget, _canSenseModes).
+ * A stand-in is a token whose actor is not a creature and names the object whose rules it runs (lib/rulesDocument.ts;
+ * the provider's own actor type): midi's targeting counts it only in an explicit target list or for a use that targets
+ * objects, hidden or not (utils isValidTarget, _canSenseModes), and it gets no wounded or dead marker.
  */
 
 type UseActivity = { type?: string, target?: { affects?: { type?: string } } } | undefined;

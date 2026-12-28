@@ -6,6 +6,7 @@ import { tokenFor } from "./lib/tokenResolver.js";
 import { trace } from "./api/trace.js";
 import { sharesInside } from "./services/genericActions/carried.js";
 import { useTargetsObjects } from "./services/genericActions/objectSurface.js";
+import { isObjectStandIn } from "./lib/rulesDocument.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/display.js";
 import { carriedNotMade, takeCarried } from "./lib/carried.js";
@@ -7111,7 +7112,7 @@ export function _canSenseModes(token: Token.Implementation, target: Token.Implem
   if (!token || !target) return ["noToken"];
   if (token.document.hidden) return [];
   // An object's stand-in is hidden: it is seen where its object's place is seen (nothing there to hide)
-  if (target.document.hidden && foundry.utils.getProperty(target.document, `flags.${MODULE_ID}.standInFor`)) {
+  if (target.document.hidden && isObjectStandIn(target.actor)) {
     if (!token.hasSight && !options.forceVision && !configSettings.optionalRules.invisVision) return ["senseAll"];
     const elevation = target.document.elevation ?? 0;
     return senseModesAt(token, [{ ...target.center, elevation }], token.document.level, undefined, validModesParam);
@@ -7507,7 +7508,7 @@ export function isValidTarget(target: TokenOrDocument, { standIns = false, activ
   // Group and (dnd5e 6.1) faction actors are not creatures
   if (["group", "faction"].includes(target.actor.type)) return false;
   if (midiFlagOn(target.actor, "neverTarget")) return false;
-  const standIn = !!foundry.utils.getProperty(target instanceof TokenDocument ? target : target.document, `flags.${MODULE_ID}.standInFor`);
+  const standIn = isObjectStandIn(target.actor);
   if (standIn && !standIns && !(activity && useTargetsObjects(activity as never))) return false;
   if (target instanceof TokenDocument) {
     if (target.isSecret) return false;
