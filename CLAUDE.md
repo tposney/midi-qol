@@ -368,6 +368,17 @@ Tests use the Quench framework in separate test modules (not embedded in the mai
 
 Before running suites on :30001/:30002, "test scene" (`Ha0MAUFx9RWCQmui`) must be the ACTIVE scene (not "test scene (Copy)") with the canonical token layout (see memory `test-scene-active`); otherwise trap, vision and template-height tests fail spuriously. Baseline (2026-10-18): dnd6 full suite (midi, DAE and other test modules) 1539 pass / 21 pending; v14 midi 803 / 19 and DAE 371 / 58 (dnd6-only pending); v13 midi 601 + 24 (damage cards, batch id `midi-qol.damageCardTests`) with only 32.12/32.13 failing (the per-actor status queue is not on v13, by decision). Packaging (`gulp package`) deletes `dist/`, which the dev servers load from — rebuild afterwards.
 
+**midi-next baseline (2026-12-29, :30005, Foundry 14.371, dnd5e 6.1.2; midi 4dc1a2c8, tests 5699bb8, content d9dfae9, world 160ca10, editor 370a550, DAE ee31a12, DAE tests 9a15e14)** — one run of every module's batches in the order midi, world, content, others (`tools/cdp/quench/run-full-midi.js` in the tests repo), 110 minutes, Quench's results window hidden. No failures in these four suites:
+
+| Suite | Batches | Pass | Fail | Pending |
+|---|---|---|---|---|
+| midi's own batches | 215 | 2,968 | 0 | 44 |
+| Midi QOL Content (76, 77, 78, 83, 86, 98, 148, 199, 212, 216, 218, 219) | 12 | 371 | 0 | 0 |
+| Midi QOL World | 11 | 131 | 0 | 6 |
+| DAE | 44 | 671 | 0 | 2 |
+
+Pending are tests that skip themselves, by batch: midi 3 (1, Combat Utility Belt), 11 (4, Monk's TokenBar), 35 (1), 42 (1), 67 (5, Custom D&D 5e), 91 (1), 150 (7, animation modules), 161 (1, npc-tactics), 182 (11, a player client), 188 (2, two clients), 200 (2), 211 (2, MISC), 217 (6, Dice So Nice); world 1 (2, Item Piles), 2 (1, Player2), 3 (1, Automated Animations), 6 (1, Player2), 7 (1); DAE 25 (2). Not in this baseline: Readied Actions (25 pass, 4.1 failing on the refund wait at the readier's turn start) and Griffon's Saddlebag (first run 188 pass / 15 fail), both waiting on fixes. Passing tests that still log an error (one test named per message; others log the same ones): 32.12 and 79.11 (a fixed-id status created twice), 42.14 and 190.4 ("does not exist in the EmbeddedCollection"), 66.22 (core's scrolling text, "reading 'off'"), 185.4 (Convenient Effects deleting an effect twice), 224.32 (Aura Effects, "reading 'effects'"), 224.39 ("setting 'hidden'"), world 1.6 (the turn marker effect already gone), 218.92 (an item already gone); the others recorded are raised by the tests on purpose (37.12, 51.5, 81.8, 81.10, 88.6, 96.8, 144.10, 216.14). Run a suite's batches after a long run of another module's on the same page with care: an uncaught error 40 minutes into the Saddlebag's batches (Sequencer, "reading 'uvsFloat32'") failed the tests after it, which pass on a fresh page.
+
 ### Test Conventions
 - **midi-qol**: Batch ID `quench.midi-qol.{camelCaseName}`, displayName `"{number}. {Title} Tests"`, export `register{Number}{PascalCaseName}Tests`
 - **DAE**: Batch ID `quench.dae.{camelCaseName}`, displayName `"{number}. {Title} Tests"`, export `register{Number}{PascalCaseName}Tests`
