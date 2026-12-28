@@ -1602,6 +1602,8 @@ export interface Activity extends AnyMutableObject {
     autoTargetType: string;
     targetCondition?: string;
     autoTargetAction?: string;
+    /** Where the template goes: default (asked; an emanation on the caster), caster, target, area */
+    templatePlacement?: string;
     automationOnly?: boolean;
     otherActivityCompatible?: boolean;
     identifier?: string;

@@ -126,8 +126,8 @@ export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: 
       disposition: (near.disposition === "enemy" || near.disposition === "ally" ? near.disposition : "any") as NearDisposition,
       of: near.of === "target" ? "target" : undefined, withTarget: !!near.withTarget, withSelf: !!near.withSelf, wallsBlock: near.wallsBlock !== false } } : {}),
     ...(spot ? { placements: [spot] } : {}), ...(a.place === "target" ? { place: "target" as const } : {}),
-    // `place: "area"`: its own template at the centre of the event's area (a use event: the area that use placed)
-    ...(a.place === "area" ? { templateAt: () => eventArea(run)?.center ?? undefined } : {}),
+    // `place: "area"`, or the activity's own setting: its template centred on the event's area (a use event: the area that use placed)
+    ...(a.place === "area" || activity.midiProperties?.templatePlacement === "area" ? { templateAt: () => eventArea(run)?.center ?? undefined } : {}),
     // `rollModifier` (`rolls`): on its targets' rolls of that use (a save with disadvantage)
     ...(a.rollModifier ? { around: (activityUuid: string, targetUuids: string[], use: () => Promise<unknown>) => withActivityModifiers(run, activityUuid,
       targetUuids.map(uuid => (fromUuidSync(uuid, { strict: false }) as TokenDocument.Implementation | null)?.actor?.uuid).filter((uuid): uuid is string => !!uuid), use) } : {})
@@ -157,7 +157,7 @@ export async function useBySpec(activity: Activity, spec: UseSpec, given: { usag
     if (!targetUuids.length) return;
   }
   usage.midiOptions.targetUuids = targetUuids;
-  if (templateAt) usage.midiOptions.templateLocation = templateAt;
+  if (templateAt) usage.midiOptions.templateLocation = { ...templateAt, centred: true };
   const ability = spec.ability === "spellcasting" ? (given.abilityItem?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
   if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
   if (spec.scaling !== undefined) usage.scaling = spec.scaling;

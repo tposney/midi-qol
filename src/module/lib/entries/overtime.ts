@@ -10,6 +10,7 @@ import { dealNow, isUseEvent, useDamageAction } from "./useEvents.js";
 import { useActivityAction } from "./triggerEntries.js";
 import { actionRollAction, activityRollAction, byRollAction, isActivityRef, toRollAction } from "./activityActions.js";
 import { addOriginFacts } from "./conditionData.js";
+import { entryItem } from "./config.js";
 import { holderOf, registerAction, registerEffectEntryReader, registerEvent, ruleFormula, type ActionRun } from "./engine.js";
 import type { Entry, EntryAction } from "./types.js";
 import { onceAtUsePass } from "../../steps/usePoints.js";
@@ -158,6 +159,24 @@ function numberFrom(value: unknown, rollData: Record<string, any>): number | und
 }
 
 /**
+ * Where a tick comes from, as the data it needs: who rolls, whose use it is, the item its card is named for, and the
+ * effect when it is one's (its recorded DC, stacks, ending)
+ */
+interface TickFrom { roller: Actor.Implementation, owner: Actor.Implementation, item?: Item.Implementation, name: string, img?: string | null, description?: string, effect?: ActiveEffect.Implementation }
+
+/** An effect's tick: its bearer rolls, on the applying item's card, as a use of the effect's source */
+function tickFromEffect(effect: ActiveEffect.Implementation, bearer: Actor.Implementation): TickFrom {
+  return { roller: bearer, owner: effectSourceActor(effect) ?? bearer, item: (applyingActivity(effect) as { item?: Item.Implementation } | undefined)?.item,
+    name: effect.name, img: effect.img, description: effect.description, effect };
+}
+
+/** A rule's tick at an event about a creature (an area's): that creature rolls, on the rule's item's card, as a use of the rule's holder */
+function tickFromEvent(run: Pick<ActionRun, "found" | "context">): TickFrom | undefined {
+  const roller = run.context.target?.actor, item = entryItem(run.found), owner = holderOf(run);
+  return roller && item && owner ? { roller, owner, item, name: item.name, img: item.img } : undefined;
+}
+
+/**
  * The tick an action asks for. Converted OverTime carries its parsed spec (`tick`). A native action, its `dc` and its
  * damage formula read from the rule's data (`rollData`):
  * - `{ type: "save", applying: true }`: the applying activity's save, with the DC recorded when the effect was applied
@@ -168,16 +187,17 @@ function numberFrom(value: unknown, rollData: Record<string, any>): number | und
  * - `magic` (a magical effect's save; not given: the applying item is a spell), `damageFirst` (damage before the save),
  *   `incapacitated` (rolled though the bearer is incapacitated), `perStack` (the damage once per stack of the effect).
  */
-function tickFor(kind: TickKind, action: Record<string, unknown>, effect: ActiveEffect.Implementation, rollData: Record<string, any>): Tick | undefined {
+function tickFor(kind: TickKind, action: Record<string, unknown>, from: TickFrom, rollData: Record<string, any>): Tick | undefined {
   if (kind === "save" && action.tick && typeof action.tick === "object") return action.tick as Tick;
-  const applying = applyingActivity(effect) as { item?: Item.Implementation, save?: { ability?: Set<string>, dc?: { value?: number } } } | undefined;
+  const { effect } = from;
+  const applying = effect ? applyingActivity(effect) as { save?: { ability?: Set<string>, dc?: { value?: number } } } | undefined : undefined;
   let rollType: Tick["rollType"] = "damage";
   let abilities: string[] = [];
   let dc = -1;
   if (kind === "save" && action.applying) {
     rollType = "save";
     abilities = [...(applying?.save?.ability ?? [])];
-    dc = effect.flags?.[MODULE_ID]?.castData?.saveDC ?? applying?.save?.dc?.value ?? -1;
+    dc = effect?.flags?.[MODULE_ID]?.castData?.saveDC ?? applying?.save?.dc?.value ?? -1;
   } else if (kind === "save" || kind === "check") {
     const given = action as { ability?: string | string[], skill?: string | string[], dc?: unknown };
     const skills = [given.skill ?? []].flat();
@@ -186,16 +206,15 @@ function tickFor(kind: TickKind, action: Record<string, unknown>, effect: Active
     dc = numberFrom(given.dc, rollData) ?? -1;
   }
   if (kind !== "damage" && (!abilities.length || dc < 0)) {
-    console.warn(`midi-qol | entry on ${effect.name}: its ${kind} has no ability or DC`, action);
+    console.warn(`midi-qol | entry on ${from.name}: its ${kind} has no ability or DC`, action);
     return undefined;
   }
-  // @ts-expect-error item.type includes dnd5e subtypes
-  const spell = applying?.item?.type === "spell";
+  const spell = (from.item?.type as string | undefined) === "spell";
   const onSave = action.onSave === "half" ? "halfdamage" : action.onSave === "full" ? "fulldamage" : "nodamage";
   const text = (key: string) => typeof action[key] === "string" ? action[key] as string : undefined;
   const formula = text(kind === "damage" ? "formula" : "damage");
   return {
-    label: text("label") ?? effect.name, rollType, rollTypeString: rollType, saveAbility: abilities, saveAbilityString: abilities.join("|"),
+    label: text("label") ?? from.name, rollType, rollTypeString: rollType, saveAbility: abilities, saveAbilityString: abilities.join("|"),
     saveDC: dc, saveMagic: typeof action.magic === "boolean" ? action.magic : spell,
     // Its references filled now: the tick's item has none of the rule's data
     damageRoll: formula === undefined ? undefined : ruleFormula(formula, rollData), damageType: text("damageType") ?? "", damageBeforeSave: !!action.damageFirst, saveDamage: onSave,
@@ -211,9 +230,10 @@ let previousTick: Promise<void> = Promise.resolve();
  * A tick's use on the bearer: its item built from the tick (on the applying item's card when that item still exists),
  * run as a use of its origin's (or the bearer's), the outcome taken at RollComplete; null if the use failed.
  */
-async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Implementation, tick: Tick, permanent: boolean): Promise<Workflow | undefined | null> {
+async function runTickUse(from: TickFrom, tick: Tick, permanent: boolean): Promise<Workflow | undefined | null> {
+  const { roller: actor, effect } = from;
   const details = { ...tick, turn: "start", saveCount: undefined, failCount: undefined, actionSave: undefined } as OvertimeDetails;
-  const { itemData, activityData } = await buildOvertimeItemData({ actor, effect, details, label: tick.label, isPermanent: permanent });
+  const { itemData, activityData } = await buildOvertimeItemData({ actor, img: from.img, description: from.description, details, label: tick.label, isPermanent: permanent });
   const target = tokenOf(tokenFor(actor, { create: true }))!;
   if (tick.damageRoll && activityData.damage?.parts?.[0]) {
     let formula = tick.damageRoll;
@@ -224,7 +244,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   if (tick.killAnim) foundry.utils.setProperty(itemData.flags, "autoanimations.killAnim", true);
   if (tick.macro) foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.onUseMacroName`, tick.macro);
   // The applying item's card: its name and image, the entry's label on the activity
-  const applyingItem = (applyingActivity(effect) as { item?: Item.Implementation } | undefined)?.item;
+  const applyingItem = from.item;
   if (applyingItem) {
     itemData.name = applyingItem.name;
     itemData.img = applyingItem.img;
@@ -232,7 +252,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
   }
   itemData.system.activities = { overtime: activityData };
   foundry.utils.setProperty(itemData, `flags.${MODULE_ID}.syntheticItem`, true);
-  const item = new CONFIG.Item.documentClass(itemData, { parent: effectSourceActor(effect) ?? actor });
+  const item = new CONFIG.Item.documentClass(itemData, { parent: from.owner });
   item.prepareData();
   // @ts-expect-error no dnd5e-types
   item.prepareFinalAttributes();
@@ -251,7 +271,7 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
       fastForwardAttack: tick.fastForwardAttack, fastForwardDamage: tick.fastForwardDamage,
       autoRollAttack: tick.autoRollAttack, autoRollDamage: tick.autoRollDamage ? "onHit" : "none",
       checkGMStatus: true, targetsToUse: new Set([target]), ignoreUserTargets: true,
-      workflowOptions: { targetConfirmation: "none", isOverTime: true, allowIncapacitated: tick.allowIncapacitated, overTimeEffectUuid: effect.uuid ?? undefined }
+      workflowOptions: { targetConfirmation: "none", isOverTime: true, allowIncapacitated: tick.allowIncapacitated, overTimeEffectUuid: effect?.uuid ?? undefined }
     };
     const used = completeItemUse(item, { midiOptions }, { configure: false }, { rollMode: tick.rollMode as keyof CONFIG.Dice.RollModes | undefined, systemCard: false }) as Promise<Workflow | undefined>;
     previousTick = used.then(() => undefined, () => undefined);
@@ -271,13 +291,14 @@ async function runTickUse(actor: Actor.Implementation, effect: ActiveEffect.Impl
  * still exists, else on a card built from the spec; a save or a fail picks then/else.
  */
 const tickAction = (kind: TickKind) => async ({ action, found, context, conditionData }: ActionRun): Promise<{ success?: boolean } | void> => {
-  const effect = found.document;
-  if (!(effect instanceof ActiveEffect)) return;
+  const effect = found.document instanceof ActiveEffect ? found.document : undefined;
   const actor = holderOf({ found, context });
+  const from = effect ? tickFromEffect(effect, actor) : tickFromEvent({ found, context });
+  if (!from) return;
   // A rule's tick reads the rule's data; a converted OverTime spec its own (its apply and remove conditions too)
   const converted = kind === "save" && !!action.tick && typeof action.tick === "object";
-  const rollData = converted ? rollDataFor(actor, effect) : conditionData;
-  const tick = tickFor(kind, action, effect, rollData);
+  const rollData = converted && effect ? rollDataFor(actor, effect) : conditionData;
+  const tick = tickFor(kind, action, from, rollData);
   if (!tick) return;
   if (tick.applyCondition) {
     const value = replaceAtFields(tick.applyCondition, rollData, { blankValue: 0, maxIterations: 3 });
@@ -291,17 +312,17 @@ const tickAction = (kind: TickKind) => async ({ action, found, context, conditio
     }
     if (!applies) return;
   }
-  const permanent = !!effect.flags?.[MODULE_ID]?.overtime?.permanent;
-  if (permanent && !tick.damageRoll && !tick.macro) {
+  const permanent = !!effect?.flags?.[MODULE_ID]?.overtime?.permanent;
+  if (effect && permanent && !tick.damageRoll && !tick.macro) {
     if (tick.removeCondition && await overTimeRemoveConditionMet(tick.removeCondition, rollData))
       await expireEffects(actor, [effect], { "expiry-reason": "midi-qol:overTime" });
     return;
   }
   // Evaluated before the tick, applied after it
   const removeAfter = !!tick.removeCondition && await overTimeRemoveConditionMet(tick.removeCondition, rollData);
-  const workflow = await runTickUse(actor, effect, tick, permanent);
+  const workflow = await runTickUse(from, tick, permanent);
   if (workflow === null) return;
-  if (removeAfter) {
+  if (effect && removeAfter) {
     await expireEffects(actor, [effect], { "expiry-reason": "midi-qol:overTime" });
     return;
   }
@@ -411,7 +432,7 @@ async function actionSave({ action, found, context, eventId }: ActionRun): Promi
   const { saveCount: _s, failCount: _f, actionSave: _a, turn: _t, ...tick } = details;
   // Evaluated before the tick, applied after it
   const removeAfter = !!details.removeCondition && await overTimeRemoveConditionMet(details.removeCondition, rollData);
-  if (await runTickUse(actor, effect, tick, true) === null) return;
+  if (await runTickUse(tickFromEffect(effect, actor), tick, true) === null) return;
   if (actionSaveSuccess) await expireEffects(actor, [effect], { "expiry-reason": "midi-qol:overTime:actionSave" });
   else if (removeAfter) await expireEffects(actor, [effect], { "expiry-reason": "midi-qol:overTime" });
 }

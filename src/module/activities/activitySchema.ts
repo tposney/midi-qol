@@ -65,6 +65,9 @@ function sharedFields(): Fields {
       // Which of the creatures an area (placed, or of its range) takes may be affected, and its region's rules: a condition about `target`
       targetCondition: new StringField({ name: "targetCondition", initial: "" }),
       autoTargetAction: new StringField({ name: "autoTargetAction", initial: "default" }),
+      // Where the template goes: asked (an emanation on the caster), or placed without asking, centred, on the caster, the
+      // target, or the area the use that set this one off placed (activities/regions.ts placeTemplateUnasked)
+      templatePlacement: new StringField({ name: "templatePlacement", initial: "default", required: true, blank: false, choices: ["default", "caster", "target", "area"] }),
       automationOnly: new BooleanField({ name: "automationOnly", initial: false }),
       otherActivityCompatible: new BooleanField({ name: "otherActivityCompatible", initial: true }),
       otherActivityAsParentType: new BooleanField({ name: "otherActivityAsParentType", initial: true, required: false }),

@@ -37,8 +37,8 @@ import { eventModifiers } from "./lib/rollKeys.js";
 import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js";
 import { AddedActivity, addedIdOfDamage, addedIdOfRoll, isBaseDamageRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
-import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { refusesCondition } from "./lib/entries/bearerEvents.js";
+import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageMessages, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
 import { CardStateStore, jsonSafe, type DamageContribution } from "./lib/cardStateStore.js";
 import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, unTimedExecuteAsGM } from "./GMAction.js";
@@ -3759,8 +3759,11 @@ export class Workflow {
         }
       }
     };
+    const areaParent = this.workflowOptions?.areaDependsOn;
     let origin = this.actor.effects.get(this.concentrationId ?? "")?.uuid
-      ?? getConcentrationEffect(this.actor, this.item)?.uuid ?? undefined;
+      ?? getConcentrationEffect(this.actor, this.item)?.uuid
+      // An area's use: what the area depends on, while that effect lasts
+      ?? (areaParent && fromUuidSync(areaParent, { strict: false }) instanceof ActiveEffect ? areaParent : undefined);
     // DAE records the source in system.origin as dnd5e does: the activity, this concentration and the card.
     const doEffectsData = {
       damageTotal: 0,
@@ -7931,7 +7934,7 @@ export class DamageOnlyWorkflow extends Workflow {
  */
 export class TrapWorkflow extends Workflow {
   static flowId = "midi-qol.trap";
-  templateLocation: { x: number, y: number, direction?: number, removeDelay?: number } | undefined;
+  templateLocation: { x: number, y: number, direction?: number, removeDelay?: number, centred?: boolean } | undefined;
   targetsPassedToConstructor: boolean;
   /** The targets it was given: an area with no location to place it at goes to these */
   givenTargets: Token[] = [];
@@ -7939,7 +7942,7 @@ export class TrapWorkflow extends Workflow {
     actor: Actor,
     activity: Activity,
     targets: Array<Token> | undefined,
-    templateLocation: { x: number, y: number, direction?: number, removeDelay?: number } | undefined = undefined,
+    templateLocation: { x: number, y: number, direction?: number, removeDelay?: number, centred?: boolean } | undefined = undefined,
     _trapSound: { playlist: string, sound: string } | undefined = undefined,
     event: any = {},
     _storeWorkflow: boolean = false,
@@ -8040,6 +8043,8 @@ export type WorkflowOptions = InexactPartial<{
   chain: import("./lib/chain.js").ChainState;
   /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */
   damageTypeChoice: string;
+  /** What the area making this use depends on (the caster's concentration, else its duration effect): the effects the use applies depend on it too */
+  areaDependsOn: string;
   /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
   areaTargets: boolean;
   /** The use's presentation override ("none": no cues presented) */

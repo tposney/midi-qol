@@ -24,7 +24,7 @@ export const RULE_NAMES: readonly string[] = Object.freeze([
 ]);
 
 /** The helpers every rule's data has beside the condition helpers (conditionData.ts entryConditionExtras) */
-export const RULE_HELPERS: readonly string[] = Object.freeze(["nearby", "bearing", "holding", "hasEffect", "inside", "fitsInside", "light", "dice"]);
+export const RULE_HELPERS: readonly string[] = Object.freeze(["nearby", "bearing", "holding", "hasEffect", "applied", "inside", "fitsInside", "light", "dice"]);
 
 /** What `entry` has: nothing else */
 export const ENTRY_NAMES: readonly string[] = Object.freeze(["id", "self", "home", "counts", "item"]);

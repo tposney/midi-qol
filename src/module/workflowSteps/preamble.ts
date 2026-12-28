@@ -6,7 +6,7 @@ import { debug, debugEnabled, error, i18nFormat, MODULE_ID, warn } from "../../m
 import { choiceDeclarations, resolveChoices } from "../lib/choices.js";
 import { isTransformActivity, transformActor } from "../activities/transform.js";
 import { isMidiActivityType } from "../activities/midiActivity.js";
-import { placeEmanationTemplate, writeRegion } from "../activities/regions.js";
+import { placeTemplateUnasked, placesItself, writeRegion } from "../activities/regions.js";
 import { setupCanSeeSense } from "../activities/useChecks.js";
 import { activityHasScaledTargetCount, postTemplateConfirmTargets } from "../activities/activityHelpers.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
@@ -27,15 +27,15 @@ function needsTransform(workflow: Workflow): boolean {
 function needsEmanation(workflow: Workflow): boolean {
   const activity = workflow.activity;
   if (!activity || !(workflow.token ?? tokenOf(tokenFor(activity.item?.parent)))) return false;
-  return activityHasAutoPlaceTemplate(activity) || activityHasEmanationNoTemplate(activity);
+  return activityHasAutoPlaceTemplate(activity) || activityHasEmanationNoTemplate(activity) || placesItself(activity);
 }
 
 async function placeEmanation(workflow: Workflow): Promise<void> {
   const activity = workflow.activity;
   const token = workflow.token ?? tokenOf(tokenFor(activity.item?.parent));
   if (!token) return;
-  if (activityHasAutoPlaceTemplate(activity)) {
-    const templates = isMidiActivityType(activity) ? await placeEmanationTemplate(activity, workflow) : undefined;
+  if (activityHasAutoPlaceTemplate(activity) || placesItself(activity)) {
+    const templates = isMidiActivityType(activity) ? await placeTemplateUnasked(activity, workflow) : undefined;
     if (templates?.length) await workflow.processPlacedTemplates(templates, activity);
   }
   if (activityHasEmanationNoTemplate(activity)) {

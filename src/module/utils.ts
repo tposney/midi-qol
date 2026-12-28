@@ -2066,7 +2066,9 @@ export async function handleActionSaveRollRequest(ctx: ActionSaveContext, change
 /** Parameters for building overtime item data */
 interface OvertimeItemBuildContext {
   actor: Actor.Implementation;
-  effect: ActiveEffect.Implementation;
+  /** The card's image and chat description (an effect's tick: the effect's) */
+  img?: string | null;
+  description?: string;
   details: OvertimeDetails;
   label: string;
   isPermanent: boolean;
@@ -2077,7 +2079,7 @@ interface OvertimeItemBuildContext {
  * @returns Object containing itemData and activityData ready for item creation
  */
 export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Promise<{ itemData: any; activityData: any }> {
-  const { actor, effect, details, label, isPermanent } = ctx;
+  const { actor, details, label, isPermanent } = ctx;
   const { damageRoll, damageType, damageBeforeSave, saveMagic, itemName, chatFlavor, saveDamage } = details;
 
   // Initialize item data, optionally from existing item
@@ -2112,7 +2114,7 @@ export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Prom
     };
   }
 
-  itemData.img = effect.img;
+  if (ctx.img) itemData.img = ctx.img;
   foundry.utils.setProperty(itemData, "target.affects.type", "self");
   itemData.type = "feat";
   foundry.utils.setProperty(itemData, "system.type.value", "feat");
@@ -2139,7 +2141,7 @@ export async function buildOvertimeItemData(ctx: OvertimeItemBuildContext): Prom
 
   itemData.name = label;
   activityData.description = { chat: chatFlavor };
-  foundry.utils.setProperty(itemData, "system.description.chat", effect.description ?? "");
+  foundry.utils.setProperty(itemData, "system.description.chat", ctx.description ?? "");
   itemData._id = foundry.utils.randomID();
 
   return { itemData, activityData };
@@ -2570,7 +2572,7 @@ export type MidiOptions = {
   recomputeAdvantage?: boolean;
   ignoreUserTargets?: boolean;
   /** An area activity's template placed here, no placement asked (the use runs as a trap's): its targets are those inside */
-  templateLocation?: { x: number, y: number, direction?: number, removeDelay?: number };
+  templateLocation?: { x: number, y: number, direction?: number, removeDelay?: number, centred?: boolean };
   isConcentrationCheck?: boolean;
   isCritical?: boolean;
   isDummy?: boolean;
@@ -5546,7 +5548,7 @@ export function typeOrRace(entity: TokenOrDocument | Actor | string): string {
   const systemData = actor?.system;
   if (!systemData) return "";
   // @ts-expect-error no dnd5e-types
-  if (systemData.details.type?.value) return systemData.details.type?.value?.toLocaleLowerCase() ?? "";
+  if (systemData.details?.type?.value) return systemData.details?.type?.value?.toLocaleLowerCase() ?? "";
   // cater to dnd5e 2.4+ where race can be a string or an Item
   // @ts-expect-error no dnd5e-types
   else return (systemData.details?.race?.name ?? systemData.details?.race)?.toLocaleLowerCase() ?? "";
@@ -5585,9 +5587,9 @@ export function raceOrType(entity: TokenOrDocument | Actor | string): string {
   const systemData = actor?.system;
   if (!systemData) return "";
   // @ts-expect-error no dnd5e-types
-  if (systemData.details.race) return (systemData.details?.race?.name ?? systemData.details?.race)?.toLocaleLowerCase() ?? "";
+  if (systemData.details?.race) return (systemData.details?.race?.name ?? systemData.details?.race)?.toLocaleLowerCase() ?? "";
   // @ts-expect-error no dnd5e-types
-  return systemData.details.type?.value?.toLocaleLowerCase() ?? "";
+  return systemData.details?.type?.value?.toLocaleLowerCase() ?? "";
 }
 
 /**

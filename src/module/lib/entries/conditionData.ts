@@ -24,7 +24,7 @@ import { effectSourceItem, effectsMatching, type EffectRef } from "../effectSour
  *   (originFacts); the effect itself is `effect` (`effect.origin`: what applied it, by uuid);
  * - `self.economy`: the rule's holder's action, bonus action and reaction this turn (`used`, `left`);
  * - `entry.item`: the rule's own item, as `item` is the use's (engine.ts conditionDataFor);
- * - helpers `nearby({ within, of, filter, wallsBlock })`, `bearing(a, b)` (`{ distance, units, heading, point }`), `holding(a, ...kinds)`, `hasEffect(a, ref)`, `dice.duplicates(roll, faces)` (and utils' condition helpers: `canSee`, `combat`...).
+ * - helpers `nearby({ within, of, filter, wallsBlock })`, `bearing(a, b)` (`{ distance, units, heading, point }`), `holding(a, ...kinds)`, `hasEffect(a, ref)`, `applied(effect)` (engine.ts), `dice.duplicates(roll, faces)` (and utils' condition helpers: `canSee`, `combat`...).
  * - `near` (a near entry): its creature, as `source` and `target` are (isAlly, isSeen, token...), `distance` from where the rule measures.
  */
 

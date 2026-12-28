@@ -75,47 +75,33 @@ export async function promptAttachTargetPicker(activity: MidiActivity, targets: 
   return picked?.attachTargetId || undefined;
 }
 
-export async function placeEmanationTemplate(activity: MidiActivity, workflow: Workflow | undefined) {
-  const autoCreateTemplate = activityHasAutoPlaceTemplate(activity);
-  const actor = activity.item.parent;
-  const tokenToUse = workflow?.token ?? tokenOf(tokenFor(actor));
-  if (!tokenToUse) return;
-  if (autoCreateTemplate) {
-    const templateDocuments = await createActivityTemplateRegions(activity, [{
-      ...tokenSourceCenter(tokenToUse), direction: 0, token: tokenToUse.document
-    }], {
-      actorUuid: actor?.uuid,
-      tokenId: tokenToUse.id,
-      itemUuid: activity.item?.uuid
-    });
+/** Whether the activity's own setting places its template on the caster or the target (not an emanation, placed so by its shape) */
+export const placesItself = (activity: Activity | undefined | null): boolean => ["caster", "target"].includes(activity?.midiProperties?.templatePlacement ?? "default");
 
-    if (templateDocuments && templateDocuments.length > 0) {
-      const regionDoc = templateDocuments[0];
-      const docToStore = regionDoc;
-      await busyWait(10);
-
-      if (regionDoc) {
-        const regionUpdate: Record<string, any> = {};
-        // Token attachment is resolved in attachRegionActivityBehavior, after template targeting, so attachToken
-        // "target" sees the template's targets
-        const rbConfig = activity.regionBehavior;
-        if (rbConfig?.enabled && rbConfig.regionVisibility !== undefined) {
-          regionUpdate.visibility = rbConfig.regionVisibility;
-        }
-        // Deferred to attachRegionActivityBehavior (later in the same use, same activity clone), which sends it with
-        // the behaviours in one socket call
-        if (Object.keys(regionUpdate).length) {
-          activity._pendingRegionUpdate = regionUpdate;
-        }
-      }
-
-      if (workflow) {
-        workflow.templateUuid = docToStore.uuid;
-        if (getActivityAutoTargetAction(activity) !== "none") selectTargetsFromTemplates([docToStore.uuid]);
-      } else selectTargetsFromTemplates([docToStore.uuid]);
-      return templateDocuments;
-    }
-  }
+/**
+ * The use's template placed without asking, centred: at the point the use was given (a trap's, a rule's "at the
+ * area"), else by the activity's setting on the caster (an emanation's default) or on its first target. The regions
+ * made, for the workflow's processPlacedTemplates; none: nowhere to place it (the player is asked).
+ */
+export async function placeTemplateUnasked(activity: MidiActivity, workflow: Workflow | undefined) {
+  const given = (workflow as { templateLocation?: { x?: number, y?: number, direction?: number, centred?: boolean } } | undefined)?.templateLocation;
+  const where = activity.midiProperties?.templatePlacement ?? "default";
+  const onCaster = !given && (where === "caster" || (where === "default" && activityHasAutoPlaceTemplate(activity)));
+  const token = given ? undefined : onCaster ? (workflow?.token ?? tokenOf(tokenFor(activity.item.parent)))?.document
+    : where === "target" ? workflow?.targets.documents[0] ?? game.user?.targets.first()?.document : undefined;
+  if (!given && !token) return undefined;
+  const placement = given ? { x: given.x || 0, y: given.y || 0, direction: given.direction || 0, centred: !!given.centred }
+    : { ...tokenSourceCenter(token!), direction: 0, centred: true, ...(onCaster ? { token } : {}) };
+  // An emanation is made around its caster's token
+  const templateDocuments = await createActivityTemplateRegions(activity, [placement],
+    onCaster ? { actorUuid: activity.item.parent?.uuid, tokenId: token!.id, itemUuid: activity.item?.uuid } : {});
+  if (!templateDocuments?.length) return undefined;
+  // Sent with the behaviours in one socket call by attachRegionActivityBehavior (later in the same use, same activity clone)
+  const rbConfig = activity.regionBehavior;
+  if (rbConfig?.enabled && rbConfig.regionVisibility !== undefined) activity._pendingRegionUpdate = { visibility: rbConfig.regionVisibility };
+  // No use to record it: its creatures are the user's targets
+  if (!workflow) selectTargetsFromTemplates([templateDocuments[0].uuid]);
+  return templateDocuments;
 }
 
 /**
@@ -137,7 +123,10 @@ async function regionDamageType(activity: MidiActivity, used: readonly object[],
     content: `<div class="form-group stacked"><label>${foundry.utils.escapeHTML(i18n("midi-qol.REGION_BEHAVIOR.damageType.content"))}</label>${iconSelect("damageType", options, first)}</div>`,
     buttons: [{ action: "ok", label: i18n("Confirm"), default: true }],
     timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, fallback: () => null });
-  return chosen?.damageType && types.has(chosen.damageType) ? chosen.damageType : first;
+  const type = chosen?.damageType && types.has(chosen.damageType) ? chosen.damageType : first;
+  // The cast's from now on: a use it makes (a second area's) is handed it and does not ask again
+  if (workflow?.workflowOptions) workflow.workflowOptions.damageTypeChoice = type;
+  return type;
 }
 
 const SIDE_COLORS: Record<string, number> = { left: 0x3b82f6, right: 0xf97316, inside: 0x3b82f6, outside: 0xf97316 };
@@ -366,7 +355,7 @@ export async function attachRegionActivityBehavior(activity: MidiActivity, regio
     regionUpdate = { ...(regionUpdate ?? {}), visibility };
   }
 
-  // The update deferred by placeEmanationTemplate
+  // The update deferred by placeTemplateUnasked
   const pendingUpdate = activity._pendingRegionUpdate;
   if (pendingUpdate) {
     regionUpdate = { ...pendingUpdate, ...(regionUpdate ?? {}) };

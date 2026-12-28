@@ -119,6 +119,8 @@
           {{ formField fields.autoTargetType value=../source.midiProperties.autoTargetType options=../AutoTargetTypeOptions localize=true}}
           {{ formField fields.autoTargetAction value=../source.midiProperties.autoTargetAction localize=true
             options=../AutoTargetActionOptions}}
+          {{ formField fields.templatePlacement value=../source.midiProperties.templatePlacement localize=true
+            options=../TemplatePlacementOptions}}
         {{/if}}
         {{#if CEActive}}
           {{ formField fields.autoCEEffects value=../source.midiProperties.autoCEEffects options=../AutoCEEffectsOptions localize=true}}

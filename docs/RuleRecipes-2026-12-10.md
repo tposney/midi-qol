@@ -729,10 +729,41 @@ An item's own save activity: `{ type: "use", activity: "<id>", to: "roller", con
   which also darkens the map and which Devil's Sight and Truesight see through with CAT.
 
 
+- **A condition that resists being cured, or that a creature refuses**: four events, the `-ing` ones before and
+  refusable with `abort`, the others after.
+  - `gainingCondition` (the creature's rules, `event.status`): a use's effects and statuses and a rule's `effect`
+    action ask before giving it a condition; refused, the effect that would give it isn't applied. A condition given
+    any other way (by hand, another module) is not asked about.
+  - `gainsCondition`: it has the condition (`event.status`, `event.effect`).
+  - `losingCondition` (the rules of each effect that gives the condition, `event.status`): raised when a rule ends
+    the condition (`effect` remove of a status, or of a filter that names statuses). Refused by any of them, nothing
+    is ended. Contagion: `{ id: "resists", on: "losingCondition", if: "event.status === 'poisoned'", do: [{ type:
+    "save", ability: ["con"], dc: "@origin.dc", to: "self", ifFailed: [{ type: "abort" }], ifSaved: [{ type: "end" }] }] }`.
+  - `losesCondition`: no effect of its own gives it the condition any more (`event.status`, `event.effect`).
+
 - **A lightly obscured area**: a reminder only. The area's rule applies one of the item's effects carrying the status
   `lightlyObscured` (`{ on: "area.entered", do: [{ type: "effect", mode: "apply", what: "<effect id>", to: "target" }] }`;
   Insect Plague). Nothing is changed for its creature: when a Search finds or misses it, the GM's confirmation and log
   name the effect beside its DC, and the GM unticks the finds that should not stand.
+- **One creature at a time, and other questions about what a casting has applied**: `applied(effect)` in a condition
+  is how many creatures have that effect of the rule's item (its id or its name) from this casting. Read from what the
+  casting's own effect keeps (the caster's concentration, else the effect lasting the spell's duration), so no other
+  creature is looked at; an effect an area's activity applies is kept there. Example (Conjure Elemental: "if the spirit
+  has no creature Restrained"): `if: "!applied('Restrained by the Spirit') && canSee(source.actor, target.token)"`.
+- **An area's turn rules are judged as the turn begins (or ends)**: before the creature's own rules run, on how things
+  stood then; they act when core raises the area's turn event, after those rules and after effects ending at that
+  boundary are gone. A creature whose own turn-start rule frees it from a spell is not caught by that spell's area in
+  the same turn start. A check that must hold when the rule acts goes on the action (a `use`'s `condition`).
+- **An area placed without asking**: the activity's *Place the template* (`midiProperties.templatePlacement`):
+  `default` (the player places it; an emanation goes on the caster), `caster`, `target` (its first target), or `area`
+  (the area already placed by the use that set this activity off). Placed there centred, squares included, and then
+  as any placed template is: recorded, cleaned up, its creatures targeted and its area's rules attached. A point given
+  to the use (a rule's `place: "area"`, `templateLocation` from code) is the same placement. A second area around a
+  first (Conjure Elemental: the spirit's 10-foot space the player places, and the 20 feet around it): the second
+  activity has `templatePlacement: "area"` and its own area rules, and a rule at the cast's `use.end` uses it,
+  `{ type: "use", activity: "<id>", consume: false, configure: false }`. It is handed the cast's damage type (a
+  damage part with several types: asked once, as the first area is made), and both areas end with the concentration.
+
 - **A trap: the area goes off once, in a bigger area of its own** (Glyph of Warding's explosive rune): `use` with
   `place: "area"` uses an area activity with its own template placed at the event's area's centre, as a trap's use
   (nothing asked, nothing consumed, the stored damage type and level); its targets are those inside that template.
@@ -749,18 +780,6 @@ An item's own save activity: `{ type: "use", activity: "<id>", to: "roller", con
     do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }] }
   ```
   From code: `completeActivityUse(activity, { midiOptions: { templateLocation: { x, y, removeDelay? } } })` is the same
-- **A condition that resists being cured, or that a creature refuses**: four events, the `-ing` ones before and
-  refusable with `abort`, the others after.
-  - `gainingCondition` (the creature's rules, `event.status`): a use's effects and statuses and a rule's `effect`
-    action ask before giving it a condition; refused, the effect that would give it isn't applied. A condition given
-    any other way (by hand, another module) is not asked about.
-  - `gainsCondition`: it has the condition (`event.status`, `event.effect`).
-  - `losingCondition` (the rules of each effect that gives the condition, `event.status`): raised when a rule ends
-    the condition (`effect` remove of a status, or of a filter that names statuses). Refused by any of them, nothing
-    is ended. Contagion: `{ id: "resists", on: "losingCondition", if: "event.status === 'poisoned'", do: [{ type:
-    "save", ability: ["con"], dc: "@origin.dc", to: "self", ifFailed: [{ type: "abort" }], ifSaved: [{ type: "end" }] }] }`.
-  - `losesCondition`: no effect of its own gives it the condition any more (`event.status`, `event.effect`).
-
   awaitable trap use (a TrapWorkflow run as any use is).
 
 - **The caster isn't affected by its own area**: `"-self"` in the target's `affects.special`. Example (Entangle: "each

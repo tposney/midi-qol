@@ -16,6 +16,7 @@ import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { configSettings, safeGetGameSetting } from "../settings.js";
 import { saveUndoData } from "../undo.js";
 import { clearAbandonedUse, type UseState } from "./useRelaunch.js";
+import { placesItself } from "./regions.js";
 import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplate, confirmUseOffScene, useNeedsScene, autoConsumeResource, validTargetTokens, activityHasEmanationNoTemplate, areMidiKeysPressed, getActor, toMessageMode, isActivityType, speakerFor } from "../utils.js";
 import { removeFlanking } from "./activityHelpers.js";
 import { raiseUseConfigure } from "../lib/entries/useEvents.js";
@@ -135,7 +136,7 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   if (item.parent) await removeFlanking(item.parent);
   if (!usage.workflow) return stop(undefined);
   usage.workflow.callAs({ critical: !!usage.midiOptions.isCritical, fumble: !!usage.midiOptions.isFumble });
-  const autoCreateTemplate = activityHasAutoPlaceTemplate(activity);
+  const autoCreateTemplate = activityHasAutoPlaceTemplate(activity) || placesItself(activity);
   const emanationNoTemplate = activityHasEmanationNoTemplate(activity);
   const isTrapWorkflow = usage.workflow instanceof TrapWorkflow;
   if (autoCreateTemplate || emanationNoTemplate || isTrapWorkflow) {

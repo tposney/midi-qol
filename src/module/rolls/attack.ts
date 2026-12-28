@@ -17,7 +17,7 @@ import { applyRollModifiers, applyTrackerAdvantage, computeRollModifiers, type R
 import { decideRollDialog, dialogShown, heldKeys } from "../lib/rollKeys.js";
 import { TokenDocumentSet } from "../lib/tokenDocumentSet.js";
 import { configSettings } from "../settings.js";
-import { addAttribution, areMidiKeysPressed, callActivityHooks, checkActivityRange, checkDefeated, displayDSNForRoll, findNearby, getSpeaker, getToken, hasCondition, hasRangedMode, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
+import { addAttribution, areMidiKeysPressed, callActivityHooks, canSee, checkActivityRange, checkDefeated, displayDSNForRoll, findNearby, getSpeaker, getToken, hasCondition, hasRangedMode, isAutoFastForward, setMessageTargets, tokenSourceCenter, updateUserTargets } from "../utils.js";
 import { Workflow } from "../Workflow.js";
 import { isRollOf } from "./common.js";
 import { throwDiceFor } from "../patching.js";
@@ -185,8 +185,9 @@ function downed(target: TokenDocument.Implementation): boolean {
 }
 
 /**
- * Who a strike can go to: the targets still standing, then the other creatures in the activity's range that the user
- * can see (a creature can be added whenever the strikes are shared)
+ * Who a strike can go to: the targets still standing, then the other creatures in the activity's range that the
+ * attacker can see (a creature can be added whenever the strikes are shared). The attacker's sight, not the client's
+ * view: a GM's follows whichever token is selected.
  */
 function strikeCandidates(workflow: Workflow, standing: TokenDocument.Implementation[]): TokenDocument.Implementation[] {
   const activity = workflow.activity;
@@ -194,7 +195,7 @@ function strikeCandidates(workflow: Workflow, standing: TokenDocument.Implementa
   const reach = Math.max(Number(activity?.range?.value) || 0, Number(activity?.range?.long) || 0);
   if (!activity || !attacker || !reach) return standing;
   const others = findNearby(null, attacker, reach, { includeIncapacitated: false, includeToken: false, relative: false })
-    .filter(token => token.visible && !standing.includes(token.document) && !downed(token.document)
+    .filter(token => canSee(attacker, token) && !standing.includes(token.document) && !downed(token.document)
       && checkActivityRange(activity, attacker, new Set([token.document]), false).result !== "fail")
     .map(token => token.document);
   return [...standing, ...others];

@@ -711,7 +711,7 @@ export function isTemplateRegion(region: unknown): boolean {
  */
 export async function createActivityTemplateRegions(
   activity: any,
-  placements: { x: number, y: number, direction?: number, token?: TokenDocument.Implementation }[],
+  placements: { x: number, y: number, direction?: number, token?: TokenDocument.Implementation, centred?: boolean }[],
   extraFlags: Record<string, unknown> = {}
 ): Promise<RegionDocument.Stored[]> {
   const scene = canvas?.scene;
@@ -727,8 +727,10 @@ export async function createActivityTemplateRegions(
   const size = convert(target.size);
   const width = convert(target.width) || (scene.grid.size);
 
-  const shapeFor = (x: number, y: number, rotation: number, token?: TokenDocument.Implementation) => {
-    const base = { x, y, rotation };
+  const shapeFor = (x: number, y: number, rotation: number, token?: TokenDocument.Implementation, centred = false) => {
+    // A rectangle's origin is its corner: `centred`, the point given is its middle
+    const middle = centred && ["rect", "rectangle"].includes(shapeType) ? size / 2 : 0;
+    const base = { x: x - middle, y: y - middle, rotation };
     switch (shapeType) {
       case "circle": return { ...base, type: "circle", radius: size };
       case "emanation":
@@ -751,8 +753,8 @@ export async function createActivityTemplateRegions(
 
   const rollData = activity.getRollData?.() ?? {};
   const levelId = canvas?.level?.id ?? undefined;
-  const regionData = placements.map(({ x, y, direction, token }) => {
-    const shape = shapeFor(x, y, direction ?? 0, token);
+  const regionData = placements.map(({ x, y, direction, token, centred }) => {
+    const shape = shapeFor(x, y, direction ?? 0, token, centred);
     const placed = templateElevation(activity, shape, levelId, shapeType === "emanation" ? token?.id ?? undefined : undefined);
     return foundry.utils.mergeObject({
     name: `${activity.item?.name ?? "Template"} [${game.user?.name}]`,

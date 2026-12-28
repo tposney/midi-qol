@@ -7,7 +7,7 @@ import { preferredActiveGM, unTimedExecuteAsGM } from "../GMAction.js";
 import { V14RegionDocument, Activity } from "../../globals.js";
 import { lineOfEffectClear, withinAreaReach } from "../activities/activityHelpers.js";
 import { meetsTargetCondition } from "../lib/targetFilter.js";
-import { AREA_MOVED, areaActivity, areaDocument, areaEntries, raiseAreaEvent } from "../lib/entries/areaEvents.js";
+import { AREA_MOVED, areaActivity, areaDocument, areaEntries, areaTurnJudged, raiseAreaEvent } from "../lib/entries/areaEvents.js";
 import { isForcedAction } from "../services/economy/movement.js";
 
 const { ArrayField, BooleanField, NumberField, SchemaField, StringField } = foundry.data.fields;
@@ -364,34 +364,26 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
     }
   }
 
-  static async _onTokenTurnStart(this: MidiRegionActivityBehaviorType, event: any): Promise<void> {
+  /** Whether the area's turn events are for this creature: not its placer, of those it affects, a valid target in reach */
+  _affects(token: TokenDocument.Implementation): boolean {
+    return !!token.actor && !this._isSourceToken(token) && this._passesDispositionFilter(token) && this._passesTargetCondition(token)
+      && isValidTarget(token) && this._inReach(token);
+  }
+
+  /** Core's turn event for a creature in the area: what was judged as the turn began or ended is done (areaEvents.ts), else judged now */
+  async _onTokenTurn(event: any, trigger: "turnStart" | "turnEnd"): Promise<void> {
     if (!preferredActiveGM()?.isSelf) return;
     const { token } = event.data;
-    const actor = token.actor;
-    if (!actor) return;
+    const turn = `${event.data.round}.${event.data.turn}`;
+    if (areaTurnJudged(this, token, trigger, turn) || this._affects(token)) await this._executeRulesForTrigger(token, trigger, turn);
+  }
 
-    if (this._isSourceToken(token)) return;
-    if (!this._passesDispositionFilter(token)) return;
-    if (!this._passesTargetCondition(token)) return;
-    if (!isValidTarget(token)) return;
-    if (!this._inReach(token)) return;
-
-    await this._executeRulesForTrigger(token, "turnStart", `${event.data.round}.${event.data.turn}`);
+  static async _onTokenTurnStart(this: MidiRegionActivityBehaviorType, event: any): Promise<void> {
+    await this._onTokenTurn(event, "turnStart");
   }
 
   static async _onTokenTurnEnd(this: MidiRegionActivityBehaviorType, event: any): Promise<void> {
-    if (!preferredActiveGM()?.isSelf) return;
-    const { token } = event.data;
-    const actor = token.actor;
-    if (!actor) return;
-
-    if (this._isSourceToken(token)) return;
-    if (!this._passesDispositionFilter(token)) return;
-    if (!this._passesTargetCondition(token)) return;
-    if (!isValidTarget(token)) return;
-    if (!this._inReach(token)) return;
-
-    await this._executeRulesForTrigger(token, "turnEnd", `${event.data.round}.${event.data.turn}`);
+    await this._onTokenTurn(event, "turnEnd");
   }
 
   /** The copies of an effect this behaviour applied to an actor. */
@@ -532,6 +524,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       if (token) targetTokens.add(token);
     }
     if (!targetTokens.size && !data.templateLocation) return;
+    // What the area ends with: the effects this use applies end with it too
+    const dependsOn: unknown = region ? foundry.utils.getProperty(region, "flags.dnd5e.dependentOn") : undefined;
 
     // Already on the right client (_dispatchTrigger)
     await completeActivityUse(activity as any, {
@@ -544,7 +538,7 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
         spellLevel: data.castLevel || undefined,
         checkGMstatus: false,
         workflowOptions: { noProvokeReaction: true, autoConsumeResource: "both", areaTargets: true, ...(data.damageType ? { damageTypeChoice: data.damageType } : {}),
-          ...(data.choices ? { choices: data.choices } : {}) },
+          ...(data.choices ? { choices: data.choices } : {}), ...(typeof dependsOn === "string" && dependsOn ? { areaDependsOn: dependsOn } : {}) },
       },
     }, {
       configure: false,

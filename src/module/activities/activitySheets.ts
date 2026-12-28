@@ -363,6 +363,7 @@ const AutoCEEffectsOptions = Object.entries(autoCEEffectsOptions).map(([value, o
 context.AutoCEEffectsOptions = [{ value: "default", label: i18n("midi-qol.MidiSettings") }, ...AutoCEEffectsOptions];
 const defaultAction = { "default": i18n("midi-qol.MidiSettings") };
 context.AutoTargetActionOptions = Object.entries(foundry.utils.mergeObject(defaultAction, autoTargetOptions)).map(([value, opt]) => ({ value, label: typeof opt === "string" ? opt : opt.label }));
+context.TemplatePlacementOptions = ["default", "caster", "target", "area"].map(value => ({ value, label: `midi-qol.TemplatePlacement.${value}` }));
 context.possibleOtherActivity = app.activity.possibleOtherActivity;
 context.turnChoiceOptions = [{ value: "start", label: i18n("midi-qol.OVERTIME.FIELDS.turnChoice.start") }, { value: "end", label: i18n("midi-qol.OVERTIME.FIELDS.turnChoice.end") }];
 context.overTimeRollAsOptions = [{ value: "target", label: i18n("midi-qol.OVERTIME.FIELDS.rollAs.target") }, { value: "source", label: i18n("midi-qol.OVERTIME.FIELDS.rollAs.source") }];

@@ -5,7 +5,8 @@ import { evalCondition, fromActorUuid } from "../../utils.js";
 import { preferredActiveGM, updateDocument } from "../../GMAction.js";
 import { computeTargetsFromTemplates, regionShapeOrigin } from "../../activities/activityHelpers.js";
 import { tokenFor } from "../tokenResolver.js";
-import { allItemEntries, collectEntries, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext } from "./engine.js";
+import { allItemEntries, collectEntries, judgeEvent, registerActivityEntryReader, registerEvent, runEvent, type ActionRun, type EventContext, type JudgedEvent } from "./engine.js";
+import { onTurnEvent } from "../turnEvents.js";
 import { AREA_EVENTS, isAreaEvent, onArea, regionRulesAsEntries, type AreaTrigger, type RegionRule } from "./regionRuleEntries.js";
 import type { Entry, EntryAction, FoundEntry } from "./types.js";
 import { branchesOf } from "./branches.js";
@@ -49,6 +50,8 @@ export interface AreaBehaviour {
   _useActivity(token: TokenDocument.Implementation, activityUuid: string, turn?: string, at?: { x: number, y: number }): Promise<void>;
   _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
   _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
+  /** Whether the area's turn events are for this creature: its own filters (who it affects, its condition, reach) */
+  _affects?(token: TokenDocument.Implementation): boolean;
 }
 
 /** The area an event is of, by the event's own data */
@@ -212,25 +215,65 @@ export const AREA_MOVED = AREA_EVENTS.moved;
 /** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to; `data` the event's own fields */
 /** Raises the area's event for the creature; true when a rule aborted it (a move into or out of the area: it goes back) */
 export async function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<boolean> {
+  // A turn event judged as the turn began or ended: acted on now
+  const key = turn ? judgedKey(area, token, trigger, turn) : undefined;
+  if (key && judged.has(key)) {
+    const kept = judged.get(key);
+    judged.delete(key);
+    await kept?.run();
+    return false;
+  }
+  const made = areaEvent(area, token, trigger, turn, data);
+  if (!made) return false;
+  if (collectEntries(made.eventId, made.context).length) await runEvent(made.eventId, made.context);
+  const stop = made.stopped();
+  // An effect given on entry to those the area's condition lets in goes as they leave, said or not
+  // (a move a rule turned back: an aborted exit keeps them, an aborted entry gives none)
+  if (area.ownEffects && (trigger === "exit" ? !stop : trigger === "entry" && stop)) for (const effect of enteredEffects(made.activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
+  return stop;
+}
+
+/** The area's event for the creature, as the rules take it: none when the area has no say (no activity, a stronger same-named area) */
+function areaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>) {
   const eventId = AREA_EVENTS[trigger as AreaTrigger];
   const activity = areaActivity(area);
   const actor = (area.sourceActorUuid ? fromActorUuid(area.sourceActorUuid) : null) ?? (activity as { actor?: Actor.Implementation } | undefined)?.actor;
-  if (!eventId || !activity || !actor || !token.actor) return false;
-  if (trigger !== "exit" && outranked(area, activity, token)) return false;
+  if (!eventId || !activity || !actor || !token.actor) return undefined;
+  if (trigger !== "exit" && outranked(area, activity, token)) return undefined;
   let stop = false;
   const event = { ...data, region: area.region?.uuid, spellLevel: area.castLevel ?? 0, choices: area.choices ?? {},
     ...(data?.moved ? { cancel: () => { stop = true; } } : {}) };
   running.set(event, { area, turn });
   // The area's placer does it to the creature in it
   const context: EventContext = { actor, activity, item: itemOf(activity), source: actor, target: token, event };
-  if (collectEntries(eventId, context).length) await runEvent(eventId, context);
-  // An effect given on entry to those the area's condition lets in goes as they leave, said or not
-  // (a move a rule turned back: an aborted exit keeps them, an aborted entry gives none)
-  if (area.ownEffects && (trigger === "exit" ? !stop : trigger === "entry" && stop)) for (const effect of enteredEffects(activity)) if (effect.uuid) await area._removeEffect(token, effect.uuid);
-  return stop;
+  return { eventId, activity, context, stopped: () => stop };
 }
 
 const areaOf = (run: ActionRun) => run.context.event ? running.get(run.context.event) : undefined;
+
+/*
+ * A turn's start and end are a moment: an area's rules for the creature whose turn it is are judged then, on midi's
+ * turn event, before that creature's own rules run, and act when core raises the area's turn event. Kept by area,
+ * creature and turn; null: the area's filters or rules said no. Not judged (a re-sorted turn order, another GM's
+ * client): judged as core raises it.
+ */
+const judged = new Map<string, JudgedEvent | null>();
+const judgedKey = (area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn: string) => `${area.region?.uuid}|${area.activityUuid}|${token.uuid}|${trigger}|${turn}`;
+
+/** Whether the area's turn event for the creature was judged as the turn began or ended */
+export const areaTurnJudged = (area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn: string) => judged.has(judgedKey(area, token, trigger, turn));
+
+async function judgeAreaTurns(token: TokenDocument.Implementation | null | undefined, trigger: "turnStart" | "turnEnd", turn: string): Promise<void> {
+  // What an earlier turn left unclaimed is given up
+  for (const [key, kept] of judged) if (!key.endsWith(`|${turn}`)) { kept?.discard(); judged.delete(key); }
+  for (const region of token?.regions ?? []) for (const behavior of region.behaviors) {
+    if (behavior.type !== `${MODULE_ID}.regionActivity` || behavior.disabled) continue;
+    const area = behavior.system as unknown as AreaBehaviour & { engine?: boolean };
+    if (!area.engine || !token?.actor) continue;
+    const made = area._affects?.(token) ? areaEvent(area, token, trigger, turn) : undefined;
+    judged.set(judgedKey(area, token, trigger, turn), made && collectEntries(made.eventId, made.context).length ? await judgeEvent(made.eventId, made.context) : null);
+  }
+}
 
 /** The item a found entry is on */
 function foundItem(f: FoundEntry): Item.Implementation | undefined {
@@ -421,6 +464,9 @@ export async function setAreaCounts(region: RegionDocument.Implementation, count
 }
 
 export function registerAreaEvents() {
+  // Before the creature's own rules at its turn (priority 100)
+  for (const trigger of ["turnStart", "turnEnd"] as const)
+    onTurnEvent(trigger, "midi-qol.areas.judge", ({ token, round, turn }) => judgeAreaTurns(token, trigger, `${round}.${turn}`), { priority: 110 });
   registerEvent(AREA_EVENTS.entry, { label: "A creature enters the area the activity placed (the caster the source, the creature the target)" });
   registerEvent(AREA_EVENTS.exit, { label: "A creature leaves the area the activity placed" });
   registerEvent(AREA_EVENTS.turnStart, { label: "A creature starts its turn in the area the activity placed" });

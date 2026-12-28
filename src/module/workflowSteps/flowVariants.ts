@@ -1,6 +1,7 @@
 import { runUsePass } from "../steps/usePoints.js";
 import { debug, debugEnabled, MODULE_ID, warn } from "../../midi-qol.js";
-import { createActivityTemplateRegions } from "../activities/activityHelpers.js";
+import { placeTemplateUnasked } from "../activities/regions.js";
+import { isMidiActivityType } from "../activities/midiActivity.js";
 import { TroubleShooter } from "../apps/TroubleShooter.js";
 import { collectDamageRules } from "../lib/damageRules.js";
 import { saveDisplayLevel } from "../lib/saveVisibility.js";
@@ -137,19 +138,10 @@ export function registerFlowVariants(): void {
       if (!workflow.targets.size && workflow.givenTargets.length) workflow.setTargets(new Set(workflow.givenTargets));
       return "midi-qol.TemplatePlaced";
     }
-    // Regions directly: AbilityTemplate skips dnd5e's unit conversion, giving the wrong size
-    const templates = await createActivityTemplateRegions(workflow.activity, [{
-      x: workflow.templateLocation?.x || 0,
-      y: workflow.templateLocation?.y || 0,
-      direction: workflow.templateLocation?.direction || 0
-    }]);
+    // Placed at its location and then as any placed template: recorded, cleaned up, targeted, its area's rules attached
+    const templates = isMidiActivityType(workflow.activity) ? await placeTemplateUnasked(workflow.activity, workflow) : undefined;
     if (templates?.length) {
-      for (const docToStore of templates) {
-        if (!docToStore?.uuid) continue;
-        workflow.templateUuid = docToStore.uuid;
-        await workflow.setupTemplateCleanup(docToStore);
-      }
-      workflow.selectAllTemplateTargets();
+      await workflow.processPlacedTemplates(templates, workflow.activity);
       if (workflow.templateLocation?.removeDelay) {
         const ids: string[] = templates.map(td => td.id as string);
         // Template cleanup may already have removed them; delete only what is left.

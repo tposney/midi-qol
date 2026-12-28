@@ -12,10 +12,10 @@ import type { DamageChange, DamageStage } from "../../services/damageModifiers/r
 import type { RollModifier } from "../../services/rollModifiers/service.js";
 import { scalingOf } from "../usage.js";
 import type { Activity } from "../../../globals.js";
-import { conditionHelpers, createConditionData, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
+import { conditionHelpers, createConditionData, getConcentrationEffect, creatureRollDataKeys, DEPRECATED_CONDITION_NAMES, itemConditionView, evalCondition, expireEffects, hasUsedReaction, setReactionUsed } from "../../utils.js";
 import { bareAmong, CREATURE_NAMES, CREATURE_ONLY_NAMES, DEFAULT_CREATURE_KEYS, formulaRefs, formulaTexts, missingAt, ruleReads, RULE_REPORT, ruleReportOf, settingUses, textReads, unknownAmong,
   RULE_NAMES, VIEW_NAMES, type RuleRead, type RuleReport } from "./bareNames.js";
-import { configSpec, entryItem, fieldPath, type ConfigField } from "./config.js";
+import { configSpec, effectOf, entryItem, fieldPath, type ConfigField } from "./config.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { updateDocument } from "../../GMAction.js";
@@ -40,7 +40,7 @@ import { askOfferChoices, offerName, offeredScaling, canPay, costAllows, editTog
 import { belongsToItem, isSpellFollowUp, useCause } from "../useCause.js";
 import { takenSinceTurn } from "../takenSinceTurn.js";
 import { isAreaEvent } from "./regionRuleEntries.js";
-import { applyingActivity, effectSourceActor, effectSourceItem } from "../effectSource.js";
+import { applyingActivity, effectSource, effectSourceActor, effectSourceItem } from "../effectSource.js";
 
 /*
  * The entry engine. An event is raised with the actor it is about; the engine collects the entries for it by `who` from their homes (the use's activity and item, the
@@ -1431,6 +1431,29 @@ export function dependedOn(f: FoundEntry, context: EventContext): ActiveEffect.I
   return undefined;
 }
 
+const appliedWarned = new Set<string>();
+/**
+ * `applied(ref)`: how many creatures have the effect of the rule's item named (its id or its name) from this casting
+ * (Conjure Elemental: the spirit holds no one). Read from what the casting's own effect keeps (the caster's
+ * concentration on it, else the effect that lasts its duration and ends its area), not from the scene's creatures;
+ * 0, with a warning, for a casting that has no such effect.
+ */
+function appliedFor(f: FoundEntry, context: EventContext) {
+  return (ref: string): number => {
+    const item = entryItem(f);
+    const casting = dependedOn(f, context) ?? getConcentrationEffect(f.actor ?? context.actor, item);
+    if (!casting) {
+      if (!appliedWarned.has(f.entry.id)) console.warn(`midi-qol | entry ${f.entry.id}: applied(${JSON.stringify(ref)}): ${item?.name ?? "its item"} has no concentration or duration effect to ask`);
+      appliedWarned.add(f.entry.id);
+      return 0;
+    }
+    const id = effectOf(item, ref, f.entry.settings)?.id ?? ref;
+    // dnd5e's list of what ends with an effect
+    const kept = (casting as { getDependents?: () => unknown[] }).getDependents?.() ?? [];
+    return kept.filter(d => d instanceof ActiveEffect && (effectSource(d).effectId === id || d.name === ref)).length;
+  };
+}
+
 /**
  * A rule's data: what its conditions and its actions' formulas read (`x` in a condition is `@x` in a formula). The
  * use's, the rule's and the event's by their bare names (bareNames.ts RULE_NAMES); every creature by its name only.
@@ -1458,6 +1481,7 @@ export function conditionDataFor(f: FoundEntry, context: EventContext): Record<s
       // An applied effect's rules read the numbers the rule that applied it had (the effect action), under a use's own
       ...(carried && typeof carried === "object" ? { rolls: { ...carried, ...((extra.rolls ?? {}) as Record<string, number>) } } : {}),
       takenSinceTurn: takenSinceTurn(bearer),
+      applied: appliedFor(f, context),
       // The counter action's counts by name: the creature's for this turn or round, the event's area's, the rule's own on its effect
       counts: { ...tallyValues(storedTallies(bearer), Object.values(currentStamps(context))),
         ...((context.event?.area as { counts?: Record<string, number> } | undefined)?.counts ?? {}), ...(effect ? entryState(effect, f.entry.id) : {}) },
@@ -1641,11 +1665,23 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
  * @param context who and what the event is about: its `actor`, and its use, target and event data if any; `offers` limits which offers run
  */
 export async function runEvent(eventId: string, context: EventContext): Promise<EntryRunResult[]> {
+  return (await judgeEvent(eventId, context)).run();
+}
+
+/** An event's rules judged, not yet acted on: `run` acts on those that passed, `discard` gives them up */
+export interface JudgedEvent { run(): Promise<EntryRunResult[]>, discard(): void }
+
+/**
+ * The event's rules found and judged now (their offers, limits and conditions, on things as they stand); `run` acts
+ * on those that passed, whenever it is called. One of `run` and `discard` must follow.
+ */
+export async function judgeEvent(eventId: string, context: EventContext): Promise<JudgedEvent> {
   trace("rules", eventId);
   type Candidate = { found: FoundEntry, conditionData: Record<string, unknown>, entry: Entry, ask: boolean, kept?: { value: unknown }, prepaid?: boolean };
   const candidates: Candidate[] = [];
   // Keep choices being asked: this use's own asks, released once taken or declined
   const asking: (() => void)[] = [];
+  const discard = () => { for (const release of asking.splice(0)) release(); };
   try {
   for (const f of collectEntries(eventId, context)) {
     const offer = f.entry.offer ?? "always";
@@ -1680,6 +1716,9 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     if (refused) { noteCheck(eventId, f, refused, undefined, refused === "condition" ? conditionData : undefined); continue; }
     candidates.push({ found: f, conditionData, entry: f.entry, ask, ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
   }
+  } catch (err) { discard(); throw err; }
+  return { discard, run: async () => {
+  try {
   const results: EntryRunResult[] = [];
   // A group is one entry per use, across the use's events (Metamagic: one option per spell), unless it stacks
   const room = groupRoom(await groupLimits(candidates), context);
@@ -1706,7 +1745,8 @@ export async function runEvent(eventId: string, context: EventContext): Promise<
     results.push(result);
   }
   return results;
-  } finally { for (const release of asking) release(); }
+  } finally { discard(); }
+  } };
 }
 
 

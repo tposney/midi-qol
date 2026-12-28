@@ -112,11 +112,13 @@ export const MIDI_OPTION_KEYS = new Set([
   "autoRollDamage", "cardNote", "castUsesBonusAction", "castUsesReaction", "chain", "chatMessage", "checkGMStatus", "checkGMstatus", "choices", "damageTypeChoice", "deferred",
   // A damage reaction's use is given the damage it answers (utils.ts, reactiondamage / reactionheal)
   "damageDetail", "damageTotal", "sourceAmmoUuid",
+  // The point a template is placed at without asking (a trap, a rule placing an area)
+  "templateLocation",
   "configureDialog", "costPaid", "coverOrigin", "createWorkflow", "critical", "damageRollDSN", "disadvantage", "event", "excludeTargets",
   "fastForward", "fastForwardAbility", "fastForwardAttack", "fastForwardDamage", "fastForwardSet", "fixedDice", "genericAction",
   "forceCompletion", "forceTemplateTargeting", "formulaDSN", "fumble", "grantsActor", "grantsToken", "ignoreUserTargets",
   "inboxMode", "includeTargets", "isConcentrationCheck", "isCritical", "isDummy", "isFumble", "isMagicSave", "isOverTime", "isReaction",
-  "isTriggered", "item", "itemCardUuid", "itemUuid", "noConcentrationCheck", "noOnUseMacro", "noProvokeReaction", "areaTargets",
+  "isTriggered", "item", "itemCardUuid", "itemUuid", "noConcentrationCheck", "noOnUseMacro", "noProvokeReaction", "areaTargets", "areaDependsOn",
   "noTargetOnUseMacro", "noUseWarning", "notAction", "notBonusAction", "notReaction", "onlyOnUseItemMacros", "other", "quiet",
   "overTimeEffectUuid", "parts", "powerLevel", "preSelectedTargetUuids", "presentation", "preview", "proceedChecks", "recomputeAdvantage",
   "requestClaim", "rollAs", "rollAttackPerTarget", "rollOptions", "rollToggle", "rollType", "saveActivityUuid", "saveDC",
