@@ -172,7 +172,8 @@ const CONFIG_LISTS: Record<string, string> = {
 const idleSweeps = () => typeof requestIdleCallback === "function";
 const creatureKindsBeyondTypes = backgroundList<string[]>({
   initial: [], interval: 60000, slice: 4, now: () => performance.now(),
-  schedule: step => { requestIdleCallback(deadline => step(() => deadline.timeRemaining())); },
+  // In idle time, or after 250 ms at the latest (a page that is never idle would never sweep): then a slice's worth
+  schedule: step => { requestIdleCallback(deadline => step(deadline.didTimeout ? undefined : () => deadline.timeRemaining()), { timeout: 250 }); },
   *work() {
     const found = new Set<string>();
     const add = (value: unknown) => { for (const word of typeof value === "string" ? value.split(",") : []) if (word.trim()) found.add(word.trim().toLocaleLowerCase()); };

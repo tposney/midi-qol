@@ -609,9 +609,10 @@ async function deleteItemEffects(data: { targets: { tokenUuid?: string; actorUui
         debug("deleteItemEffects: effectsToDelete ", actor.name, effectsToDelete, options)
         if (effectsToDelete?.length > 0) {
           try {
-            options = foundry.utils.mergeObject(options ?? {}, { parent: actor, concentrationDeleted: true });
-            if (debugEnabled > 0) warn("deleteItemEffects ", actor.name, effectsToDelete, options);
-            await deleteAppliedEffects(actor, effectsToDelete, options);
+            // Each target its own options: merged into the last target's, the actor in `parent` was merged into that one's
+            const targetOptions = { ...(options ?? {}), parent: actor, concentrationDeleted: true };
+            if (debugEnabled > 0) warn("deleteItemEffects ", actor.name, effectsToDelete, targetOptions);
+            await deleteAppliedEffects(actor, effectsToDelete, targetOptions);
           } catch (err) {
             const message = `delete item effects failed for ${actor?.name} ${actor?.uuid}`;
             console.warn(message, err);
