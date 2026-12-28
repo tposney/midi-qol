@@ -1880,8 +1880,8 @@ async function chooseAsked<T extends { found: FoundEntry, conditionData?: Record
   });
   const taken: T[] = [];
   for (const [actor, entries] of byActor) {
-    // What is offered, not the event: one entry's name, else the event's
-    const title = `${actor.name}: ${entries.length === 1 ? offerName(entries[0].candidate.found) : events.get(eventId)?.value.label ?? eventId}`;
+    // What is offered, not the event: one entry's item (its row names the rule), else the event's
+    const title = `${actor.name}: ${entries.length === 1 ? entryItem(entries[0].candidate.found)?.name ?? offerName(entries[0].candidate.found) : events.get(eventId)?.value.label ?? eventId}`;
     const options = await Promise.all(entries.map(async ({ candidate, key }) => {
       const controls = context && candidate.conditionData
         ? await entryControlsFor({ eventId, entry: candidate.found.entry, found: candidate.found, context, conditionData: candidate.conditionData }) : [];

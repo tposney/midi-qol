@@ -286,21 +286,26 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
       const distance = from ? getDistance(from, target, {}) : -1;
       if (distance >= 0) details.push(`${Math.round(distance)} ${canvas?.scene?.grid.units ?? ""}`);
 
+      // A rule's pick (a heal's): the hit points of those the user may see them for
+      const hp = (target.actor?.system as { attributes?: { hp?: { value?: number, effectiveMax?: number, max?: number } } } | undefined)?.attributes?.hp;
+      if (!this.pick.rolls && hp && game.user && target.actor?.testUserPermission(game.user, "OBSERVER")) details.unshift(`${i18n("DND5E.HP")} ${hp.value ?? 0}/${hp.effectiveMax ?? hp.max ?? 0}`);
       const friendly = target.document.disposition !== CONST.TOKEN_DISPOSITIONS.SECRET
         && (token?.document.disposition ?? 0) * target.document.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
       context.targets.push({ name: game.user?.isGM ? getTokenName(target) : getTokenPlayerName(target) ?? "", img,
-        displayedDisposition: friendly ? i18n("TOKEN.DISPOSITION.FRIENDLY") : undefined, details: details.join(" - "), hasDetails: details.length > 0, uuid: target.document.uuid });
+        displayedDisposition: friendly && this.pick.rolls ? i18n("TOKEN.DISPOSITION.FRIENDLY") : undefined, details: details.join(" - "), hasDetails: details.length > 0, uuid: target.document.uuid });
     }
     // No count (unlimited): "any number", not "up to Infinity"
     const { min, max, hint } = this.pick;
     context.about = this.pick.about;
-    context.blurb = hint ? `${foundry.utils.escapeHTML(hint)}<br>${i18n("midi-qol.TargetConfirmation.HowTo")}` : max !== undefined && Number.isFinite(max)
+    context.blurb = hint ? `<p>${foundry.utils.escapeHTML(hint)}</p><p class="hint">${i18n("midi-qol.TargetConfirmation.HowTo")}</p>` : max !== undefined && Number.isFinite(max)
       ? i18nFormat("midi-qol.TargetConfirmation.Blurb", { targetCount: min && min < max ? `${min}-${max}` : max, targetType: this.pick.targetType || "targets" })
       : i18n("midi-qol.TargetConfirmation.BlurbAny");
     // Why it was asked for, when the use says (most uses don't)
     context.reason = this.pick.reason || undefined;
+    // How many are picked of those allowed, on the button that confirms
+    const count = max !== undefined && Number.isFinite(max) ? ` (${targets.length}/${max})` : "";
     context.buttons = [
-      { type: "button", icon: this.pick.rolls ? "fa-solid fa-dice-d20" : "fa-solid fa-check", label: this.pick.rolls ? "DND5E.Roll" : "Confirm", action: "roll", default: true, disabled: targets.length < (min ?? 0) },
+      { type: "button", icon: this.pick.rolls ? "fa-solid fa-dice-d20" : "fa-solid fa-check", label: `${i18n(this.pick.rolls ? "DND5E.Roll" : "Confirm")}${count}`, action: "roll", default: true, disabled: targets.length < (min ?? 0) },
       { type: "button", icon: "fa-solid fa-stop", label: "Cancel", action: "cancel" },
       { type: "button", icon: "fa-solid fa-check", label: "midi-qol.TargetConfirmation.Clear", action: "clearTargets", hidden: true }
     ];

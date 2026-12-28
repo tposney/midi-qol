@@ -32,6 +32,8 @@ export interface UsageChoices {
   selected?: string;
   /** Not a slot: the activity's own consumption scaling, each option a scaling value (`level`, from 1) */
   scaled?: boolean;
+  /** Scaled, and each value a spell slot's level (its cost a slot whose level scales) */
+  slots?: boolean;
 }
 
 /** dnd5e's scaling as formulas read it (`@scaling.increase` the steps above the base, `@scaling.value` from 1): a rule's own, chosen as it paid (`own`) */
@@ -69,7 +71,7 @@ export function usageChoices(activity: UsableActivity | undefined, consume = tru
       const slot = slots ? spells[`spell${(Number(slots.target) || 1) + n - 1}`] : undefined;
       return { value: String(n), label: slot ? slotLabel(slot, Number(slot.level) || n) : String(n), level: n, disabled: !!slots && consume && !slot?.value };
     });
-    return { baseLevel: 1, scaled: true, selected: options.find(o => !o.disabled)?.value, options };
+    return { baseLevel: 1, scaled: true, slots: !!slots, selected: options.find(o => !o.disabled)?.value, options };
   }
   const system = item.system as { level?: number, method?: string, linkedActivity?: unknown };
   if (system.linkedActivity) return undefined;

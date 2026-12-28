@@ -837,7 +837,7 @@ export function rollEventContexts(query: RollEventQuery): { collect: EventContex
 const scalingControl: PromptControlContributor = {
   async controls(query) {
     const choices = query.source === "entry" && query.action === query.entry.do[0] ? await offeredScaling(query.found, query.conditionData) : undefined;
-    return choices?.selected ? [{ name: "scaling", label: game.i18n?.localize("DND5E.ScalingValue") ?? "Scaling", type: "select", default: choices.selected,
+    return choices?.selected ? [{ name: "scaling", label: game.i18n?.localize(choices.slots ? "DND5E.SpellCastUpcast" : "DND5E.ScalingValue") ?? "Scaling", type: "select", default: choices.selected,
       options: choices.options.map(({ value, label, disabled }) => ({ value, label, disabled })) }] : [];
   }
 };

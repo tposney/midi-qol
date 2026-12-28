@@ -1,6 +1,6 @@
 <form class="flexcol {{classes}} content" autocomplete="off">
   {{#if reason}}<p class="midi-qol-target-confirmation-reason"><i class="fa-solid fa-triangle-exclamation"></i> {{reason}}</p>{{/if}}
-  {{#if about}}<p class="midi-qol-target-confirmation-about">{{#if about.img}}<img src="{{about.img}}" width="28" height="28" style="vertical-align: middle"> {{/if}}<strong>{{about.text}}</strong></p>{{/if}}
+  {{#if about}}<p class="midi-qol-target-confirmation-about">{{#if about.img}}<img src="{{about.img}}" width="28" height="28">{{/if}}<strong>{{about.text}}</strong></p>{{/if}}
   {{{blurb}}}
   <section class="midi-qol-target-confirmation-list scrollable">
     <dl>
@@ -20,7 +20,7 @@
               {{/if}}
             </dd>
           </div>
-          <div style="flex-grow: 1"><img id="{{target.uuid}}" src="{{target.img}}" width="50" height="50"
+          <div style="flex-grow: 1"><img id="{{target.uuid}}" src="{{target.img}}" width="36" height="36"
               style="border:0px" /></div>
         </div>
       </div>

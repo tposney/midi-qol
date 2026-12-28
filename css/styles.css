@@ -1083,7 +1083,52 @@ section.midi-qol.tab > .sheet-tabs [data-tab] label {
 }
 
 .midi-targeting dl .midi-qol-box dd {
-  margin: 1rem;
+  margin: 0.35rem 0.75rem;
+}
+
+.midi-targeting dl .midi-qol-box .flexrow {
+  align-items: center;
+}
+
+/* What a rule's pick is for: its item's image beside its label */
+.midi-qol-target-confirmation-about {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+}
+
+.midi-qol-target-confirmation-about img {
+  flex: none;
+  border: 0;
+}
+
+.midi-targeting form > p {
+  margin: 0 0 0.25rem;
+}
+
+.midi-targeting form > p.hint {
+  font-size: var(--font-size-12);
+}
+
+/* An offered rule's own controls (a slot level, charges): under its row, the label beside the field */
+.midi-qol-entry-offer-controls {
+  margin: 0.15rem 0 0.4rem 1.75rem;
+}
+
+.midi-qol-entry-offer-controls .midi-qol-offer-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.midi-qol-entry-offer-controls .midi-qol-offer-control > label {
+  flex: none;
+}
+
+.midi-qol-entry-offer-controls .midi-qol-offer-control > select,
+.midi-qol-entry-offer-controls .midi-qol-offer-control > input {
+  flex: 1;
 }
 
 /* item on-use config */
