@@ -63,7 +63,8 @@ export function activityPick(activity: Activity, options: TargetConfirmationOpti
   const side = (target: Token.Implementation) => (token?.document?.disposition ?? 1) * target.document.disposition;
   const type = activity.target?.affects?.type;
   return {
-    actorUuid: activity.actor?.uuid ?? undefined, max, include: options.workflowOptions?.includeTargets, exclude: options.workflowOptions?.excludeTargets,
+    actorUuid: activity.actor?.uuid ?? undefined, max, include: options.onlyTargets ?? options.workflowOptions?.includeTargets, exclude: options.workflowOptions?.excludeTargets,
+    start: options.startTargets,
     title: options.title, reason: options.targetConfirmationReason, targetType: type, rolls: true,
     selectable: target => !(type === "enemy" && side(target) >= 0) && !(type === "ally" && side(target) < 0) && (!filter || filter(target)),
     details: async target => {
@@ -435,4 +436,8 @@ export type TargetConfirmationOptions = Partial<ApplicationV2.Configuration> & {
   title?: string;
   /** Why the confirmation was asked for, shown above the instructions (most confirmations have none) */
   targetConfirmationReason?: string;
+  /** Targeted to start with (uuids): an area's creatures; none: the user's targets */
+  startTargets?: string[];
+  /** The only tokens that may be picked (uuids): an area's creatures, for one that chooses among them */
+  onlyTargets?: string[];
 }

@@ -422,8 +422,9 @@ async function effectAction(run: ActionRun) {
     }
     if (mode === "remove") {
       const origin = what && typeof what === "object" && "origin" in what ? item?.uuid : undefined;
-      // Applied by the item or one of its activities
-      const fromItem = (e: ActiveEffect.Implementation) => !!e.origin && (e.origin === origin || e.origin.startsWith(`${origin}.`));
+      // Applied by the item or one of its activities (a copy dnd5e applies has the caster's effect as its origin: its source item)
+      const fromItem = (e: ActiveEffect.Implementation) => (!!e.origin && (e.origin === origin || e.origin.startsWith(`${origin}.`)))
+        || (!!origin && effectSourceItem(e)?.uuid === origin);
       // One of the item's effects (id or name): the effect itself, or the copies made from it, which have ids of their own
       const ownId = typeof what === "string" ? ([item, ...enchantersOf(item)].map(i => itemEffect(i, what)).find(e => !!e)?.id ?? what) : undefined;
       const copyOf = (e: ActiveEffect.Implementation) => !!ownId && matchesEffect(e, { effect: ownId });

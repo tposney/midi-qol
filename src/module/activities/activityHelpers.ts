@@ -255,7 +255,10 @@ export async function postTemplateConfirmTargets(activity: Activity, options: Mi
   // preTemplateTargets confirmed them
   if (activityRequiresPostTemplateConfirmation(activity) && requiresTargetConfirmation(activity, options)) {
     await workflow.flushCardWrites(); // a person decides next
-    const result = await confirmTargets(activity, "postTemplate", options);
+    // The area's creatures to start with (the use's, not the user's targets); "Choose Targets": only those
+    const inArea = activityHasAreaTarget(activity) ? workflow.targets.documents.map(document => document.uuid).filter((uuid): uuid is string => !!uuid) : undefined;
+    const result = await confirmTargets(activity, "postTemplate", { ...options, startTargets: inArea,
+      onlyTargets: inArea && activity.target?.affects?.choice ? inArea : undefined });
     if (result && game.user?.targets) {
       await updateTargets();
     }
