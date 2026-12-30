@@ -458,7 +458,7 @@ async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData
     delete actorChanges.items;
     delete actorChanges.effects;
     // @ts-expect-error extra option silliness
-    await actor.update(actorChanges, { noConcentrationCheck: true })
+    await actor.update(actorChanges, { noConcentrationCheck: true, isUndo: true })
   }
   if (tokenDoc) {
     // Without the actor delta on either side: the snapshot has none, and the actor restore above covers it. (Changes are

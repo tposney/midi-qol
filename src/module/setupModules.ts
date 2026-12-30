@@ -27,6 +27,7 @@ export const USEFUL_MODULE_VERSIONS = {
   "monks-tokenbar": "1.0.55",
   "multilevel-tokens": "13.0.0",
   "perceptive": "3.2.1",
+  "roll-call": "2.0.0",
   "seasons-and-stars": "0.11.0",
   "simplecover5e": "1.3.1",
   "socketlib": "0.0",

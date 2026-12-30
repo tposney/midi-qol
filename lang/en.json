@@ -381,13 +381,15 @@
     "mtb": "Monks Token Bar",
     "ftb": "Flash Token Bar",
     "rer": "Rippers Epic Rolls",
+    "rc": "Roll Call",
     "expandedHints": {
       "none": "GM is prompted to roll saves via a chat message button.",
       "auto": "Saves are auto-rolled with no GM interaction.",
       "autoDialog": "Saves are auto-rolled but the roll configuration dialog is shown first, allowing modification.",
       "mtb": "Saves are rolled via the Monks Token Bar interface. Requires the Monks Token Bar module.",
       "ftb": "Saves are rolled via the Flash Token Bar pop-up. Requires the Flash Rolls 5e module.",
-      "rer": "Saves are rolled via Ripper's Epic Rolls interface. Requires the Epic Rolls 5e module."
+      "rer": "Saves are rolled via Ripper's Epic Rolls interface. Requires the Epic Rolls 5e module.",
+      "rc": "Saves are rolled on a Roll Call request card. Requires the Roll Call module."
     }
   },
   "midi-qol.playerRollSavesOptions": {
@@ -401,6 +403,7 @@
     "mtb": "Monks Token Bar",
     "ftb": "Flash Token Bar",
     "rer": "Rippers Epic Rolls",
+    "rc": "Roll Call",
     "expandedHints": {
       "none": "Saves are auto-rolled with no player interaction. Roll shown privately (GM only).",
       "nonePublic": "Saves are auto-rolled with no player interaction. Roll shown publicly to all players.",
@@ -411,7 +414,8 @@
       "chat": "Players are prompted to roll saves via a chat message button.",
       "mtb": "Players roll saves via the Monks Token Bar interface. Requires the Monks Token Bar module.",
       "ftb": "Players roll saves via the Flash Token Bar pop-up. Requires the Flash Rolls 5e module.",
-      "rer": "Players roll saves via Ripper's Epic Rolls interface. Requires the Epic Rolls 5e module."
+      "rer": "Players roll saves via Ripper's Epic Rolls interface. Requires the Epic Rolls 5e module.",
+      "rc": "Players roll saves on a Roll Call request card. Requires the Roll Call module."
     }
   },
   "midi-qol.AutoRemoveTargetsOptions": {
@@ -704,7 +708,8 @@
     "dnd5eStatus": "dnd5e cover status only",
     "simplecover5e": "Simple Cover 5e",
     "levelsautocover": "Levels Auto Cover",
-    "tokencover": "Alternative Token Cover"
+    "tokencover": "Alternative Token Cover",
+    "roll-call": "Roll Call"
   },
   "midi-qol.NearbyAllyRanged.Hint": "Ranged Attacks with allies nearby (5 feet) to the target have disadvantage for targets smaller than this (w*h). 0 disables",
   "midi-qol.Incapacitated.Name": "When an Incapacitated actor takes an action, MidiQOL should",
