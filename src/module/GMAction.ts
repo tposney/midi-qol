@@ -165,9 +165,9 @@ export class SaferSocket {
 async function removeActionBonusReaction(data: { actorUuid: string }) {
   const actor = fromActorUuid(data.actorUuid);
   if (!actor) return;
-  if (hasUsedAnyReaction(actor)) await removeReactionUsed(actor);
-  if (hasUsedBonusAction(actor)) await removeBonusActionUsed(actor);
-  if (hasUsedAction(actor)) return await removeActionUsed(actor);
+  if (hasUsedAnyReaction(actor)) await removeReactionUsed(actor, true);
+  if (hasUsedBonusAction(actor)) await removeBonusActionUsed(actor, true);
+  if (hasUsedAction(actor)) return await removeActionUsed(actor, true);
   return;
 }
 
@@ -2740,15 +2740,15 @@ async function _midiRegionTriggerActivity(data: {
 }
 
 /**
- * A player's round advance, redone by the GM so the auto initiative reroll is rolled once, by the GM, inside the round
- * update. Only when the player could have advanced the combat themselves.
+ * A player's next round with the auto initiative reroll on: advanced by the GM, who rolls every combatant's initiative
+ * (patching.ts nextRoundReroll). Only when the player could have advanced the combat themselves.
  */
-async function _advanceCombatRound(this: { socketdata?: { userId?: string } }, data: { combatUuid: string, changed: { round: number, turn?: number | null }, options?: object }) {
+async function _advanceCombatRound(this: { socketdata?: { userId?: string } }, data: { combatUuid: string, changed: { round: number, turn?: number | null }, options?: { direction?: number, worldTime?: { delta: number } } }) {
   const combat = fromUuidSync(data.combatUuid) as Combat.Implementation | null;
   const user = game.users?.get(this?.socketdata?.userId ?? "");
   if (!combat || !user || (combat.round ?? 0) >= data.changed.round) return;
   if (!combat.combatant?.testUserPermission(user, "OWNER")) return;
-  return combat.update(data.changed, data.options);
+  await combat.nextRound();
 }
 
 // Updating a region and creating its behaviours need scene write permission players lack: one round trip for a

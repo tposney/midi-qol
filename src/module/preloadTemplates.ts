@@ -56,6 +56,8 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/apps/ConfigPanel/rows/dnd5eAttackRollVisibility.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/dnd5eChallengeVisibility.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/dnd5eBloodied.hbs",
+    "modules/midi-qol/templates/apps/ConfigPanel/rows/dnd5eAutoApplyDowned.hbs",
+    "modules/midi-qol/templates/apps/ConfigPanel/rows/dnd5eDisableConcentration.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/dnd5eConcealItemDescriptions.hbs",
     "modules/midi-qol/templates/apps/PlayerView.hbs",
     "modules/midi-qol/templates/apps/ConfigPanel/rows/gmAttackDisplay.hbs",

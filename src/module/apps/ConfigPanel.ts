@@ -35,7 +35,8 @@ const LAYOUT_TABS = SETTINGS_TABS.filter(id => id !== "overview" && id !== "modu
 /** dnd5e's settings drawn in the panel (rows/<control>.hbs), by control name: saved to dnd5e, never to midi's config */
 const DND5E_ROWS: Record<string, string> = {
   dnd5eAttackRollVisibility: "attackRollVisibility", dnd5eChallengeVisibility: "challengeVisibility",
-  dnd5eBloodied: "bloodied", dnd5eConcealItemDescriptions: "concealItemDescriptions"
+  dnd5eBloodied: "bloodied", dnd5eConcealItemDescriptions: "concealItemDescriptions", dnd5eAutoApplyDowned: "autoApplyDowned",
+  dnd5eDisableConcentration: "disableConcentration"
 };
 
 const SETTINGS_OPENERS: Record<string, { label: string, hint: string, button: string, icon: string, open: (panel?: foundry.applications.api.ApplicationV2) => void }> = {
@@ -719,7 +720,8 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       button.addEventListener("click", () => SETTINGS_OPENERS[button.dataset.midiOpen ?? ""]?.open(this));
     this.element.querySelector("#midi-qol-reset-config")?.addEventListener("click", () => void confirmResetSettings());
     // A feature's other settings shown only while its first setting is on (data-midi-reveal="<its name>", or several
-    // names: any of them on). On: a ticked box, a choice other than none / off, a number above 0, some text.
+    // names: any of them on; "!<name>": while that one is off). On: a ticked box, a choice other than none / off, a
+    // number above 0, some text.
     const form = this.element as HTMLElement;
     const control = (name: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
     const isOn = (name: string) => {
@@ -729,9 +731,10 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       return !["", "none", "off", "0"].includes(String(c.value).trim());
     };
     const names = (el: HTMLElement) => (el.dataset.midiReveal ?? "").split(",").map(n => n.trim()).filter(Boolean);
+    const shownBy = (name: string) => name.startsWith("!") ? !isOn(name.slice(1)) : isOn(name);
     const revealed = Array.from(form.querySelectorAll<HTMLElement>("[data-midi-reveal]"));
-    const reveal = () => { for (const el of revealed) el.hidden = !names(el).some(isOn); };
-    for (const name of new Set(revealed.flatMap(names))) control(name)?.addEventListener("change", reveal);
+    const reveal = () => { for (const el of revealed) el.hidden = !names(el).some(shownBy); };
+    for (const name of new Set(revealed.flatMap(names))) control(name.replace(/^!/, ""))?.addEventListener("change", reveal);
     reveal();
     // A copy of a control drawn on another tab (data-midi-copy="<its name>"): the control itself again, without a name,
     // so the form holds one value; changing either changes the other. data-midi-readonly: it only follows.

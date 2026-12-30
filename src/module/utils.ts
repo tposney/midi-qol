@@ -10,6 +10,7 @@ import { isObjectStandIn } from "./lib/rulesDocument.js";
 import { useBarrierBetween } from "./lib/barrierUses.js";
 import { defenceMessageMode } from "../rules/activeDefence/display.js";
 import { carriedNotMade, takeCarried } from "./lib/carried.js";
+import { redrawNow } from "./ChatClasses/redrawThrottle.js";
 import { vitalityItemName } from "../rules/vitalityItem.js";
 import { challengeArmorDamage } from "../rules/challengeModeArmor.js";
 import { saveSucceeded } from "./services/outcomeRules/service.js";
@@ -45,7 +46,7 @@ import type { AttackModifier } from "./Workflow.js";
 import { jsonSafe } from "./lib/cardStateStore.js";
 import { TokenDocumentSet, hookTarget, memberCount, tokenOf } from "./lib/tokenDocumentSet.js";
 import { rollBonusLabel } from "./lib/rollParts.js";
-import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, getStaticID, GameSystemConfig, systemConcentrationId, MQItemMacroLabel, MODULE_ID, midiReactionEffect, midiBonusActionEffect, MQActivityMacroLabel, ceInterface, i18nFormat } from "../midi-qol.js";
+import { debug, i18n, error, warn, busyWait, allAttackTypes, debugEnabled, GameSystemConfig, systemConcentrationId, MQItemMacroLabel, MODULE_ID, midiReactionEffect, midiBonusActionEffect, MQActivityMacroLabel, ceInterface, i18nFormat } from "../midi-qol.js";
 import { saveDisplayLevel } from "./lib/saveVisibility.js";
 import { configSettings, autoRemoveTargets, criticalDamage, criticalDamageGM, checkMechanic, safeGetGameSetting, autoRollDamageOptions, showReactionAttackRollOptions, shouldDisplaySaveDC, DOWNGRADE_IMMUNITY_KEY, ALL_DAMAGE_KEY } from "./settings.js";
 import { log } from "../midi-qol.js";
@@ -2404,7 +2405,6 @@ export async function processTurnOverTime(combat: Combat.Implementation, combata
   if (combat.previous?.round === combat.current.round && combat.previous?.turn === combat.current.turn) return;
   const actor = combatant?.actor;
   if (!actor) return;
-  if (startTurn) removeActionUsed(actor);
   // The bearer's OverTime and ActivityOverTime entries
   // Whose turn it is: the target
   const target = combatant.token ?? tokenFor(actor) ?? undefined;
@@ -4348,9 +4348,9 @@ export function getOptionalCountRemaining(actor: Actor.Implementation, flag: str
     let usedFlag = flag.replace(".count", ".used");
     if (foundry.utils.getProperty(actor, usedFlag) === game.combat.uuid || game.combat?.turns[game.combat?.turn ?? ""]?.actor?.uuid !== actor?.uuid) return 0;
   } else if (countValue === "reaction") {
-    return actor.flags?.[MODULE_ID]?.actions?.reactionCombatRound && needsReactionCheck(actor) ? 0 : 1;
+    return budget(actor, "reaction").used > 0 && needsReactionCheck(actor) ? 0 : 1;
   } else if (countValue === "bonusAction") {
-    return actor.flags?.[MODULE_ID]?.actions?.bonusActionCombatRound && needsBonusActionCheck(actor) ? 0 : 1;
+    return budget(actor, "bonus").used > 0 && needsBonusActionCheck(actor) ? 0 : 1;
   } else if (countValue === "every") return 1;
   else if (countValue.startsWith("ActivityUses.")) return getOptionalActivityUsesActivityMatch(actor, countValue, false);
   else if (countValue.startsWith("ItemUses.")) return getOptionalItemUsesItemMatch(actor, countValue, false);
@@ -6388,30 +6388,22 @@ export async function setBonusActionUsed(actor: Actor.Implementation) {
 }
 
 /**
- * The action back: `force` closes the turn window now (a rest, a macro); otherwise its own expiry ends it (turn start,
- * combat end), as the reaction and bonus action markers' do: deleting it here as well races core's expiry, which fails
- * the whole expiry batch. An older world's stored action flag is cleared either way.
+ * The action back (a rest, a macro): `force` resets the action budget now. Without it nothing is done: a window ends
+ * by itself when its creature's next turn starts.
  * @param actor the actor whose action is given back
  * @param force true resets the action budget now
  */
 export async function removeActionUsed(actor: Actor.Implementation, force = false) {
   if (force) await resetBudget(actor, "action");
-  if (!actor._source.flags?.[MODULE_ID]?.actions?.action) return;
-  if (game.user?.isGM || actor.isOwner) return await actor?.setFlag(MODULE_ID, "actions", { action: false });
-  else return await unTimedExecuteAsGM("_gmSetFlag", { base: MODULE_ID, key: "actions.action", value: false, actorUuid: actor.uuid })
 }
 
 /**
- * The reaction back: `force` resets it now; otherwise the reaction marker's own expiry ends it and only an older
- * world's stored reaction flag is cleared.
+ * The reaction back: `force` resets it now; without it nothing is done (see removeActionUsed)
  * @param actor the actor whose reaction is given back
  * @param force true resets the reaction budget now
  */
 export async function removeReactionUsed(actor: Actor.Implementation, force = false) {
-  if (debugEnabled > 0) warn("removeReactionUsed | starting", actor);
-  if (force) await resetBudget(actor, "reaction"); // otherwise its window ends by its own expiry
-  // safety net unset of flags - just in case.
-  if (actor.flags?.[MODULE_ID]?.actions?.reaction) await actor.update({ flags: { [MODULE_ID]: { actions: { reactionsUsed: 0, reactionCombatRound: new foundry.data.operators.ForcedDeletion() } } } });
+  if (force) await resetBudget(actor, "reaction");
 }
 
 /**
@@ -6439,7 +6431,7 @@ export function hasNoReactionsMarker(actor: Actor.Implementation | null | undefi
 }
 
 export function hasUsedAnyReaction(actor: Actor.Implementation) {
-  return (actor.getFlag(MODULE_ID, "actions")?.reactionsUsed ?? 0) > 0;
+  return budget(actor, "reaction").used > 0;
 }
 
 /**
@@ -6480,48 +6472,12 @@ export function hasUsedBonusAction(actor: Actor.Implementation) {
   return budget(actor, "bonus").exhausted;
 }
 /**
- * The bonus action back: `force` resets it now and clears the stored bonus action flags; otherwise the bonus action
- * marker's own expiry ends it and nothing is done.
+ * The bonus action back: `force` resets it now; without it nothing is done (see removeActionUsed)
  * @param actor the actor whose bonus action is given back
  * @param force true resets the bonus action budget now
  */
 export async function removeBonusActionUsed(actor: Actor.Implementation, force = false) {
-  if (force) await resetBudget(actor, "bonus"); // otherwise its window ends by its own expiry
-  // Safety net flag reset just in case
-  if (force) await actor.update({ flags: { [MODULE_ID]: { actions: { bonusActionsUsed: 0, bonus: false, bonusActionCombatRound: new foundry.data.operators.ForcedDeletion() } } } });
-}
-
-
-/** The economy's windows DAE should end at combat end and turn start: the reaction and bonus action markers, the turn window */
-const LEDGER_WINDOWS = () => [getStaticID("reaction"), getStaticID("bonusaction"), getStaticID("turn")];
-
-/** Removes action markers DAE/dnd5e should have ended (turn start, combat end) but left. */
-async function removeLingeringMarkers(actor: Actor.Implementation, shouldHaveEnded: (marker: ActiveEffect.Implementation) => boolean) {
-  for (const id of LEDGER_WINDOWS()) {
-    const marker = actor.effects.get(id);
-    if (marker && shouldHaveEnded(marker)) await queueActorEffects(actor, () => deleteEffectIfPresent(actor, id));
-  }
-}
-
-/** On the turn events (core's active GM): after DAE and core have had their go at expiring the markers */
-export function setupMarkerChecks() {
-  trackPendingDeletes();
-  // A combatant leaving is raised after the system's own exit (dnd5e 6 deletes the combat's markers there), so midi
-  // never deletes one alongside it. Only markers made before it left: a window opened since is not this combat's.
-  // When each combatant left: core starts the exits just before these hooks
-  const leftAt = new Map<string, number>();
-  Hooks.on("deleteCombat", (combat: Combat.Implementation) => { for (const c of combat.combatants) leftAt.set(c.id ?? "", Date.now()); });
-  Hooks.on("deleteCombatant", (combatant: Combatant.Implementation) => { leftAt.set(combatant.id ?? "", Date.now()); });
-  onTurnEvent("exitCombat", "midi-qol.lingeringMarkers", ({ actor, combatant }) => {
-    if (!actor) return;
-    const left = leftAt.get(combatant?.id ?? "") ?? Date.now();
-    leftAt.delete(combatant?.id ?? "");
-    return removeLingeringMarkers(actor, marker => (marker._stats?.createdTime ?? 0) <= left
-      && !!marker.flags?.dae?.specialDuration?.includes("combatEnd"));
-  });
-  onTurnEvent("turnStart", "midi-qol.lingeringMarkers", ({ actor, skipped }) => {
-    if (actor && !skipped) setTimeout(() => removeLingeringMarkers(actor, isEffectExpired), 500);
-  });
+  if (force) await resetBudget(actor, "bonus");
 }
 
 export function needsReactionCheck(actor: Actor.Implementation) {
@@ -7993,7 +7949,10 @@ export function changeCard(uuid: string | null | undefined, changes: Record<stri
 
 /** A card's changes so far written now (a person or another client is about to look at it); resolves when they are on it */
 export async function writeCardNow(uuid: string | null | undefined): Promise<void> {
-  if (uuid) await writers.get(uuid)?.now();
+  if (!uuid) return;
+  await writers.get(uuid)?.now();
+  const id = foundry.utils.parseUuid(uuid)?.id;
+  if (id) redrawNow(id);
 }
 
 /** Changes made to a card and written at once */
@@ -8548,28 +8507,6 @@ export function updateUserTargets(targetIds: (string | null | undefined)[]) {
   canvas.tokens?.setTargets(targetIds.filter((id): id is string => !!id));
 }
 
-// Targets saved for self-target workflows, discarded when the user retargets by hand: patching.ts's wrappers of
-// Token._onClickLeft, Token._onClickRight2 and TokenLayer.selectObjects set _userInitiatedTarget for the targetToken hook.
-let _savedTargetIds: (string | null)[] | null = null;
-let _targetSaveDepth = 0;
-
-/** Set by libWrapper patches in patching.ts around user-initiated targeting actions. */
-export let _userInitiatedTarget = false;
-export function setUserInitiatedTarget(value: boolean) { _userInitiatedTarget = value; }
-
-export function clearTargetSave() {
-
-  _savedTargetIds = null;
-  _targetSaveDepth = 0;
-}
-
-/** From the targetToken hook: a hand retarget (click, right-click, box select) discards the saved targets */
-export function onUserManualTarget(user: User) {
-  if (user === game.user && _userInitiatedTarget) {
-    clearTargetSave();
-  }
-}
-
 export { getItemFromEffectOrigin } from "./lib/effectSource.js";
 
 export interface EqualOp { type: "equal"; text: string }
@@ -8758,7 +8695,7 @@ export async function queueActorEffects<T>(actor: Actor.Implementation, fn: () =
 }
 
 /** Effects this client is deleting (asked, not yet confirmed): another delete of one fails on the server and toasts
- * "does not exist" (DAE expiring a marker and midi's lingering-marker check, both on the active GM) */
+ * "does not exist" (DAE expiring an effect that midi is removing, both on the active GM) */
 const deleting = new Set<string>();
 export function trackPendingDeletes() {
   Hooks.on("preDeleteActiveEffect", (effect: ActiveEffect.Implementation, options: object, userId: string) => {

@@ -32,6 +32,21 @@ let perObserver = false;
 export const hidesPerObserver = (): boolean => hideForm() === "perObserver";
 
 /**
+ * A detection mode's visibility test run as the vision source's token, for the per-observer hidden status
+ * (DetectionMode#testVisibility: lib/obscuringAreas.ts holds midi's one wrapper of it)
+ */
+export function testAsObserver<T>(visionSource: { object?: unknown } | undefined, run: () => T): T {
+  if (!perObserver) return run();
+  const previous = observer;
+  observer = visionSource?.object instanceof foundry.canvas.placeables.Token ? visionSource.object.document : undefined;
+  try {
+    return run();
+  } finally {
+    observer = previous;
+  }
+}
+
+/**
  * The per observer patches: registered the first time hiding is per observer, and doing nothing but pass the call on
  * while it isn't (never unregistered: libWrapper finds a wrapper by its target's path, and the token document class
  * that path names can have been replaced since)
@@ -40,17 +55,6 @@ function applyPerObserverPatches() {
   perObserver = hidesPerObserver();
   if (!perObserver || registered) return;
   registered = true;
-  globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.perception.DetectionMode.prototype.testVisibility",
-    function (wrapped: Function, visionSource: { object?: unknown }, ...args: unknown[]) {
-      if (!perObserver) return wrapped(visionSource, ...args);
-      const previous = observer;
-      observer = visionSource?.object instanceof foundry.canvas.placeables.Token ? visionSource.object.document : undefined;
-      try {
-        return wrapped(visionSource, ...args);
-      } finally {
-        observer = previous;
-      }
-    }, "WRAPPER");
   globalThis.libWrapper.register(MODULE_ID, "CONFIG.Token.documentClass.prototype.hasStatusEffect",
     function (this: TokenDocument.Implementation, wrapped: Function, statusId: string) {
       const result = wrapped(statusId);

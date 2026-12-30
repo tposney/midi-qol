@@ -1027,8 +1027,6 @@
     "never": "Nunca"
   },
   "midi-qol.MidiSettings": "Configurações Midi",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "Remover Concentração Se Incapacitado",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "Atordoado, Incapacitado, Inconsciente, Morto, Paralisado e Petrificado removem a Concentração.",
   "midi-qol.AutoCompleteWorkflow.Name": "Completar Workflow se Exigido",
   "midi-qol.AutoCompleteWorkflow.Hint": "Workflows serão marcados como concluídos se rolados antes da conclusão. Nenhuma rolagem adicional será realizada.",
   "midi-qol.SavesBeforeDamage.Name": "Rolar Salvaguardas Antes do Dano (Experimental)",

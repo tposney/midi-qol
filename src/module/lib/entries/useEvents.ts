@@ -894,8 +894,10 @@ async function entryRollModifiers(query: RollQuery): Promise<RollModifier[]> {
     if (!modifiers.length && !hasModifier(others)) continue;
     if (asks && !(await askOffers(f.actor ?? query.actor, entryLabel(f), [offerOption(f, "take")], undefined, true)).length) continue;
     if (!query.preview) await spendEntryLimit(f, context);
-    if (offer === "reaction") await setReactionUsed(f.actor ?? query.actor);
-    if (others.length) await runRollRule(key, () => runActions(others, { eventId: "roll.preRoll", found: f, context: { ...condition, rollModifiers: modifiers }, conditionData }, []));
+    const ran: string[] = [];
+    if (others.length) await runRollRule(key, () => runActions(others, { eventId: "roll.preRoll", found: f, context: { ...condition, rollModifiers: modifiers }, conditionData }, ran));
+    // The reaction is spent once something it offered happened: a modifier, or an action that ran
+    if (offer === "reaction" && (modifiers.length || ran.length)) await setReactionUsed(f.actor ?? query.actor);
     found.push(...modifiers);
   }
   return found;

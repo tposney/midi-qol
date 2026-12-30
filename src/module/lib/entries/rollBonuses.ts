@@ -11,7 +11,7 @@ import { hasModifier, rollEventContexts, rollRuleRunning, runRollRule } from "./
 import type { FoundEntry } from "./types.js";
 import { activityOf } from "./config.js";
 import { askOffers, entryActivity, offerOption, scalingAllowed, toggleOn } from "./offers.js";
-import { hasUsedReaction } from "../../utils.js";
+import { hasUsedReaction, setReactionUsed } from "../../utils.js";
 
 /*
  * Entries offered as roll bonuses. An entry on a roll event (`roll.preRoll`, `roll.preResult`,
@@ -136,6 +136,16 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     if (!await entryHolds(f, conditionData)) continue;
     const entryActivityOf = entryActivity(f);
     const item = entryActivityOf?.item ?? (f.document instanceof Item ? f.document : undefined);
+    const payer = holder ?? query.actor;
+    // A reaction offer costs the reaction and nothing else (no bonus action). A bonus's is spent as the bonus is applied;
+    // a row of the rule's actions alone spends it once one of them has run (a use refused or aborted: nothing spent)
+    const offerCost = (activity: Activityish | undefined, reactionUpFront = true) => offer === "reaction" ? withReaction(costOf(activity, item), reactionUpFront, payer)
+      : withBonusAction(costOf(activity, item), activity, payer);
+    const runOthers = async (): Promise<string[]> => {
+      const ran: string[] = [];
+      await runRollRule(key, () => runActions(others, { eventId, found: f, context: conditionContext, conditionData }, ran));
+      return ran;
+    };
     // A spell's activity added to a use its own casting started (True Strike's weapon attack) is part of that casting, not a cast of its own
     const startedBy = (query.workflow?.workflowOptions as { triggeringActivityUuid?: string } | undefined)?.triggeringActivityUuid;
     const ownCasting = !!item && !!startedBy?.startsWith(`${item.uuid}.`);
@@ -163,8 +173,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
       const label = (typeof action.label === "string" ? action.label : undefined) ?? (typeof f.entry.label === "string" ? f.entry.label : undefined)
         ?? (bonus.kind === "activity" ? item?.name : undefined) ?? activity?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
       const asks = offer === "ask" || offer === "reaction";
-      const payer = holder ?? query.actor;
-      const cost = withBonusAction(withReaction(costOf(activity, item), offer === "reaction", payer), activity, payer);
+      const cost = offerCost(activity);
       const slotUse = scaledUsage(holder ?? query.actor, activity, cost, own, label);
       if (slotUse === false) continue;
       const { level: slotLevel, ...slot }: Partial<NonNullable<typeof slotUse>> = slotUse ?? {};
@@ -184,7 +193,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
           if (own) conditionData.scaling = scalingOf((ctx.selection?.scaling ?? usageLevel(own)) - own.baseLevel);
           if (others.length && !othersRan) {
             othersRan = true;
-            await runRollRule(key, () => runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []));
+            await runOthers();
           }
         },
         // Countered: the action it took is wasted (Counterspell), so its limit for the turn is used as the action is
@@ -194,15 +203,14 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     // No bonus or modifier of its own, asked or a reaction: offered as it is, the roll left alone; its actions run when taken
     if ((offer === "ask" || offer === "reaction") && others.length && others.length === f.entry.do.length && !hasModifier(others)) {
       const label = (typeof f.entry.label === "string" ? f.entry.label : undefined) ?? entryActivityOf?.name ?? (f.document as { name?: string }).name ?? f.entry.id;
-      const payer = holder ?? query.actor;
       candidates.push({
         id: `${key}#rule`, label, phases, ...(item?.img ? { img: item.img } : {}), effect: { kind: "custom" }, optional: !holder,
-        cost: withBonusAction(withReaction(costOf(entryActivityOf, item), offer === "reaction", payer), entryActivityOf, payer),
+        cost: offerCost(entryActivityOf, false),
         ...(f.entry.when ? { when: f.entry.when } : {}),
         ...(holder ? { spender: holder.uuid ?? undefined, approve: async () => (await askOffers(holder, `${holder.name}: ${label} (${query.actor.name})`, [offerOption(f, "take")])).length > 0 } : {}),
         onChosen: async () => {
           await spendEntryLimit(f, context);
-          await runRollRule(key, () => runActions(others, { eventId, found: f, context: conditionContext, conditionData }, []));
+          if ((await runOthers()).length && offer === "reaction") await setReactionUsed(payer);
         },
         onWasted: () => spendEntryLimit(f, context)
       });

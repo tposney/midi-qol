@@ -27,10 +27,11 @@ describe("settings layout", () => {
     const tabOf = new Map(SETTINGS_SECTIONS.flatMap(s => [...s.rows.map(rowOf).flatMap(r => r.key ? [r.key] : []), ...(s.pairs ?? []).flat()].map(key => [key, s.tab] as const)));
     expect([...tabOf].filter(([key, tab]) => MIDI_SETTINGS[key]?.group !== tab).map(([key]) => key)).toEqual([]);
   });
-  it("shownWhen names settings with a control", () => {
+  it("shownWhen names settings with a control (or a row of its own: dnd5e's settings); \"!\" for while it is off", () => {
     const first = [...SETTINGS_SECTIONS.map(s => s.shownWhen), ...SETTINGS_SECTIONS.flatMap(s => s.rows.map(rowOf).map(r => r.shownWhen))]
-      .flatMap(names => (names ?? "").split(",").map(n => n.trim()).filter(Boolean));
-    expect(first.filter(key => !MIDI_SETTINGS[key]?.control && !MIDI_SETTINGS[key]?.part)).toEqual([]);
+      .flatMap(names => (names ?? "").split(",").map(n => n.trim().replace(/^!/, "")).filter(Boolean));
+    const rowParts = new Set(SETTINGS_SECTIONS.flatMap(s => s.rows.map(rowOf).map(r => r.part)).filter(Boolean));
+    expect(first.filter(key => !MIDI_SETTINGS[key]?.control && !MIDI_SETTINGS[key]?.part && !rowParts.has(key))).toEqual([]);
   });
   it("every part has its template", () => {
     const parts = [...new Set([...Object.values(MIDI_SETTINGS).map(e => e.part), ...SETTINGS_SECTIONS.flatMap(s => s.rows.map(rowOf).map(r => r.part))].filter((p): p is string => !!p))];

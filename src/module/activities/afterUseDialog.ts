@@ -3,7 +3,7 @@ import type { Activity, ActivityUseConfiguration, RollMessageConfig } from "../.
 import { activityPolicy, onActivityTypeAdopted } from "./activityPrototype.js";
 import { economyChecks } from "./useChecks.js";
 import type { MidiActivity } from "./midiActivity.js";
-import { applyUseOptions, hasUseOptions, refundUseOptions, renderUseOptions } from "../services/useOptions/registry.js";
+import { applyUseOptions, refundUseOptions, renderUseOptions } from "../services/useOptions/registry.js";
 
 /*
  * midi's work after dnd5e's usage dialog, before anything is consumed. dnd5e runs _prepareUsageScaling right after the
@@ -42,11 +42,6 @@ export function installAfterUseDialog() {
         const activity = (item?.system.activities.get(this.id as string) ?? this) as MidiActivity;
         if (!await afterUseDialog(activity, usageConfig, item)) usageConfig.midiStopUse = true;
         return result;
-      }, "WRAPPER");
-    // A use with options to choose shows dnd5e's dialog for them, even with nothing else to configure
-    globalThis.libWrapper.register(MODULE_ID, `CONFIG.DND5E.activityTypes.${type}.documentClass.prototype._requiresConfigurationDialog`,
-      function (this: Activity, wrapped: (...args: unknown[]) => boolean, usageConfig: ActivityUseConfiguration, ...rest: unknown[]) {
-        return wrapped(usageConfig, ...rest) || hasUseOptions(usageConfig?.workflow);
       }, "WRAPPER");
   });
   Hooks.on("renderActivityUsageDialog", (app: Parameters<typeof renderUseOptions>[0]) => renderUseOptions(app));

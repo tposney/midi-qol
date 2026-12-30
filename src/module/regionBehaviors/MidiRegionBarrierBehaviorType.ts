@@ -43,6 +43,84 @@ export function barrierSideRegions(region: Region): RegionDocument.Implementatio
   return scene.regions.filter(other => (other.flags as Flags)[MODULE_ID]?.barrier === region.uuid);
 }
 
+/** What the outline reads of core's restricted regions (Foundry 14 RegionDocument; review on Foundry upgrades) */
+interface Rect { clone(): Rect; enlarge(other: Rect): Rect; fit(other: Rect): Rect; ceil(): Rect }
+interface RestrictedRegion {
+  restriction?: { enabled: boolean, type: string, priority: number };
+  _source: { levels?: string[] };
+  shapes: { origin: { x: number, y: number }, bounds: Rect }[];
+  _createClipperPolyTree(shapes: unknown[], constraints: (number[] | undefined)[]): unknown;
+}
+type WallEdge = { object?: { document?: { flags?: Flags } } };
+type Sweep = { create(origin: { x: number, y: number }, config: Record<string, unknown>): { points: number[] } };
+
+/** Core's sweep for a restriction type, blocked by every wall but a barrier's */
+const unbarredSweeps = new Map<string, Sweep>();
+function unbarredSweep(type: string): Sweep | undefined {
+  const known = unbarredSweeps.get(type);
+  if (known) return known;
+  type Base = new (...args: never[]) => { _testEdgeInclusion(edge: WallEdge, edgeTypes: object): boolean };
+  const Backend = (CONFIG.Canvas.polygonBackends as unknown as Record<string, Base | undefined>)[type];
+  if (!Backend) return undefined;
+  class Unbarred extends Backend {
+    _testEdgeInclusion(edge: WallEdge, edgeTypes: object): boolean {
+      return !edge.object?.document?.flags?.[MODULE_ID]?.barrier && super._testEdgeInclusion(edge, edgeTypes);
+    }
+  }
+  const sweep = Unbarred as unknown as Sweep;
+  unbarredSweeps.set(type, sweep);
+  return sweep;
+}
+
+/**
+ * The region's polygons as core clips a restricted region by walls, but by no barrier's walls. Clipped by its own, the
+ * outline moves with the walls traced from it, so each redraw made different walls and set off core's boundary event
+ * again, endlessly. Core's RegionDocument#_computeShapeConstraints without them (review on Foundry upgrades).
+ */
+function outlinePolygons(region: Region): number[][] {
+  const own = () => (region.polygons ?? []).map(polygon => polygon.points);
+  const doc = region as unknown as RestrictedRegion;
+  const restriction = doc.restriction;
+  const levels = doc._source.levels ?? [];
+  const scene = region.parent as unknown as { levels?: { get(id: string): { isView?: boolean } | undefined }, dimensions: { rect: Rect } } | null;
+  const level = levels.length === 1 ? scene?.levels?.get(levels[0]) : undefined;
+  // Unrestricted, or not constrained by core either: no walls in its outline
+  if (!restriction?.enabled || !scene || !level?.isView) return own();
+  const { type, priority } = restriction;
+  const sweep = unbarredSweep(type);
+  if (!sweep) return own();
+  const groups = new Map<string, { origin: { x: number, y: number }, box: Rect, indices: number[] }>();
+  doc.shapes.forEach((shape, i) => {
+    const origin = { x: Math.round(shape.origin.x), y: Math.round(shape.origin.y) };
+    const key = `${origin.x},${origin.y}`;
+    const group = groups.get(key);
+    if (group) { group.box.enlarge(shape.bounds); group.indices.push(i); }
+    else groups.set(key, { origin, box: shape.bounds.clone(), indices: [i] });
+  });
+  const effects = canvas?.effects as unknown as { testInsideDarkness(p: object, o: object): boolean, testInsideLight(p: object, o: object): boolean };
+  const constraints: (number[] | undefined)[] = doc.shapes.map(() => undefined);
+  for (const { origin, box, indices } of groups.values()) {
+    const edgeTypes: Record<string, boolean> = { wall: true, outerBounds: true };
+    const config: Record<string, unknown> = { type, level, priority, edgeTypes, boundingBox: box.fit(scene.dimensions.rect).ceil(), useThreshold: true };
+    let suppressed = false;
+    if (type === "light" || type === "sight") {
+      suppressed = effects.testInsideDarkness(origin, { condition: (source: { priority: number }) => priority <= source.priority });
+      edgeTypes.source = true;
+    } else if (type === "darkness") {
+      suppressed = effects.testInsideLight(origin, { condition: (source: { priority: number }) => priority < source.priority });
+      edgeTypes.source = true;
+    }
+    if (suppressed) config.radius = 0;
+    const points = sweep.create(origin, config).points;
+    for (const i of indices) constraints[i] = points;
+  }
+  const PolygonTree = (foundry.data as unknown as { PolygonTree: { fromClipperPolyTree(tree: unknown): { polygons: { points: number[] }[] } } }).PolygonTree;
+  return PolygonTree.fromClipperPolyTree(doc._createClipperPolyTree(doc.shapes, constraints)).polygons.map(polygon => polygon.points);
+}
+
+/** What each region's barrier last drew (its walls' and side's data), by region uuid */
+const lastDrawn = new Map<string, string>();
+
 /** One region's wall work at a time: a create and a redraw must not cross (walls made twice, or left behind) */
 const queues = new Map<string, Promise<unknown>>();
 function queued(region: Region, work: () => Promise<unknown>): Promise<unknown> {
@@ -103,7 +181,7 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
       const s = shape as unknown as ShapeFacts;
       return { type: s.type, x: s.x, y: s.y, length: s.length, rotation: s.rotation, radius: s.radius };
     });
-    const polygons = (region.polygons ?? []).map(polygon => polygon.points);
+    const polygons = outlinePolygons(region);
     const levels = Array.from(region.levels ?? []);
     // Midi QOL World's record of an object that can be attacked: each wall breaks alone at 0 hit points
     const object = this.objectAC > 0 && this.objectHP > 0 ? { ac: this.objectAC, hp: { value: this.objectHP, max: this.objectHP }, onZero: "destroy" } : undefined;
@@ -150,11 +228,16 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
   }
 
   /** The region's walls made again from its shapes (none left when the behaviour is no longer active) */
-  _redraw(active: boolean): Promise<unknown> {
+  _redraw(active: boolean, onlyIfChanged = false): Promise<unknown> {
     const region = (this as unknown as { region: Region }).region;
     return queued(region, async () => {
       const scene = region.parent;
       if (!scene) return;
+      // Core's boundary event also follows its own writes (`_shapeConstraints`, recomputed whenever a wall changes, these
+      // walls included): redrawing walls that come out the same would start it again, endlessly
+      const drawn = active && scene.regions.has(region.id!) ? JSON.stringify([this._wallData(), this._sideData()]) : undefined;
+      if (onlyIfChanged && drawn !== undefined && drawn === lastDrawn.get(region.uuid ?? "")) return;
+      if (drawn === undefined) lastDrawn.delete(region.uuid ?? ""); else lastDrawn.set(region.uuid ?? "", drawn);
       const old = barrierWalls(region).map(wall => wall.id!);
       if (old.length) await scene.deleteEmbeddedDocuments("Wall", old);
       const oldSides = barrierSideRegions(region).map(side => side.id!);
@@ -178,7 +261,7 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
 
   static async _onRegionBoundary(this: MidiRegionBarrierBehaviorType): Promise<void> {
     const behavior = (this as unknown as { behavior: { active?: boolean, disabled?: boolean } }).behavior;
-    if (game.user?.isActiveGM && !behavior.disabled) await this._redraw(true);
+    if (game.user?.isActiveGM && !behavior.disabled) await this._redraw(true, true);
   }
 
   static events = {
@@ -193,6 +276,7 @@ export class MidiRegionBarrierBehaviorType extends foundry.data.regionBehaviors.
    */
   static registerHooks() {
     Hooks.on("deleteRegion", (region: RegionDocument.Implementation) => {
+      lastDrawn.delete(region.uuid ?? "");
       if (!game.user?.isActiveGM) return;
       // Queued behind the deactivation the delete also fires, which usually leaves nothing to do
       void queued(region, async () => {

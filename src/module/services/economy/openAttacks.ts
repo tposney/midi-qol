@@ -39,7 +39,7 @@ export function openAttacks(actor: Actor.Implementation): OpenAttack[] {
     open.push({ source: "granted", kind: grant.kind, count: grant.count, filter: grant.filter, ...(grant.spends ? { spends: grant.spends } : {}) });
   const turn = budget(actor, "action");
   const left = Number(turn.counters.attacksLeft ?? 0);
-  if (turn.window && left > 0) open.push({ source: "attackAction", kind: "action", count: left, filter: "weapon" });
+  if (turn.open && left > 0) open.push({ source: "attackAction", kind: "action", count: left, filter: "weapon" });
   return open;
 }
 

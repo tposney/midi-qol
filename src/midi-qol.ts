@@ -48,7 +48,7 @@ import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.
 import { genericActionsApi, registerGenericActionBasics } from "./module/services/genericActions/registry.js";
 import { checkInput, compactRow, CONFIG_PARTS, isOwnSheet, numberInput, registerConfigPart, statusLine, textInput } from "./module/services/genericActions/configSection.js";
 import { ObjectSettings, registerObjectSettings } from "./module/apps/ObjectSettings.js";
-import { _userInitiatedTarget } from "./module/utils.js";
+import { setupCanvasInput, userInitiatedTarget } from "./module/lib/canvasInput.js";
 import { setupTurnModel, turnModelApi } from "./module/services/turnModel/model.js";
 import { hudApi, registerHudSetting, setupHuds } from "./module/services/turnModel/hud.js";
 import { registerTurnHudConfig } from "./module/apps/TurnHudConfig.js";
@@ -170,7 +170,7 @@ import { setupMagicSight, drawnMagicSight } from './module/magicSight.js';
 import { SaferSocket, initGMActionSetup, registerInboxRollMode, setupSocket, socketlibSocket, unTimedExecuteAsGM, timedExecuteAsGM } from './module/GMAction.js';
 import { setupSheetQol } from './module/sheetQOL.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow, targetedDamageBonusContributor } from './module/Workflow.js';
-import { addConcentrationDependent, damageTotals, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, throttledUpdate, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, getTraitMult, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, configLabel, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, pendingCardChanges, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, setupMidiFlagTypes, initCoverConstants, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, setupMarkerChecks, setupCheckVision, toggleStatus, queueActorEffects } from "./module/utils.js";
+import { addConcentrationDependent, damageTotals, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, throttledUpdate, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, getTraitMult, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, configLabel, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, pendingCardChanges, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, setupMidiFlagTypes, initCoverConstants, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, trackPendingDeletes, setupCheckVision, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
 import { highlightTokens } from './module/lib/tokenHighlight.js';
 import { ConfigPanel, openSettingsPanel } from './module/apps/ConfigPanel.js';
@@ -590,7 +590,7 @@ export const midiLoadApi = {
     /** Whether an application is one of a document's own sheets that take midi's additions (configSection.ts) */
     isOwnSheet } },
   /** `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's */
-  targets: { userInitiated: () => _userInitiatedTarget },
+  targets: { userInitiated: userInitiatedTarget },
   hands: handsApi,
   /** Items let go of: `drop` (the itemDrop service), `letGo` (unequipped, out of hand) */
   items: itemDropApi,
@@ -997,6 +997,7 @@ Hooks.once('init', async function () {
   // Register custom sheets (if any)
   initPatching();
   setupClickToAttack();
+  setupCanvasInput();
   registerHands();
   watchThrownWeapons();
   setupMultiattackPlans();
@@ -1237,7 +1238,7 @@ Hooks.once('setup', function () {
   // Do anything after initialization but before ready
   setupModules();
   setupFeatureOverlaps();
-  setupMarkerChecks();
+  trackPendingDeletes();
   setupCheckVision();
   setupSocket();
   fetchParams();
@@ -2522,21 +2523,13 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
     // @ts-expect-error not expecting special
     statusEffects.push({ id: systemConcentrationId, name: i18n("EFFECT.DND5E.StatusConcentrating"), img: "systems/dnd5e/icons/svg/statuses/concentrating.svg", special: "CONCENTRATING" });
   }
-  // Always registered (when not already there), so turning enforcement on needs no reload
+  // The reaction and bonus action markers: the token HUD's entries for the economy ledger (never effects on an actor)
   if (!statusEffects.find(e => e._id === getStaticID("bonusaction"))) {
     statusEffects.push({
       id: "bonusaction",
       _id: getStaticID("bonusaction"),
       name: i18n("midi-qol.bonusActionUsed"),
-      system: {
-        changes: [
-          { key: "flags.midi-qol.actions.bonus", type: "custom", value: "true" },
-          { key: "flags.midi-qol.actions.bonusActionsUsed", type: "add", value: "1", priority: 20 }
-        ]
-      },
-      img: "modules/midi-qol/icons/bonus-action.svg",
-      duration: { expiry: "targetStart" },
-      flags: { dae: { specialDuration: ["combatEnd", "shortRest"] } }
+      img: "modules/midi-qol/icons/bonus-action.svg"
     });
   }
   if (!statusEffects.find(e => e._id === getStaticID("reaction"))) {
@@ -2544,15 +2537,7 @@ export function addMidiStatusEffects(statusEffects: typeof CONFIG.statusEffects 
       id: "reaction",
       _id: getStaticID("reaction"),
       name: i18n("midi-qol.reactionUsed"),
-      system: {
-        changes: [
-          { key: "flags.midi-qol.actions.reaction", type: "custom", value: "true" },
-          { key: "flags.midi-qol.actions.reactionsUsed", type: "add", value: "1", priority: 20 }
-        ]
-      },
-      img: "modules/midi-qol/icons/reaction.svg",
-      duration: { expiry: "targetStart" },
-      flags: { dae: { specialDuration: ["combatEnd", "shortRest"] } }
+      img: "modules/midi-qol/icons/reaction.svg"
     });
   }
   // Invisible that ends itself, as the Invisibility spell does; dnd5e's Invisible (set from the HUD) lasts until removed.

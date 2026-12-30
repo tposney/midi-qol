@@ -273,6 +273,7 @@ export function setupTurnModel() {
   for (const hook of ["createItem", "updateItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect"] as const)
     Hooks.on(hook, (doc: object) => invalidate(actorOfDoc(doc as { parent?: unknown })?.uuid));
   Hooks.on("updateToken", (token: TokenDocument.Implementation) => invalidate(token.actor?.uuid));
+  Hooks.on("midi-qol.economyChanged", ({ actor }: { actor: Actor.Implementation }) => invalidate(actor.uuid));
   // The turn, the round, targets and generic actions in reach change every creature's model
   Hooks.on("updateCombat", () => invalidateAll());
   Hooks.on("deleteCombat", () => invalidateAll());

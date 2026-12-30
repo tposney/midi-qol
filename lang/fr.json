@@ -967,8 +967,6 @@
   "midi-qol.ClickToAttack.UserName": "Cliquer pour attaquer",
   "midi-qol.CollapsibleTargets.Hint": "L'affichage des cibles touchées/ratées dans la carte du tchat est repliable",
   "midi-qol.CollapsibleTargets.Name": "Cibles repliables",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "Neutralisé, Mort, Inconscient, Pétrifié, Paralysé et Étourdi mettent fin à la concentration",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "Retirer la concentration quand un état neutralisant est appliqué",
   "midi-qol.ConditionEditor.Cancel": "Annuler",
   "midi-qol.ConditionEditor.Key": "Clé du flag",
   "midi-qol.ConditionEditor.Save": "Enregistrer",

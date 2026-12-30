@@ -110,35 +110,30 @@ export function attacksMade(actor: Actor.Implementation): number {
 
 /*
  * Granted attacks (Flurry of Blows, Two-Weapon Fighting, Nick): `count` attacks on a kind's window, usable by attacks
- * `filter` allows (unarmed, light, weapon, or an item identifier), each spending `spends` (none: already paid). Stored
- * as the window counter `granted.<filter>.<spends|free>`. An attack takes an allowed, affordable grant before charging
+ * `filter` allows (unarmed, light, weapon, or an item identifier), each spending `spends` (none: already paid). Kept
+ * as the window's grants (the ledger's WindowGrant). An attack takes an allowed, affordable grant before charging
  * the action.
  */
 export interface AttackGrant { kind: BudgetKindId, count: number, filter: string, spends?: BudgetKindId }
-const GRANTED = "granted.";
 const OTHER_LIGHT = "lightnot-";
+const sameGrant = (a: { filter: string, spends?: BudgetKindId }, b: { filter: string, spends?: BudgetKindId }) => a.filter === b.filter && (a.spends ?? "") === (b.spends ?? "");
 
 export async function grantAttacks(actor: Actor.Implementation, grant: AttackGrant): Promise<void> {
   if (!(grant.count > 0)) return;
-  const key = `${GRANTED}${grant.filter}.${grant.spends ?? "free"}`;
-  const now = Number(budget(actor, grant.kind).counters[key] ?? 0);
-  await spend(actor, grant.kind, { count: 0, counters: { [key]: now + Math.floor(grant.count) } });
+  const grants = budget(actor, grant.kind).grants;
+  const held = grants.find(g => sameGrant(g, grant));
+  if (held) held.count += Math.floor(grant.count);
+  else grants.push({ filter: grant.filter, count: Math.floor(grant.count), ...(grant.spends ? { spends: grant.spends } : {}) });
+  await spend(actor, grant.kind, { count: 0, grants });
 }
 
 /**
  * The granted attacks open on the actor's windows
  * @param actor the actor whose windows are read
  */
-export function grantedAttacks(actor: Actor.Implementation): (AttackGrant & { key: string })[] {
-  const out: (AttackGrant & { key: string })[] = [];
-  for (const { id: kind } of budgetKinds()) {
-    for (const [key, value] of Object.entries(budget(actor, kind).counters)) {
-      if (!key.startsWith(GRANTED) || !(Number(value) > 0)) continue;
-      const [filter, spends] = key.slice(GRANTED.length).split(".");
-      out.push({ kind, key, count: Number(value), filter, ...(spends && spends !== "free" ? { spends: spends as BudgetKindId } : {}) });
-    }
-  }
-  return out;
+export function grantedAttacks(actor: Actor.Implementation): AttackGrant[] {
+  return budgetKinds().flatMap(({ id: kind }) => budget(actor, kind).grants.filter(g => g.count > 0)
+    .map(g => ({ kind, count: g.count, filter: g.filter, ...(g.spends ? { spends: g.spends } : {}) })));
 }
 
 /** Whether a grant's filter allows an attack with this item */
@@ -168,7 +163,8 @@ async function useGrantedAttack(actor: Actor.Implementation, item: Item.Implemen
   const free = (g: AttackGrant) => g.filter.startsWith(OTHER_LIGHT) && hasNick(item);
   const grant = grantedAttacks(actor).find(g => grantAllows(g.filter, item) && (!g.spends || free(g) || !budget(actor, g.spends).exhausted));
   if (!grant) return false;
-  await spend(actor, grant.kind, { count: 0, counters: { [grant.key]: grant.count - 1 } });
+  const grants = budget(actor, grant.kind).grants.map(g => sameGrant(g, grant) ? { ...g, count: g.count - 1 } : g).filter(g => g.count > 0);
+  await spend(actor, grant.kind, { count: 0, grants });
   if (grant.spends && !free(grant)) await spend(actor, grant.spends);
   return true;
 }
@@ -210,7 +206,7 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
   // Every weapon attack of the turn is counted, whatever pays for it (the window's `attacks`)
   const countAttack = async () => {
     const turn = budget(actor, "action");
-    if (weaponAttack && turn.window) await spend(actor, "action", { count: 0, counters: { attacks: Number(turn.counters.attacks ?? 0) + 1 } });
+    if (weaponAttack && turn.open) await spend(actor, "action", { count: 0, counters: { attacks: Number(turn.counters.attacks ?? 0) + 1 } });
   };
   const leveledSpell = workflow.inCombat && workflow.isTurn && Number(tagValue(workflow, "use.spellSlot") ?? 0) > 0;
   if (due.action && weaponAttack && await useGrantedAttack(actor, workflow.item as Item.Implementation | undefined)) {
@@ -221,7 +217,7 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
   if (due.action) {
     const turn = budget(actor, "action");
     const attacksLeft = Number(turn.counters.attacksLeft ?? 0);
-    if (weaponAttack && turn.window && attacksLeft > 0) {
+    if (weaponAttack && turn.open && attacksLeft > 0) {
       await spend(actor, "action", { count: 0, counters: { attacksLeft: attacksLeft - 1, ...(leveledSpell ? { leveledSpell: true } : {}) } });
       await grantLightExtraAttack(actor, workflow.item as Item.Implementation | undefined);
     } else if (!turn.exhausted) {
@@ -238,14 +234,14 @@ export async function chargeUse(workflow: Workflow): Promise<UseCost> {
 export async function spendAttack(actor: Actor.Implementation): Promise<void> {
   const turn = budget(actor, "action");
   const attacksLeft = Number(turn.counters.attacksLeft ?? 0);
-  if (turn.window && attacksLeft > 0) await spend(actor, "action", { count: 0, counters: { attacksLeft: attacksLeft - 1 } });
+  if (turn.open && attacksLeft > 0) await spend(actor, "action", { count: 0, counters: { attacksLeft: attacksLeft - 1 } });
   else if (!turn.exhausted) await spend(actor, "action", { counters: { attacksLeft: Math.max(0, attacksMax(actor) - 1) } });
 }
 
 /** Whether the actor has an attack left this turn (one left on the turn window, or its action) */
 export function canAttack(actor: Actor.Implementation): boolean {
   const turn = budget(actor, "action");
-  return (!!turn.window && Number(turn.counters.attacksLeft ?? 0) > 0) || (!turn.exhausted && attacksMax(actor) > 0);
+  return (turn.open && Number(turn.counters.attacksLeft ?? 0) > 0) || (!turn.exhausted && attacksMax(actor) > 0);
 }
 
 export const costContributorsApi = { register: registerCostContributor, entries: () => contributors.entries().map(entry => entry.id) };

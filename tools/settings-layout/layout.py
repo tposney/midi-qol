@@ -7,7 +7,7 @@ either by hand: change this file or its data and run it).
 - `layout` below: the Table settings tabs' sections, in order: (tab, section id, label key, rows, options). A row is a
   config setting's key, {"setting": "<game setting key>"}, {"part": "<rows/<part>.hbs>"}, or {"open": "<a window of
   apps/ConfigPanel.ts SETTINGS_OPENERS>"}; options: pairs (settings
-  drawn side by side), shownWhen / when / unless (reveals).
+  drawn side by side), shownWhen / when / unless (reveals; a shownWhen name with "!" in front: shown while that one is off).
 - table.json: each config setting's control (label, hint, control, choices, choiceHints, hintItems, step/min/max ...): a setting is added or
   changed here, never in settingsTable.ts (test/settingsRegistry.test.ts fails when the two differ).
 - rows.json: the settings' rows as they were in the old tab templates (labels and hints the table falls back to).
@@ -28,7 +28,7 @@ layout=[
  ("playersSee","gmRolls","midi-qol.GMRollHiding",["gmAttackDisplay","gmDamageDisplay","addFakeDice","gmAttackDamageCards"],{}),
  ("playersSee","attacks","midi-qol.Hits",[{"part":"dnd5eAttackRollVisibility"},"hitResults","showReactionAttackRoll"],{"note":"midi-qol.PlayersSee.Stricter"}),
  ("playersSee","saves","midi-qol.Saves",[{"part":"dnd5eChallengeVisibility"},"saveResults"],{"note":"midi-qol.PlayersSee.Stricter"}),
- ("playersSee","damage","midi-qol.Damage",["playerDamageCard",{"key":"playerDamageButtons","shownWhen":"playerDamageCard"},{"key":"playerCardDamageDifferent","shownWhen":"playerDamageCard"},{"part":"dnd5eBloodied"}],{}),
+ ("playersSee","damage","midi-qol.Damage",["playerDamageCard",{"key":"playerDamageButtons","shownWhen":"playerDamageCard"},{"key":"playerCardDamageDifferent","shownWhen":"playerDamageCard"}],{}),
  ("playersSee","names",L+"names",["hideNPCNames","useTokenNames","showItemDetails",{"part":"dnd5eConcealItemDescriptions"}],{}),
  ("playersSee","hidden",L+"blind",["rollChecksBlind","rollSavesBlind","rollSkillsBlind","blindRollDisplay",{"setting":"ForceHideRoll"},{"setting":"showGM"},"playerWaitShowPlayers"],{}),
  ("playersSee","exceptions","midi-qol.PlayersSee.Section.exceptions",["friendlyAsPlayers",{"open":"playerView"}],{}),
@@ -50,13 +50,13 @@ layout=[
  ("rules","saves","midi-qol.Config.Step.saves",[O+"criticalSaves","enforceDeathSaves"],{}),
  ("rules","damage","midi-qol.Config.Step.damage",[O+"challengeModeArmor",O+"maxDRValue"],{}),
  ("rules","vitality",L+"vitality",[O+"vitalityItem",{"key":O+"vitalityDeadCondition","shownWhen":O+"vitalityItem"},{"key":O+"vitalityDeathRequires","shownWhen":O+"vitalityItem"}],{}),
- ("rules","wounded",L+"wounded",["addWounded",{"part":"deadConditions"}],{}),
+ ("rules","wounded",L+"wounded",["addWounded",{"part":"dnd5eBloodied"},{"part":"deadConditions"},{"part":"dnd5eAutoApplyDowned"}],{}),
  ("rules","use","midi-qol.Config.Step.use",[O+"incapacitated",O+"raging",O+"conditionRules","checkTwoHanded",{"setting":"DispelEndsWholeSpell"},{"setting":"playerControlsInvisibleTokens"}],{}),
  ("rules","declared","midi-qol.Services.DeclaredRules",[{"part":"declaredRules"}],{"when":"hasDeclaredRules"}),
  ("combat","economy",L+"economy",["enforceActions","enforceBonusActions","enforceReactions"],{}),
  ("combat","reactions","midi-qol.Reactions",["doReactions","gmDoReactions",{"key":"reactionTimeout","shownWhen":"doReactions,gmDoReactions"},{"key":"showReactionChatMessage","shownWhen":"doReactions,gmDoReactions"},{"key":"ignoreSpellReactionRestriction","shownWhen":"doReactions,gmDoReactions"}],{"note":"midi-qol.DoReactions.Hint"}),
  ("combat","concentrationOff",None,[],{"when":"concentrationDisabled","note":"midi-qol.dnd5eConcentrationTrackingDisabled"}),
- ("combat","concentration","midi-qol.Config.Tabs.concentration",["doConcentrationCheck","removeConcentration","concentrationIncapacitatedConditionCheck","singleConcentrationRoll","tempHPDamageConcentrationCheck","removeConcentrationEffects"],{"unless":"concentrationDisabled"}),
+ ("combat","concentration","midi-qol.Config.Tabs.concentration",[{"part":"dnd5eDisableConcentration"}]+[{"key":k,"shownWhen":"!dnd5eDisableConcentration"} for k in ["doConcentrationCheck", "removeConcentration", "singleConcentrationRoll", "tempHPDamageConcentrationCheck", "removeConcentrationEffects"]],{}),
  ("combat","multiattack","midi-qol.Config.Box.multiattack",["multiattack",{"key":"multiattackRunSheet","shownWhen":"multiattack"}],{}),
  ("combat","legendary","midi-qol.Config.Box.legendary",["legendaryActions","lairActions","legendaryResistance"],{}),
  ("combat","turns",L+"turns",[O+"autoRerollInitiative"],{}),

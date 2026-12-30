@@ -674,8 +674,6 @@
   "never": "Mai"
 },
 "midi-qol.MidiSettings": "Impostazioni Midi",
-"midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "Rimuovi Concentrazione quando è applicato lo status di incapacitato",
-"midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "Incapacitato, Morto, Incosciente, Pietrificato, Paralizzato and Stordito rimuovono Concentrazione",
 "midi-qol.AutoCompleteWorkflow.Name": "Completamento automatico del flusso di lavoro se necessario",
 "midi-qol.AutoCompleteWorkflow.Hint": "I flussi di lavoro verranno contrassegnati come completati se eseguiti prima del completamento, non verranno eseguiti ulteriori roll.",
 "midi-qol.emanationNoTemplate": "Emanazione/Raggio - Nessun Template",

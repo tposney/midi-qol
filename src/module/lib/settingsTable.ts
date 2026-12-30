@@ -40,7 +40,6 @@ export interface MidiSettingEntry {
 
 // GENERATED below this line by tools/settings-layout/layout.py (from its table.json): change that and run it
 export const MIDI_SETTINGS: Record<string, MidiSettingEntry> = {
-  "concentrationIncapacitatedConditionCheck": { group: "combat", was: "concentration", label: "midi-qol.ConcentrationIncapacitatedConditionCheck.Name", hint: "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint", control: "checkbox" },
   "doConcentrationCheck": { group: "combat", was: "concentration", label: "midi-qol.DoConcentrationCheck.Name", hint: "midi-qol.DoConcentrationCheck.Hint", control: "select", choices: "DoConcentrationCheckOptions" },
   "removeConcentration": { group: "combat", was: "concentration", label: "midi-qol.RemoveConcentration.Name", control: "checkbox" },
   "removeConcentrationEffects": { group: "combat", was: "concentration", label: "midi-qol.RemoveConcentrationEffects.Name", hint: "midi-qol.RemoveConcentrationEffects.Hint", control: "select", choices: "RemoveConcentrationEffectsOptions" },

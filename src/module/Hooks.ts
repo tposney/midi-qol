@@ -17,7 +17,8 @@ import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollU
 import { preferredActiveGM, processUndoDamageCard, unTimedExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
-import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, removeReactionUsed, removeBonusActionUsed, expireRollEffect, removeActionUsed, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, onUserManualTarget, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses, wholeHP } from "./utils.js";
+import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, expireRollEffect, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses, wholeHP } from "./utils.js";
+import { noteRest } from "./services/economy/ledger.js";
 import { runConcentrationCheck } from "./lib/creaturePoints.js";
 import { releaseForcedNormalKeys } from "./lib/rollKeys.js";
 import { computeAdvantageFlagsSync } from "./lib/RollModifierTracker.js";
@@ -48,7 +49,6 @@ export let readyHooks = async () => {
   });
 
   Hooks.on("targetToken", foundry.utils.debounce(checkFlanking, 150));
-  Hooks.on("targetToken", (user, token, targeted) => onUserManualTarget(user));
 
   const debouncedFlankingHighlight = foundry.utils.debounce(updateFlankingHighlight, 150);
   Hooks.on("controlToken", debouncedFlankingHighlight);
@@ -283,6 +283,10 @@ export let readyHooks = async () => {
     for (const token of scene.tokens) if (tokenHasDependents(token)) repointCopiedDependents(token.actor);
   });
 
+  // A rest gives the action, Bonus Action and Reaction back, whatever their reset flags say: in dnd5e's own rest update
+  Hooks.on("dnd5e.preRestCompleted", (actor, result) => {
+    if (actor && result?.updateData) noteRest(actor, result.updateData);
+  });
   Hooks.on("dnd5e.restCompleted", restManager);
   Hooks.on("dnd5e.preActivityConsumption", preActivityConsumptionHook);
   Hooks.on("dnd5e.activityConsumption", activityConsumptionHook);
@@ -294,10 +298,7 @@ export async function restManager(actor: Actor.Implementation, result: { longRes
     return;
   const specialDuration = (effect): string[] | undefined => { return foundry.utils.getProperty(effect, "flags.dae.specialDuration") as string[] };
   const effectsToExpire = (actorRef) => {
-    // the reaction/bonus action markers are removed below, through the actor's effect queue
-    const markers = [getStaticID("reaction"), getStaticID("bonusaction")];
-    const effects = actorRef.appliedEffects.filter(effect => !markers.includes(effect.id));
-    const validEffects = effects.filter(effect => (specialDuration(effect) ?? []).length > 0);
+    const validEffects = actorRef.appliedEffects.filter(effect => (specialDuration(effect) ?? []).length > 0);
     return {
       newDay: validEffects.filter(ef => result.newDay && specialDuration(ef)?.includes(`newDay`)),
       longRest: validEffects.filter(ef => result.longRest && specialDuration(ef)?.includes(`longRest`) && !specialDuration(ef)?.includes(`newDay`)),
@@ -309,10 +310,6 @@ export async function restManager(actor: Actor.Implementation, result: { longRes
   if (result.longRest && myExpiredEffects.shortRest.length) await expireEffects(actor, myExpiredEffects.shortRest, { "expiry-reason": "midi-qol:shortRest" });
   if (!result.longRest && myExpiredEffects.shortRest.length) await expireEffects(actor, myExpiredEffects.shortRest, { "expiry-reason": "midi-qol:shortRest" });
   if (result.newDay && myExpiredEffects.newDay.length) await expireEffects(actor, myExpiredEffects.newDay, { "expiry-reason": "midi-qol:newDay" });
-  // A rest gives the action, Bonus Action and Reaction back, whatever their reset flags say
-  await removeReactionUsed(actor, true);
-  await removeActionUsed(actor, true);
-  await removeBonusActionUsed(actor, true);
 }
 
 /**

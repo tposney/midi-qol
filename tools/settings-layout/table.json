@@ -1,10 +1,4 @@
 {
- "concentrationIncapacitatedConditionCheck": {
-  "group": "concentration",
-  "label": "midi-qol.ConcentrationIncapacitatedConditionCheck.Name",
-  "hint": "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint",
-  "control": "checkbox"
- },
  "doConcentrationCheck": {
   "group": "concentration",
   "label": "midi-qol.DoConcentrationCheck.Name",

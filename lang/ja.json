@@ -679,8 +679,6 @@
     "never": "なし"
   },
   "midi-qol.MidiSettings": "Midiの設定準拠",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "無力状態は集中を解除する",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "無力/死亡/気絶/石化/麻痺/朦朧の各状態は集中を解除します。",
   "midi-qol.AutoCompleteWorkflow.Name": "必要に応じてワークフローを自動完了する",
   "midi-qol.AutoCompleteWorkflow.Hint": "先行するワークフローの完了前にロールが行われたとき、先の処理を完了扱いにします。余分なロールは実行されません。",
   "midi-qol.SavesBeforeDamage.Name": "ダメージ前にセーヴをロール（実験的）",

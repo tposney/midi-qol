@@ -673,8 +673,6 @@
     "never": "Nikdy"
 },
   "midi-qol.MidiSettings": "Nastavení Midi",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "Má být po aplikaci stavu ´zneschopněný´ soustředění odstraněno?",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "Zneschopnění, smrt, bezvědomí, zkamenění, paralýza a omráčení odstraní soustředění.",
   "midi-qol.AutoCompleteWorkflow.Name": "Má být pracovní proces dokončen automaticky, pokud je to nutné?",
   "midi-qol.AutoCompleteWorkflow.Hint": "Pracovní procesy budou označeny jako dokončené, pokud se hodilo před jejich dokončením, žádné další hody nebudou provedeny.",
   "midi-qol.emanationNoTemplate": "Vyzařování/poloměr - Žádná šablona",

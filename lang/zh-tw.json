@@ -803,8 +803,6 @@
         "never": "從不"
     },
     "midi-qol.MidiSettings": "Midi 設定",
-    "midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "套用失能狀態(Condition)時移除專注",
-    "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "失能、死亡、昏迷、石化、麻痺與震懾會移除專注。",
     "midi-qol.AutoCompleteWorkflow.Name": "必要時自動完成工作流(Workflow)",
     "midi-qol.AutoCompleteWorkflow.Hint": "若在完成前再次擲骰，前次將標記為完成而不進行額外擲骰。",
     "midi-qol.SavesBeforeDamage.Name": "傷害前先擲豁免（實驗性）",

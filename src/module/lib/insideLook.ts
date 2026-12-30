@@ -27,19 +27,19 @@ function isVisibleWrapper(this: TokenObject, wrapped: () => boolean): boolean {
   return !carrierOf(this);
 }
 
-function sizeWrapper(this: TokenObject, wrapped: () => void): void {
-  wrapped();
-  if (!ghostOn() || !carrierOf(this)) return;
-  this.mesh?.scale.set(this.mesh.scale.x * GHOST_SCALE, this.mesh.scale.y * GHOST_SCALE);
-}
-
-function alphaWrapper(this: TokenObject, wrapped: () => void): void {
-  wrapped();
-  const carrier = ghostOn() ? carrierOf(this) : undefined;
-  if (!carrier || !this.mesh) return;
-  this.mesh.alpha *= GHOST_ALPHA;
-  // Drawn over the creature it is in (under it, a larger creature's art would hide it)
-  this.mesh.sort = (carrier.sort ?? 0) + 1;
+/**
+ * After core's refresh (the refreshToken hook, in the same call): shrunk once when core resized the mesh, faded once
+ * when it set the mesh's alpha, however many of its refreshes ran in the pass
+ */
+function ghostLook(token: TokenObject, flags: Record<string, boolean>): void {
+  const carrier = ghostOn() && token.mesh ? carrierOf(token) : undefined;
+  if (!carrier || !token.mesh) return;
+  if (flags.refreshSize || flags.refreshMesh) token.mesh.scale.set(token.mesh.scale.x * GHOST_SCALE, token.mesh.scale.y * GHOST_SCALE);
+  if (flags.refreshState || flags.refreshMesh) {
+    token.mesh.alpha *= GHOST_ALPHA;
+    // Drawn over the creature it is in (under it, a larger creature's art would hide it)
+    token.mesh.sort = (carrier.sort ?? 0) + 1;
+  }
 }
 
 /** Redraw a token (its visibility, size and alpha) after it goes in or comes out */
@@ -62,10 +62,8 @@ export function registerInsideLookSetting() {
   });
 }
 
-/** The wrappers patching.ts registers (libWrapper, WRAPPER): token method → wrapper */
-export const INSIDE_LOOK_WRAPPERS: [string, (this: TokenObject, wrapped: () => never) => unknown][] = [
-  ["foundry.canvas.placeables.Token.prototype.isVisible", isVisibleWrapper],
-  ["foundry.canvas.placeables.Token.prototype._refreshMeshSizeAndScale", sizeWrapper],
-  ["foundry.canvas.placeables.Token.prototype._refreshState", alphaWrapper],
-  ["foundry.canvas.placeables.Token.prototype._refreshMesh", alphaWrapper]
-];
+/** How a token inside another is drawn: its visibility (libWrapper, the public isVisible) and its ghost look */
+export function setupInsideLook() {
+  globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype.isVisible", isVisibleWrapper, "WRAPPER");
+  Hooks.on("refreshToken", ghostLook);
+}

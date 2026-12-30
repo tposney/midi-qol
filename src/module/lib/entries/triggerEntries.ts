@@ -58,7 +58,8 @@ export async function useActivityAction(run: ActionRun): Promise<ActionResult> {
   else if (spec.to === "area") spec.targetUuids = uuids(eventArea(run)?.tokens ?? []);
   else if (!TRIGGER_TO.has(spec.to) && !(spec.to === "self" && (holderOf(run)) === workflow.actor)) spec.targetUuids = uuids(tokensFor(spec.to, run, "self", target));
   if (spec.to === "near" && target?.uuid) spec.anchor = target.uuid;
-  if (run.eventId === "use.completed") return useResult(await workflow.triggerActivity(spec));
+  // A reaction offer's use is made now, before the use it answers goes on (as one from the reaction prompt)
+  if (run.found.entry.offer === "reaction" || run.eventId === "use.completed") return useResult(await workflow.triggerActivity(spec));
   const list = queued.get(workflow) ?? [];
   list.push({ spec, run });
   queued.set(workflow, list);

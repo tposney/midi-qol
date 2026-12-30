@@ -2266,8 +2266,6 @@
     "never": "Never"
   },
   "midi-qol.MidiSettings": "Midi Settings",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Name": "Remove concentration when incapacitated status applied",
-  "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint": "Incapacitated, Dead,  Unconscious, Petrified, Paralysed and Stunned remove concentration",
   "midi-qol.AutoCompleteWorkflow.Name": "Autocomplete workflow if required",
   "midi-qol.AutoCompleteWorkflow.Hint": "Workflows will be marked as complete if rolled before completion, no extra rolls will be performed",
   "midi-qol.SavesBeforeDamage.Name": "Roll saves before damage (Experimental)",

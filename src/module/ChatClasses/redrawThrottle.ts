@@ -8,10 +8,13 @@ import { MODULE_ID } from "../../midi-qol.js";
  * popout is its own), and awaiting `updateMessage` still waits for the redraw.
  */
 
-const REDRAW_MS = 500;
+const REDRAW_MS = 250;
 
-interface Pending { last: number, timer?: ReturnType<typeof setTimeout>, waiting: (() => void)[], notify: boolean }
+interface Pending { last: number, timer?: ReturnType<typeof setTimeout>, waiting: (() => void)[], notify: boolean, flush?: () => Promise<void> }
 const pending = new WeakMap<object, Map<string, Pending>>();
+
+/** A card's held redraw made now (nothing until the throttle is installed) */
+export let redrawNow: (id: string) => void = () => undefined;
 
 type UpdateMessage = (message: ChatMessage.Implementation, options?: { notify?: boolean }) => Promise<unknown>;
 
@@ -32,7 +35,8 @@ export function throttleCardRedraws(isCard: (message: ChatMessage.Implementation
       state.notify ||= !!options.notify;
       return new Promise<void>(resolve => {
         state.waiting.push(resolve);
-        state.timer ??= setTimeout(async () => {
+        state.timer ??= setTimeout(state.flush = async () => {
+          clearTimeout(state.timer);
           const { waiting, notify } = state;
           Object.assign(state, { timer: undefined, waiting: [], notify: false, last: performance.now() });
           const latest = game.messages?.get(id);
@@ -41,6 +45,8 @@ export function throttleCardRedraws(isCard: (message: ChatMessage.Implementation
         }, Math.max(0, state.last + REDRAW_MS - now));
       });
     }, "MIXED");
+  // A card's held redraw made now, in each chat log (a person is about to look at it)
+  redrawNow = id => { for (const log of [ui.chat, ui.chat?.popout]) if (log && pending.get(log)?.get(id)?.timer) void pending.get(log)!.get(id)!.flush?.(); };
   Hooks.on("deleteChatMessage", (message: ChatMessage.Implementation) => {
     for (const log of [ui.chat, ui.chat?.popout]) {
       const state = log ? pending.get(log)?.get(message.id ?? "") : undefined;

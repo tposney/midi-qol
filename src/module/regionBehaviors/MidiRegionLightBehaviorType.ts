@@ -186,18 +186,28 @@ export class MidiRegionLightBehaviorType extends foundry.data.regionBehaviors.Re
 
   /**
    * Confine a region light (or darkness) to its region: the light's polygon gets the region's outline as a boundary
-   * shape. Called once at init.
+   * shape, in a subclass of the light and darkness polygon classes core's configuration names (at setup, so it extends
+   * any a module set at init). Called once at init.
    */
   static registerHooks() {
-    const clip = function (this: any, wrapped: () => any) {
-      const config = wrapped();
-      const regionUuid = this.object?.document?.getFlag?.(MODULE_ID, "regionLight");
-      const outline = regionUuid ? regionOutline(fromUuidSync(regionUuid)) : undefined;
-      if (outline) config.boundaryShapes = [...(config.boundaryShapes ?? []), outline];
-      return config;
-    };
-    globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.sources.PointLightSource.prototype._getPolygonConfiguration", clip, "WRAPPER");
-    globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.sources.PointDarknessSource.prototype._getPolygonConfiguration", clip, "WRAPPER");
+    Hooks.once("setup", () => {
+      // fvtt-types gives the configured backends an abstract constructor type and the class a protected one
+      type Sweep = typeof foundry.canvas.geometry.ClockwiseSweepPolygon;
+      const backends = CONFIG.Canvas.polygonBackends;
+      for (const type of ["light", "darkness"] as const) {
+        const Base = backends[type] as unknown as Sweep;
+        const Clipped = class extends Base {
+          override initialize(origin: Canvas.PossiblyElevatedPoint, config: foundry.canvas.geometry.ClockwiseSweepPolygon.Config) {
+            const source = config.source as { object?: { document?: { getFlag?(scope: string, key: string): unknown } } } | undefined;
+            const regionUuid = source?.object?.document?.getFlag?.(MODULE_ID, "regionLight") as string | undefined;
+            const outline = regionUuid ? regionOutline(fromUuidSync(regionUuid)) : undefined;
+            if (outline) config.boundaryShapes = [...(config.boundaryShapes ?? []), outline];
+            super.initialize(origin, config);
+          }
+        };
+        backends[type] = Clipped as unknown as typeof backends[typeof type];
+      }
+    });
     // a reshaped or moved region re-clips its light on every client
     Hooks.on("updateRegion", (region: RegionDocument.Implementation, changes: any) => {
       if (!("shapes" in changes) && !("_shapeConstraints" in changes) && !("elevation" in changes)) return;

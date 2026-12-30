@@ -1,5 +1,6 @@
 import { tokenFor } from "./lib/tokenResolver.js";
 
+import { ledgerSnapshot, restoreLedger, type LedgerSnapshot } from "./services/economy/ledger.js";
 import { queryUser } from "./lib/midiQueries.js";
 import { debugEnabled, error, log, warn, busyWait, MODULE_ID } from "../midi-qol.js";
 import { unTimedExecuteAsGM } from "./GMAction.js";
@@ -41,7 +42,7 @@ export function _queueUndoDataDirect(undoDataDef: UndoDataDirect) {
   const undoData: UndoData = {
     id: undoDataDef.id ?? foundry.utils.randomID(),
     actorUuid: undoDataDef.actorUuid,
-    actorEntry: { actorUuid: undoDataDef.actorUuid, tokenUuid: undoDataDef.tokendocUuid, actorData: snapshotActor(actor), tokenData: snapshotToken(tokenDoc) },
+    actorEntry: { actorUuid: undoDataDef.actorUuid, tokenUuid: undoDataDef.tokendocUuid, actorData: snapshotActor(actor), tokenData: snapshotToken(tokenDoc), ledger: ledgerSnapshot(actor) },
     chatCardUuids: undoDataDef.chatCardUuids ?? [],
     itemCardUuid: undoDataDef.itemCardUuid,
     actorName: actor.name,
@@ -127,7 +128,7 @@ export function createTargetData(tokenUuid: string | null) {
     error("undo | createTargetData could not fetch token document for ", tokenUuid);
     return undefined;
   }
-  const targetData = { tokenUuid, actorUuid: tokenDoc.actor?.uuid ?? "", actorData: snapshotActor(tokenDoc.actor), tokenData: snapshotToken(tokenDoc) };
+  const targetData = { tokenUuid, actorUuid: tokenDoc.actor?.uuid ?? "", actorData: snapshotActor(tokenDoc.actor), tokenData: snapshotToken(tokenDoc), ledger: ledgerSnapshot(tokenDoc.actor) };
   return targetData;
 }
 
@@ -138,7 +139,7 @@ export function startUndoWorkflow(undoData: UndoData): boolean {
   if (actor instanceof TokenDocument) actor = actor.actor;
   const actorData = snapshotActor(actor);
   const tokenData = snapshotToken(actor?.isToken ? actor.token : fromUuidSync(undoData.tokendocUuid ?? "") as TokenDocument.Implementation | undefined);
-  undoData.actorEntry = { actorUuid: undoData.actorUuid, tokenUuid: undoData.tokendocUuid, actorData, tokenData };
+  undoData.actorEntry = { actorUuid: undoData.actorUuid, tokenUuid: undoData.tokendocUuid, actorData, tokenData, ledger: ledgerSnapshot(actor) };
   undoData.allTargets = new Collection(); // every token referenced by the workflow
   const concentrationEffect = getConcentrationEffect(actor, undoData.itemUuid);
   if (concentrationEffect) {
@@ -406,7 +407,7 @@ async function daeSettled() {
   await globalThis.DAE?.actionQueue?.add(() => {});
 }
 
-async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData }: { tokenUuid?: string; actorUuid?: string; actorData?: Actor.Source, tokenData?: TokenDocument.Source}) {
+async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData, ledger }: { tokenUuid?: string; actorUuid?: string; actorData?: Actor.Source, tokenData?: TokenDocument.Source, ledger?: LedgerSnapshot }) {
   let actor = fromUuidSync(actorUuid ?? "") as Actor.Implementation | TokenDocument.Implementation | undefined | null;
   if (actor instanceof TokenDocument) actor = actor.actor;
   const tokenDoc = actor?.isToken ? actor.token : fromUuidSync(tokenUuid ?? "") as TokenDocument.Implementation | undefined;
@@ -468,6 +469,8 @@ async function undoSingleTokenActor({ tokenUuid, actorUuid, actorData, tokenData
     // @ts-expect-error extra option silliness
     await actor.update(actorChanges, { noConcentrationCheck: true })
   }
+  // The action, bonus action and reaction as they were (the ledger's windows are on the combatants)
+  await restoreLedger(ledger);
   if (tokenDoc) {
     // Without the actor delta on either side: the snapshot has none, and the actor restore above covers it. Changes are
     // flattened, so deleting `delta` from them afterwards would not remove its keys.

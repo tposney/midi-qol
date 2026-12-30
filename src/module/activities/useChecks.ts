@@ -237,7 +237,8 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
   // needsBonusActionCheck() is deliberately not in the condition: it is false for "displayOnly", so the used-bonus-
   // action marker would never be applied (setBonusActionUsed admits "displayOnly"). Only the prompt depends on it.
   if (consume.bonusAction !== false && options.checkBonusAction && activity.actor?.inCombat) {
-    workflow.itemUsesBonusAction = ["bonus"].includes(activity.effectiveActivationType ?? "");
+    // A use that is the creature's reaction costs only the reaction
+    workflow.itemUsesBonusAction = !workflow.itemUsesReaction && ["bonus"].includes(activity.effectiveActivationType ?? "");
     const [bonusUsed] = workflow.itemUsesBonusAction ? await issues(activity, { workflow, only: ["bonusActionUsed"] }) : [];
     const bonusPolicy = bonusUsed ? issuePolicy(bonusUsed, activity.actor) : "off";
     if (bonusUsed && bonusPolicy === "enforce") {

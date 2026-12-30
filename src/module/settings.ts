@@ -240,7 +240,6 @@ export class ConfigSettings {
   singleConcentrationRoll: boolean = true;
   singleDamageCalculation: boolean = true;
   tempHPDamageConcentrationCheck: boolean = true;
-  concentrationIncapacitatedConditionCheck: boolean = true;
   useCustomSounds: boolean = true;
   usePlayerPortrait: boolean = false;
   useTokenNames: boolean = false;
@@ -1021,7 +1020,6 @@ export let fetchParams = () => {
   targetConfirmation = game.settings.get("midi-qol", "TargetConfirmation");
   if (configSettings.griddedGridless === undefined) configSettings.griddedGridless = false;
   if (configSettings.gridlessFudge === undefined) configSettings.gridlessFudge = 0;
-  if (configSettings.concentrationIncapacitatedConditionCheck === undefined) configSettings.concentrationIncapacitatedConditionCheck = false;
   if (configSettings.activationAutomation === undefined) configSettings.activationAutomation = "chat";
   if (targetConfirmation === undefined || typeof targetConfirmation === "string" || targetConfirmation instanceof String) targetConfirmation = {
     enabled: false,

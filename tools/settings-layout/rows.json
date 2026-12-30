@@ -585,13 +585,6 @@
    "control": "checkbox",
    "dtype": "Boolean"
   },
-  "concentrationIncapacitatedConditionCheck": {
-   "tab": "concentration",
-   "label": "midi-qol.ConcentrationIncapacitatedConditionCheck.Name",
-   "hint": "midi-qol.ConcentrationIncapacitatedConditionCheck.Hint",
-   "control": "checkbox",
-   "dtype": "Boolean"
-  },
   "singleConcentrationRoll": {
    "tab": "concentration",
    "label": "midi-qol.SingleConcentrationRoll.Name",

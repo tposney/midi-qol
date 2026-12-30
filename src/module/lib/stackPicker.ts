@@ -6,8 +6,8 @@ import { insideWhom } from "../services/genericActions/carried.js";
  * first, then top to bottom. Client setting stackPicker.
  *  - Selecting (a left click): the tokens there the user can select. Two or more: their portraits beside the cursor
  *    (click: select, Shift: add; right-click: target; double-click: its sheet). One: that one is selected, so a
- *    player's creature under a swallower they can't control is theirs with one click (core gives that click to the
- *    token layer, not a token: the layer's click is wrapped too).
+ *    player's creature under a swallower they can't control is theirs with one click (lib/canvasInput.ts reads the
+ *    press after the canvas has handled it).
  *  - Targeting (the target tool's click, a double right-click): every token there the user sees. Two or more: the
  *    portraits (click: target, Shift: add). One: core has targeted it.
  * Only tokens the user sees are listed: a swallowed creature hidden from a player (lib/insideLook.ts) never shows.
@@ -101,24 +101,15 @@ export function showStackPicker(stack: TokenObject[], screen: { x: number, y: nu
   if (box.bottom > window.innerHeight) picker.style.top = `${Math.max(0, window.innerHeight - box.height - 4)}px`;
 }
 
-type ClickEvent = { clientX?: number, clientY?: number, shiftKey?: boolean, getLocalPosition?(target: unknown): { x: number, y: number } };
-
-/** After a click that selects or targets: the picker on a stack; selecting, the one token there the user can select */
-export function stackPickerAfterClick(event: ClickEvent, mode: Mode = game.activeTool === "target" ? "target" : "select") {
-  if (!pickerOn() || !canvas?.tokens || !event.getLocalPosition) return;
-  const stack = tokenStack(event.getLocalPosition(canvas.tokens), mode);
+/** After a press that selects or targets, at a canvas point: the picker on a stack; selecting, the one token there the user can select */
+export function stackPickerAt(point: { x: number, y: number }, client: { x: number, y: number }, shiftKey: boolean, mode: Mode = game.activeTool === "target" ? "target" : "select") {
+  if (!pickerOn() || !canvas?.tokens) return;
+  const stack = tokenStack(point, mode);
   if (stack.length === 1) {
-    if (mode === "select" && !stack[0].controlled) stack[0].control({ releaseOthers: !event.shiftKey });
+    if (mode === "select" && !stack[0].controlled) stack[0].control({ releaseOthers: !shiftKey });
     return;
   }
-  showStackPicker(stack, { x: event.clientX ?? 0, y: event.clientY ?? 0 }, mode);
-}
-
-/** The token layer's left click (on no token the user can control): the one there that is theirs, or the picker */
-export function tokenLayerClickWrapper(this: unknown, wrapped: (event: ClickEvent) => unknown, event: ClickEvent) {
-  const result = wrapped(event);
-  if (!canvas?.tokens?._draggedToken && !canvas?.controls?.ruler?.active) stackPickerAfterClick(event);
-  return result;
+  showStackPicker(stack, client, mode);
 }
 
 export function registerStackPicker() {

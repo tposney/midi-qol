@@ -1,4 +1,5 @@
 import { tokenFor } from "./lib/tokenResolver.js";
+import type { LedgerSnapshot } from "./services/economy/ledger.js";
 import { scalingMax } from "./lib/usage.js";
 import type { UseConsume } from "./lib/useConsume.js";
 import { trace } from "./api/trace.js";
@@ -28,6 +29,7 @@ import { assembleSteps, stepAfterInFlow, type AssembledSteps, type StepChange, t
 import { missingSteps, reportAssembly, useStepChanges } from "./steps/api.js";
 import { flowVariant, getFlow } from "./steps/flows.js";
 import { ABORT, runSteps, SUSPEND, type EngineHost, type StepMove } from "./steps/engine.js";
+const SHOWN_STEPS = new Set(["midi-qol.AttackRollComplete", "midi-qol.DamageRollComplete", "midi-qol.SavesComplete"]);
 import { getDistance } from "./services/distance/service.js";
 import { midiFlagOn, rangeActionType, speakerFor, userTargetsKeepingUndrawn, storedMacroMayRun, isFunctionMacroPath, answererFor, pickEffect, configLabel } from "./utils.js";
 import { addCardNote } from "./lib/cardNotes.js";
@@ -2903,6 +2905,8 @@ export class Workflow {
         },
         stepEnded: async (step, after) => {
           if (after === SUSPEND) await this.flushCardWrites();
+          // A result is shown as soon as it is decided
+          else if (step && SHOWN_STEPS.has(step)) void this.flushCardWrites();
           if (after === SUSPEND && debugEnabled > 0) warn(`${this.workflowName} ${nameOf(step)} -> suspended Workflow ${this.id}`);
         },
         pendingNext: step => {
@@ -8167,12 +8171,15 @@ export type UndoData = {
     tokenUuid?: string;
     actorData?: Actor.Source;
     tokenData?: TokenDocument.Source;
+    /** Its action, bonus action and reaction windows (the economy ledger's, on its combatants) */
+    ledger?: LedgerSnapshot;
   };
   allTargets?: Collection<{
     tokenUuid: string;
     actorUuid: string;
     actorData?: Actor.Source;
     tokenData?: TokenDocument.Source;
+    ledger?: LedgerSnapshot;
   }>;
   targets?: {
     tokenUuid: string;

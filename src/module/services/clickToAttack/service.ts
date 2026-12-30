@@ -122,13 +122,12 @@ export async function attackTarget(activity: Activity, target: TokenDocument.Imp
 }
 
 /**
- * A left click on a token (patching.ts's Token._onClickLeft wrapper asks first; libWrapper allows midi one wrapper per
- * method): the primed attack, or Alt+click's default attack. True when the click was taken (the token's own click then
- * doesn't happen).
+ * A left press on a token (lib/canvasInput.ts asks before the canvas sees it): the primed attack, or Alt+click's
+ * default attack. True when the click was taken (the canvas then never sees it).
  */
-export function clickToAttackTakes(token: Token.Implementation, event: { altKey?: boolean, interactionData?: { originalEvent?: { altKey?: boolean } } } & object): boolean {
+export function clickToAttackTakes(token: Token.Implementation, event: { altKey?: boolean }): boolean {
   if (!clickToAttackEnabled()) return false;
-  const alt = event.altKey ?? event.interactionData?.originalEvent?.altKey ?? false;
+  const alt = event.altKey ?? false;
   const controlled = canvas?.tokens?.controlled ?? [];
   let activity: Activity | undefined = primed?.activity;
   const attackMode = primed?.attackMode;

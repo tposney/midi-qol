@@ -5,17 +5,18 @@ import { runReactionSpend, type ReactionSpendPoint } from "../../lib/creaturePoi
 import { intercept } from "../../api/contracts.js";
 import { USE_ORDER } from "../../steps/usePoints.js";
 import { deprecation, RELEASES } from "../../lib/compatLine.js";
-import { asyncHooksCall, asyncHooksCallAll, createEffectWithId, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, isBeingDeleted, isInCombat, queueActorEffects } from "../../utils.js";
+import { asyncHooksCall, asyncHooksCallAll, deleteEffectIfPresent, getBonusActionEffect, getReactionEffect, queueActorEffects } from "../../utils.js";
 
 /*
- * The action economy ledger: a budget kind's spends in a window are counted on one window effect on the actor, the
- * kind's marker (dnd5ereaction000, dnd5ebonusaction), made from its status effect. The window ends when the effect
- * expires, by whatever expiry it has, so resets are effect expiry, never the ledger's. A later spend updates the count
- * in place; the effect's changes put the count in `flags.midi-qol.actions.*`, which the ledger reads.
- * Budgets are actor flags set by effects (`reactionsMax`, `reactionsReset`: eachTurn / rest / never; a rest, and time
- * passing out of combat, end every window whatever its reset). Writes go through
- * the actor's effect queue so spends on one actor never race; the fixed id keeps one window per kind.
- * Modules add kinds with MidiQOL.economy.registerKind (flags `<id>`/`<id>Used`/`<id>Max`/`<id>Reset`).
+ * The action economy ledger: a budget kind's spends in a window are a stamp on the creature's combatant
+ * (`flags.midi-qol.economy.<kind>`: the count, the window's counters, and when the window opened). A stamp is read
+ * against the combat as it stands: it counts until its creature's next turn starts (reset `eachTurn`: for the turn it
+ * was made in; `rest` / `never`: for the combat). Nothing ends a window, so a spend never meets one that is ending and
+ * nothing is waited for; the stamp goes with its combatant. Outside a running combat nothing is tracked.
+ * Budgets are actor flags set by effects (`reactionsMax`, `reactionsReset`). The reaction and bonus action markers
+ * (token icon, token HUD entry) are drawn from the stamp. Writes go through the actor's effect queue so spends on one
+ * actor never race on a client.
+ * Modules add kinds with MidiQOL.economy.registerKind (flags `<id>Max` / `<id>Reset`).
  */
 
 /** midi's own kinds */
@@ -30,8 +31,8 @@ interface BudgetKind {
   img?: string;
   /** The budget when the actor has no `<id>Max` flag */
   defaultMax?: number;
-  /** The window effect's id: a status's (the marker) or its own */
-  windowId: () => string;
+  /** The status whose token icon and HUD entry show a spend of it (the reaction and bonus action markers) */
+  marker?: string;
   flags: { exhausted: string, used: string, max: string, round: string, reset: string };
   /** Tracked for this actor: the enforce setting (all, display only, this actor type); the action always */
   tracked: (actor: Actor.Implementation) => boolean;
@@ -41,19 +42,19 @@ interface BudgetKind {
 const bySetting = (setting: () => string) => (actor: Actor.Implementation) => enforceLevel(setting(), actor) !== "off";
 
 const KINDS: Record<string, BudgetKind> = {
-  // The turn's window (action, attacksLeft, leveledSpell). Not a status: no token icon or HUD toggle
+  // The turn's window (action, attacksLeft, leveledSpell): no token icon or HUD toggle
   action: {
-    id: "action", label: "DND5E.Action", windowId: () => getStaticID("turn"),
+    id: "action", label: "DND5E.Action",
     flags: { exhausted: "action", used: "actionsUsed", max: "actionsMax", round: "actionCombatRound", reset: "actionsReset" },
     tracked: () => true
   },
   reaction: {
-    id: "reaction", label: "DND5E.Reaction", img: "modules/midi-qol/icons/reaction.svg", windowId: () => getStaticID("reaction"),
+    id: "reaction", label: "DND5E.Reaction", img: "modules/midi-qol/icons/reaction.svg", marker: "reaction",
     flags: { exhausted: "reaction", used: "reactionsUsed", max: "reactionsMax", round: "reactionCombatRound", reset: "reactionsReset" },
     tracked: bySetting(() => configSettings.enforceReactions)
   },
   bonus: {
-    id: "bonus", label: "DND5E.BonusAction", img: "modules/midi-qol/icons/bonus-action.svg", windowId: () => getStaticID("bonusaction"),
+    id: "bonus", label: "DND5E.BonusAction", img: "modules/midi-qol/icons/bonus-action.svg", marker: "bonusaction",
     flags: { exhausted: "bonus", used: "bonusActionsUsed", max: "bonusActionsMax", round: "bonusActionCombatRound", reset: "bonusActionsReset" },
     tracked: bySetting(() => configSettings.enforceBonusActions)
   }
@@ -61,7 +62,7 @@ const KINDS: Record<string, BudgetKind> = {
 
 /** What a module gives to add a budget kind */
 export interface BudgetKindDefinition {
-  /** A short id: its window effect's id is made from it, its flags are named after it */
+  /** A short id: its stamp and its flags are named after it */
   id: string;
   label: string;
   img?: string;
@@ -79,7 +80,7 @@ export function registerBudgetKind(definition: BudgetKindDefinition): () => void
   const id = definition.id;
   if (["action", "bonus", "reaction"].includes(id)) throw new Error(`midi-qol | ${id} is a built-in budget kind`);
   KINDS[id] = {
-    id, label: definition.label, img: definition.img, defaultMax: definition.max, windowId: () => getStaticID(id),
+    id, label: definition.label, img: definition.img, defaultMax: definition.max,
     flags: { exhausted: id, used: `${id}Used`, max: `${id}Max`, round: `${id}CombatRound`, reset: `${id}Reset` },
     tracked: definition.tracked ?? (() => true)
   };
@@ -104,10 +105,19 @@ export interface BudgetState {
   max: number;
   /** used >= max */
   exhausted: boolean;
-  /** The window effect, while one is open */
-  window?: ActiveEffect.Implementation;
+  /** A window is open: the kind was spent, or a counter set, and its window hasn't ended */
+  open: boolean;
   /** The window's counters (the turn window's attacksLeft, leveledSpell...) */
   counters: WindowCounters;
+  /** Attacks granted on the window (Flurry of Blows, the Light property's extra attack) */
+  grants: WindowGrant[];
+}
+
+/** `count` attacks granted on a kind's window, usable by attacks `filter` allows, each spending `spends` (none: already paid) */
+export interface WindowGrant {
+  filter: string;
+  spends?: BudgetKindId;
+  count: number;
 }
 
 type ActorRef = Actor.Implementation | TokenDocument.Implementation | null | undefined;
@@ -131,43 +141,10 @@ function actionFlags(actor: Actor.Implementation): Record<string, unknown> {
   return isRecord(flags) ? flags : {};
 }
 
-/** The kind's window as created: the reaction and bonus action markers from their status effects; the turn's own */
-function template(kind: BudgetKindId): ActiveEffect.Implementation | undefined {
-  if (kind === "reaction") return getReactionEffect();
-  if (kind === "bonus") return getBonusActionEffect();
-  const own = KINDS[kind];
-  const data: ActiveEffect.CreateData = {
-    _id: own.windowId(), name: kind === "action" ? i18n("midi-qol.Economy.TurnWindow") : i18n(own.label), img: own.img ?? "icons/svg/clockwork.svg",
-    // showIcon 0: CONST.ACTIVE_EFFECT_SHOW_ICON.NEVER
-    showIcon: 0,
-    duration: { expiry: "targetStart" }, flags: { dae: { specialDuration: ["combatEnd", "shortRest"] } }
-  };
-  return new ActiveEffect.implementation(data);
-}
-
-const CORE_FLAGS = (kind: BudgetKind) => new Set([kind.flags.exhausted, kind.flags.used, kind.flags.round]);
-
-/** The open window's counters, from its changes */
-function windowCounters(window: ActiveEffect.Implementation | undefined, kind: BudgetKind): WindowCounters {
-  const counters: WindowCounters = {};
-  const prefix = `flags.${MODULE_ID}.actions.`;
-  // @ts-expect-error fvtt-types v14 ActiveEffect
-  for (const change of window?.system.changes ?? []) {
-    if (typeof change.key !== "string" || !change.key.startsWith(prefix)) continue;
-    const name = change.key.slice(prefix.length);
-    if (CORE_FLAGS(kind).has(name)) continue;
-    counters[name] = change.value === "true" ? true : change.value === "false" ? false : numberOf(change.value, 0);
-  }
-  return counters;
-}
-
 function numberOf(value: unknown, fallback: number): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
 }
-
-/** The ledger's own writes: a window created or its count changed without it was written directly */
-const LEDGER_WRITE = { midiLedger: true };
 
 /** Is the kind tracked for this actor */
 export function isTracked(ref: ActorRef, kindId: BudgetKindId): boolean {
@@ -175,48 +152,125 @@ export function isTracked(ref: ActorRef, kindId: BudgetKindId): boolean {
   return !!actor && !!KINDS[kindId]?.tracked(actor);
 }
 
-/** The kind whose window `effect` is, if it is one */
-export function windowKind(effect: ActiveEffect.Implementation): BudgetKindId | undefined {
-  return (Object.values(KINDS) as BudgetKind[]).find(kind => kind.windowId() === effect.id)?.id;
+/**
+ * A kind's window: its count, counters and granted attacks, the round and turn it opened in, and whether that was on
+ * or after its creature's own turn that round. (Counter names have no dots: an update would read them as paths.)
+ */
+interface Stamp {
+  used: number;
+  counters: WindowCounters;
+  grants?: WindowGrant[];
+  round: number;
+  turn: number;
+  after: boolean;
+  /** The actor's rests when it opened: a later rest ends it */
+  rests?: number;
+}
+
+function isStamp(value: unknown): value is Stamp {
+  return isRecord(value) && typeof value.used === "number" && typeof value.round === "number" && isRecord(value.counters);
+}
+
+function isStoredActor(actor: Actor.Implementation): actor is Actor.Stored {
+  return actor.id !== null;
+}
+
+/** How many rests the actor has finished in a combat (noteRest) */
+function restsOf(actor: Actor.Implementation | null | undefined): number {
+  return numberOf(foundry.utils.getProperty(actor ?? {}, `flags.${MODULE_ID}.economy.rests`), 0);
 }
 
 /**
- * The window's turn-start expiry has come but core's registry (active GM, a moment after the combat update) hasn't
- * removed it yet: treat it as closed, so a spend opens a new window rather than raising a count about to be deleted.
+ * A rest gives every window back (dnd5e.preRestCompleted): its count goes in dnd5e's own rest update, so the rest a
+ * caller awaits includes it, and nothing is written to a combatant that may be gone by then
  */
-function expiryDue(effect: ActiveEffect.Implementation): boolean {
+export function noteRest(actor: Actor.Implementation, updateData: Record<string, unknown>) {
+  if (!combatantsOf(actor).length) return;
+  updateData[`flags.${MODULE_ID}.economy.rests`] = restsOf(actor) + 1;
+}
+
+/** The actor's combatants in the running combat: none outside one */
+function combatantsOf(actor: Actor.Implementation): Combatant.Implementation[] {
   const combat = game.combat;
-  const expiry = (effect.duration as { expiry?: string | null } | undefined)?.expiry;
-  if (!combat?.started || !expiry || !expiry.endsWith("Start")) return false;
-  const remaining = (effect.duration as { remaining?: number | null }).remaining;
-  if (typeof remaining === "number" && Number.isFinite(remaining) && remaining > 0) return false;
-  if (effect.isExpiryEvent("turnStart", { combat, round: combat.round, turn: combat.turn } as never)) return true;
-  // The bearer's turn started since the window opened, and the combat has already moved on (turns advanced quickly)
-  if (expiry !== "turnStart" && expiry !== "targetStart") return false;
-  const start = (effect as unknown as { start?: { combat?: unknown, round?: number | null, turn?: number | null } | null }).start;
-  const bearer = combat.turns.findIndex(c => c.actor === effect.parent);
-  if (start?.combat !== combat || bearer < 0 || typeof start.round !== "number" || typeof start.turn !== "number") return false;
-  const [round, turn] = bearer > start.turn ? [start.round, bearer] : [start.round + 1, bearer];
-  return combat.round > round || (combat.round === round && (combat.turn ?? 0) >= turn);
+  return combat?.started && isStoredActor(actor) ? combat.getCombatantsByActor(actor) : [];
 }
 
-/** Resolves once the effect is gone (or after `ms`): its expiry, already under way, removes it */
-function goneOrTimeout(actor: Actor.Implementation, id: string, ms: number): Promise<void> {
-  if (!actor.effects.has(id)) return Promise.resolve();
-  return new Promise(resolve => {
-    const done = () => { clearTimeout(timer); Hooks.off("deleteActiveEffect", hook); resolve(); };
-    const hook = Hooks.on("deleteActiveEffect", (effect: ActiveEffect.Implementation) => { if (effect.id === id && effect.parent === actor) done(); });
-    const timer = setTimeout(done, ms);
-  });
+/** The combatant's place in its combat's turn order */
+function turnOf(combatant: Combatant.Implementation): number {
+  return combatant.combat?.turns.findIndex(c => c.id === combatant.id) ?? -1;
 }
+
+/** The combatant's window of a kind, while it lasts: until its own next turn starts, or by the actor's reset flag */
+function stampOf(combatant: Combatant.Implementation, kind: BudgetKind, reset: unknown): Stamp | undefined {
+  const combat = combatant.combat;
+  const stamp: unknown = foundry.utils.getProperty(combatant, `flags.${MODULE_ID}.economy.${kind.id}`);
+  if (!combat || !isStamp(stamp) || (stamp.rests ?? 0) !== restsOf(combatant.actor)) return undefined;
+  if (reset === "rest" || reset === "never") return stamp;
+  const turn = combat.turn ?? 0;
+  if (reset === "eachTurn") return combat.round === stamp.round && turn === stamp.turn ? stamp : undefined;
+  // A combat stepped back to before the window opened has no window yet
+  if (stamp.round > combat.round) return undefined;
+  const ends = stamp.after ? stamp.round + 1 : stamp.round;
+  return combat.round < ends || (combat.round === ends && turn < turnOf(combatant)) ? stamp : undefined;
+}
+
+/** The actor's open window of a kind (a linked actor with several combatants: the most spent) */
+function openStamp(actor: Actor.Implementation, kind: BudgetKind): Stamp | undefined {
+  const reset = actionFlags(actor)[kind.flags.reset];
+  let open: Stamp | undefined;
+  for (const combatant of combatantsOf(actor)) {
+    const stamp = stampOf(combatant, kind, reset);
+    if (stamp && (!open || stamp.used > open.used)) open = stamp;
+  }
+  return open;
+}
+
 
 /**
- * The kind's window, when it is ending (its expiry due on this turn change, or a delete of it under way): waited for, so
- * the count starts again and nothing updates it as it goes (core's expiry and DAE's run outside the actor's queue)
+ * The count and counters written to the actor's combatants: an open window keeps when it opened, else one opens now.
+ * (No options object kept between writes: core records the combat's turn on a combatant update's options.)
  */
-async function settleEndingWindow(actor: Actor.Implementation, kind: BudgetKind) {
-  const ending = actor.effects.get(kind.windowId());
-  if (ending && (expiryDue(ending) || isBeingDeleted(ending))) await goneOrTimeout(actor, ending.id!, 2000);
+async function writeStamp(actor: Actor.Implementation, kind: BudgetKind, used: number, counters: WindowCounters, grants: WindowGrant[]) {
+  const reset = actionFlags(actor)[kind.flags.reset];
+  for (const combatant of combatantsOf(actor)) {
+    const combat = combatant.combat;
+    if (!combat) continue;
+    const turn = combat.turn ?? 0;
+    const open = stampOf(combatant, kind, reset);
+    const stamp: Stamp = { used, counters, grants, round: open?.round ?? combat.round, turn: open?.turn ?? turn, after: open?.after ?? turn >= turnOf(combatant), rests: restsOf(actor) };
+    await combatant.update({ flags: { [MODULE_ID]: { economy: { [kind.id]: new foundry.data.operators.ForcedReplacement(stamp) } } } });
+  }
+}
+
+async function clearStamp(actor: Actor.Implementation, kind: BudgetKind) {
+  for (const combatant of combatantsOf(actor)) {
+    if (!foundry.utils.hasProperty(combatant, `flags.${MODULE_ID}.economy.${kind.id}`)) continue;
+    await combatant.update({ flags: { [MODULE_ID]: { economy: { [kind.id]: new foundry.data.operators.ForcedDeletion() } } } });
+  }
+}
+
+/** The actor's windows as stored on each of its combatants (for undo): the combatant's uuid to its stamps */
+export type LedgerSnapshot = Record<string, Record<string, unknown>>;
+
+export function ledgerSnapshot(actor: Actor.Implementation | null | undefined): LedgerSnapshot {
+  const snapshot: LedgerSnapshot = {};
+  if (!actor) return snapshot;
+  for (const combatant of combatantsOf(actor)) {
+    const stamps: unknown = foundry.utils.getProperty(combatant._source, `flags.${MODULE_ID}.economy`);
+    if (combatant.uuid) snapshot[combatant.uuid] = isRecord(stamps) ? foundry.utils.deepClone(stamps) : {};
+  }
+  return snapshot;
+}
+
+/** The windows put back as they were snapshotted (an undo): a combatant snapshotted with none has its windows removed */
+export async function restoreLedger(snapshot: LedgerSnapshot | undefined) {
+  for (const [uuid, stamps] of Object.entries(snapshot ?? {})) {
+    const combatant = fromUuidSync(uuid, { strict: false });
+    if (!(combatant instanceof Combatant)) continue;
+    const now: unknown = foundry.utils.getProperty(combatant._source, `flags.${MODULE_ID}.economy`);
+    if (foundry.utils.equals(isRecord(now) ? now : {}, stamps)) continue;
+    await combatant.update({ flags: { [MODULE_ID]: { economy: new foundry.data.operators.ForcedReplacement(stamps) } } });
+  }
 }
 
 /**
@@ -227,18 +281,13 @@ async function settleEndingWindow(actor: Actor.Implementation, kind: BudgetKind)
 export function budget(ref: ActorRef, kindId: BudgetKindId): BudgetState {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
-  if (!actor || !kind) return { used: 0, max: 1, exhausted: false, counters: {} };
-  const flags = actionFlags(actor);
-  // An ended window still present (expired or disabled) is closed; a spend replaces it
-  const effect = actor.effects.get(kind.windowId());
-  const window = effect?.active && !expiryDue(effect) ? effect : undefined;
-  // The count comes only from an open window (an old world's stored `actions.action` flag is not a count): an ended
-  // window's changes may still apply until it is removed
-  const used = window ? numberOf(flags[kind.flags.used], 0) : 0;
-  const max = numberOf(flags[kind.flags.max], kind.defaultMax ?? 1);
+  if (!actor || !kind) return { used: 0, max: 1, exhausted: false, open: false, counters: {}, grants: [] };
+  const stamp = openStamp(actor, kind);
+  const used = stamp?.used ?? 0;
+  const max = numberOf(actionFlags(actor)[kind.flags.max], kind.defaultMax ?? 1);
   // A Bonus Action is taken on your own turn (2024 Rules Glossary): a combatant has none on another's
   const offTurn = kindId === "bonus" && !!game.combat?.started && game.combat.combatant?.actor !== actor && game.combat.combatants.some(c => c.actor === actor);
-  return { used, max, exhausted: used >= max || offTurn, window, counters: windowCounters(window, kind) };
+  return { used, max, exhausted: used >= max || offTurn, open: !!stamp, counters: { ...stamp?.counters }, grants: (stamp?.grants ?? []).map(g => ({ ...g })) };
 }
 
 /**
@@ -251,68 +300,57 @@ export function ledger(ref: ActorRef): Record<CoreBudgetKindId, BudgetState> & R
     ...Object.fromEntries(registered.map(id => [id, budget(ref, id)])) };
 }
 
-function windowChanges(actor: Actor.Implementation, kind: BudgetKind, count: number, counters: WindowCounters = {}) {
+/**
+ * What the reaction and bonus action hooks are given: the marker as it was when it was an effect on the actor (its
+ * status, and the count in its changes). Never saved.
+ */
+function hookEffect(actor: Actor.Implementation, kind: BudgetKind, count: number, counters: WindowCounters): ActiveEffect.Implementation | undefined {
+  const template = kind.id === "reaction" ? getReactionEffect() : kind.id === "bonus" ? getBonusActionEffect() : undefined;
+  const effect = template?.clone({}, { keepId: true });
+  if (!effect) return undefined;
   const max = numberOf(actionFlags(actor)[kind.flags.max], kind.defaultMax ?? 1);
-  return [
+  const changes = [
     { key: `flags.${MODULE_ID}.actions.${kind.flags.exhausted}`, type: "override", value: String(count >= max) },
     { key: `flags.${MODULE_ID}.actions.${kind.flags.used}`, type: "override", value: String(count) },
     { key: `flags.${MODULE_ID}.actions.${kind.flags.round}`, type: "override", value: String(game.combat?.round ?? false) },
     ...Object.entries(counters).map(([name, value]) => ({ key: `flags.${MODULE_ID}.actions.${name}`, type: "override", value: String(value) }))
   ];
-}
-
-/** A new window effect for the kind, its expiry from the actor's reset flag */
-function newWindow(actor: Actor.Implementation, kind: BudgetKind, count: number, counters: WindowCounters): ActiveEffect.Implementation | undefined {
-  const effect = template(kind.id)?.clone({}, { keepId: true });
-  if (!effect) return undefined;
   // @ts-expect-error fvtt-types v14 ActiveEffect
-  effect.updateSource({ origin: actor.uuid, "system.changes": windowChanges(actor, kind, count, counters) });
-  const reset = actionFlags(actor)[kind.flags.reset];
-  if (reset === "eachTurn") effect.updateSource({ duration: { value: 1, units: "turns" } });
-  if (reset === "rest") effect.updateSource({ duration: { expiry: null }, flags: { dae: { specialDuration: ["shortRest"] } } });
-  if (reset === "never") effect.updateSource({ duration: { expiry: null }, flags: { dae: { specialDuration: [] } } });
+  effect.updateSource({ origin: actor.uuid, "system.changes": changes });
   return effect;
 }
 
 /**
  * Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`.
- * The reaction and bonus action pre hooks may cancel (they get the window as it will be).
+ * The reaction and bonus action pre hooks may cancel (they get the marker as it would be). Nothing outside a combat.
  * @param ref the actor, or a token for its actor
  * @param kindId the budget kind's id
- * @param options `count`: how many are spent (default 1); `counters`: the window's counters to set
+ * @param options `count`: how many are spent (default 1); `counters`: the window's counters to set; `grants`: the
+ * window's granted attacks, in place of those it has
  */
-export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { count?: number, counters?: WindowCounters } = {}): Promise<void> {
+export async function spend(ref: ActorRef, kindId: BudgetKindId, options: { count?: number, counters?: WindowCounters, grants?: WindowGrant[] } = {}): Promise<void> {
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
-  if (!actor || !kind || !kind.tracked(actor)) return;
+  if (!actor || !kind || !kind.tracked(actor) || !combatantsOf(actor).length) return;
   const by = options.count ?? 1;
   const current = budget(actor, kindId);
-  const effect = newWindow(actor, kind, current.used + by, { ...current.counters, ...options.counters });
-  if (!effect) return;
+  const effect = hookEffect(actor, kind, current.used + by, { ...current.counters, ...options.counters });
   // Hook names literal so tools/surface.mjs lists them
   let allowed: boolean | undefined = true;
-  if (kindId === "reaction") allowed = await runReactionSpend(actor, effect);
-  else if (kindId === "bonus") allowed = await asyncHooksCall("midi-qol.preSetBonusActionUsed", actor, effect);
+  if (kindId === "reaction" && effect) allowed = await runReactionSpend(actor, effect);
+  else if (kindId === "bonus" && effect) allowed = await asyncHooksCall("midi-qol.preSetBonusActionUsed", actor, effect);
   if (allowed === false) return;
-  await queueActorEffects(actor, async () => {
-    await settleEndingWindow(actor, kind);
-    // Counted again in the queue: another spend may have landed since
-    const now = budget(actor, kindId);
-    const changes = windowChanges(actor, kind, now.used + by, { ...now.counters, ...options.counters });
-    // @ts-expect-error fvtt-types v14 ActiveEffect
-    if (now.window) await now.window.update({ "system.changes": changes }, LEDGER_WRITE);
-    else {
-      // An expiring window is being removed by core's registry on the active GM: wait rather than race it
-      const ended = actor.effects.get(kind.windowId());
-      if (ended && expiryDue(ended)) await goneOrTimeout(actor, ended.id!, 2000);
-      await deleteEffectIfPresent(actor, kind.windowId());
-      const data = effect.toObject();
-      foundry.utils.setProperty(data, "system.changes", changes);
-      await createEffectWithId(actor, data, LEDGER_WRITE);
-    }
+  await charge(actor, kind, by, options.counters, options.grants);
+  if (kindId === "reaction" && effect) await asyncHooksCallAll("midi-qol.setReactionUsed", actor, effect);
+  else if (kindId === "bonus" && effect) await asyncHooksCallAll("midi-qol.setBonusActionUsed", actor, effect);
+}
+
+/** The count raised, the counters and grants set, counted in the actor's queue: another spend may have landed since */
+function charge(actor: Actor.Implementation, kind: BudgetKind, by: number, counters: WindowCounters = {}, grants?: WindowGrant[]): Promise<void> {
+  return queueActorEffects(actor, async () => {
+    const now = budget(actor, kind.id);
+    await writeStamp(actor, kind, now.used + by, { ...now.counters, ...counters }, grants ?? now.grants);
   });
-  if (kindId === "reaction") await asyncHooksCallAll("midi-qol.setReactionUsed", actor, effect);
-  else if (kindId === "bonus") await asyncHooksCallAll("midi-qol.setBonusActionUsed", actor, effect);
 }
 
 /**
@@ -325,13 +363,11 @@ export async function refund(ref: ActorRef, kindId: BudgetKindId): Promise<void>
   const kind = KINDS[kindId];
   if (!actor || !kind) return;
   await queueActorEffects(actor, async () => {
-    await settleEndingWindow(actor, kind);
     const now = budget(actor, kindId);
-    if (!now.window) return;
+    if (!now.open) return;
     const count = now.used - 1;
-    if (count <= 0 && !Object.keys(now.counters).length) await deleteEffectIfPresent(actor, now.window.id);
-    // @ts-expect-error fvtt-types v14 ActiveEffect
-    else await now.window.update({ "system.changes": windowChanges(actor, kind, Math.max(count, 0), now.counters) }, LEDGER_WRITE);
+    if (count <= 0 && !Object.keys(now.counters).length && !now.grants.length) await clearStamp(actor, kind);
+    else await writeStamp(actor, kind, Math.max(count, 0), now.counters, now.grants);
   });
 }
 
@@ -344,71 +380,108 @@ export async function reset(ref: ActorRef, kindId: BudgetKindId): Promise<void> 
   const actor = actorOf(ref);
   const kind = KINDS[kindId];
   if (!actor || !kind) return;
-  await queueActorEffects(actor, () => deleteEffectIfPresent(actor, kind.windowId()));
-}
-
-
-
-const FACADES: Record<BudgetKindId, { label: string, facade: string }> = {
-  reaction: { label: "reaction", facade: "MidiQOL.setReactionUsed(actor) / MidiQOL.economy.spend(actor, \"reaction\")" },
-  bonus: { label: "bonus action", facade: "MidiQOL.setBonusActionUsed(actor) / MidiQOL.economy.spend(actor, \"bonus\")" },
-  action: { label: "turn", facade: "MidiQOL.setActionUsed(actor) / MidiQOL.economy.spend(actor, \"action\")" }
-};
-
-/** A window written directly (a macro or module creating the marker, or changing its count) */
-function warnDirectWrite(kind: BudgetKindId, verb: string) {
-  deprecation(`midi-qol | midi's ${FACADES[kind].label} marker was ${verb} directly: use ${FACADES[kind].facade}, which counts it on the economy ledger and queues the change with the actor's other effect changes`,
-    { since: RELEASES.first, until: RELEASES.usedHooks, once: true });
-}
-
-function economyChanged(effect: ActiveEffect.Implementation, change: "created" | "updated" | "deleted") {
-  const kind = windowKind(effect);
-  const actor = effect.parent;
-  if (!kind || !(actor instanceof Actor)) return undefined;
-  Hooks.callAll("midi-qol.economyChanged", { actor, kind, effect, change });
-  return kind;
+  await queueActorEffects(actor, () => clearStamp(actor, kind));
 }
 
 /**
- * Fires `midi-qol.economyChanged` ({ actor, kind, effect, change }) on every client whatever wrote the window; a write
- * not through the ledger is warned about on the client that made it.
+ * The reaction and bonus action status toggles (token HUD, toggleStatusEffect): on spends one, whatever the enforce
+ * setting, off closes the window. Nothing to mark outside a combat (false). Undefined (left to core) for other statuses.
+ */
+export async function toggleBudgetStatus(actor: Actor.Implementation, statusId: string, active: boolean | undefined): Promise<boolean | undefined> {
+  const kind = Object.values(KINDS).find(k => k.marker === statusId);
+  if (!kind) return undefined;
+  if (!combatantsOf(actor).length) return false;
+  const open = budget(actor, kind.id).used > 0;
+  const on = active ?? !open;
+  if (on && !open) await charge(actor, kind, 1);
+  else if (!on && open) await reset(actor, kind.id);
+  return budget(actor, kind.id).used > 0;
+}
+
+/** The markers shown for a creature (token icons, its combat tracker row): its spent reaction and bonus action */
+export function markerIcons(actor: Actor.Implementation | null | undefined): { img: string, name: string }[] {
+  if (!actor || !combatantsOf(actor).length) return [];
+  return Object.values(KINDS).filter(kind => kind.marker && kind.img && budget(actor, kind.id).used > 0)
+    .map(kind => ({ img: kind.img ?? "", name: CONFIG.statusEffects.find(status => status.id === kind.marker)?.name ?? i18n(kind.label) }));
+}
+
+/** Each marker's status and whether it is spent; undefined for a creature in no running combat, where there is nothing to mark */
+export function markerStates(actor: Actor.Implementation | null | undefined): { status: string, spent: boolean | undefined }[] {
+  const inCombat = !!actor && combatantsOf(actor).length > 0;
+  return Object.values(KINDS).filter(kind => kind.marker)
+    .map(kind => ({ status: kind.marker as string, spent: inCombat ? budget(actor!, kind.id).used > 0 : undefined }));
+}
+
+/**
+ * `flags.midi-qol.actions.<name>` as the markers' changes used to set them (reactionsUsed, reaction...), read from the
+ * ledger when asked for: hidden from copies of the flags, and deprecated for MidiQOL.economy.budget.
+ */
+export function defineLegacyActionFlags(actor: Actor.Implementation) {
+  const midiFlags: unknown = actor.flags[MODULE_ID];
+  if (!isRecord(midiFlags)) return;
+  const actions = isRecord(midiFlags.actions) ? midiFlags.actions : (midiFlags.actions = {});
+  if (!isRecord(actions)) return;
+  for (const id of ["action", "bonus", "reaction"]) {
+    const kind = KINDS[id];
+    const define = (name: string, value: () => unknown) => Object.defineProperty(actions, name, { enumerable: false, configurable: true,
+      get: () => {
+        deprecation(`midi-qol | flags.midi-qol.actions.${name} is deprecated: use MidiQOL.economy.budget(actor, "${id}") (used, exhausted) or MidiQOL.hasUsed${id === "bonus" ? "BonusAction" : id === "action" ? "Action" : "Reaction"}(actor)`,
+          { since: RELEASES.first, until: RELEASES.usedHooks, once: true });
+        return value();
+      },
+      // An effect or a macro that sets it sets a plain value in its place
+      set: (given: unknown) => { Object.defineProperty(actions, name, { value: given, writable: true, enumerable: true, configurable: true }); } });
+    define(kind.flags.used, () => budget(actor, id).used);
+    define(kind.flags.exhausted, () => budget(actor, id).exhausted);
+  }
+}
+
+/** The kind whose marker `effect` was when the markers were effects on the actor (dnd5ereaction000...) */
+function legacyWindowKind(effect: ActiveEffect.Implementation): BudgetKind | undefined {
+  const ids: Record<string, string> = { [getStaticID("reaction")]: "reaction", [getStaticID("bonusaction")]: "bonus", [getStaticID("turn")]: "action" };
+  return effect.id ? KINDS[ids[effect.id]] : undefined;
+}
+
+function redrawMarkers(combatant: Combatant.Implementation) {
+  combatant.token?.object?.renderFlags.set({ redrawEffects: true });
+}
+
+/**
+ * `midi-qol.economyChanged` ({ actor, kind, combatant }) on every client when a window is written; the token's markers
+ * redrawn then and when the combat moves on (a window ends with no write; core redraws the tracker at both). A marker effect made directly (a macro, a module)
+ * is counted on the ledger in its place.
  */
 export function setupLedgerEvents() {
   // The old hook: midi's handler on the reaction point (a listener returning false keeps the reaction)
   intercept<ReactionSpendPoint>("reaction.spend", "midi-qol.hooks", async context => {
     if (await asyncHooksCall("midi-qol.preSetReactionUsed", context.actor, context.effect) === false) context.cancel();
   }, { priority: USE_ORDER.hooks });
-  const byLedger = (options: object) => "midiLedger" in options && options.midiLedger === true;
-  Hooks.on("createActiveEffect", (effect, options, userId) => {
-    const kind = economyChanged(effect, "created");
-    if (kind && userId === game.user?.id && !byLedger(options)) warnDirectWrite(kind, "created");
+  Hooks.on("updateCombatant", (combatant: Combatant.Implementation, changed: object) => {
+    const written: unknown = foundry.utils.getProperty(changed, `flags.${MODULE_ID}.economy`);
+    if (!isRecord(written)) return;
+    redrawMarkers(combatant);
+    if (combatant.actor) for (const kind of Object.keys(written)) Hooks.callAll("midi-qol.economyChanged", { actor: combatant.actor, kind, combatant });
   });
-  Hooks.on("updateActiveEffect", (effect, changed, options, userId) => {
-    const kind = economyChanged(effect, "updated");
-    if (kind && userId === game.user?.id && !byLedger(options) && foundry.utils.hasProperty(changed, "system.changes")) warnDirectWrite(kind, "changed");
-  });
-  Hooks.on("deleteActiveEffect", (effect: ActiveEffect.Implementation) => { economyChanged(effect, "deleted"); });
-  // Time passing out of combat ends the windows core doesn't expire (reset "rest" / "never"), for the scene's creatures
-  Hooks.on("updateWorldTime", (_time: number, delta: number) => {
-    if (!(delta > 0) || !game.users?.activeGM?.isSelf) return;
-    for (const token of canvas?.scene?.tokens ?? []) {
-      const actor = token.actor;
-      if (!actor || isInCombat(actor)) continue;
-      for (const kind of Object.values(KINDS)) if (actor.effects.get(kind.windowId())?.isTemporary === false) void reset(actor, kind.id);
+  // A rest (noteRest): every window of the actor's ends
+  Hooks.on("updateActor", (actor: Actor.Implementation, changed: object) => {
+    if (!foundry.utils.hasProperty(changed, `flags.${MODULE_ID}.economy.rests`)) return;
+    for (const combatant of combatantsOf(actor)) {
+      redrawMarkers(combatant);
+      for (const kind of Object.keys(KINDS)) Hooks.callAll("midi-qol.economyChanged", { actor, kind, combatant });
     }
   });
-}
-
-/**
- * Routes the reaction and bonus action status toggles through the ledger: on spends, off closes the window.
- * Undefined (left to core) for other statuses or an untracked kind.
- */
-export async function toggleBudgetStatus(actor: Actor.Implementation, statusId: string, active: boolean | undefined): Promise<boolean | undefined> {
-  const kind: BudgetKindId | undefined = statusId === "reaction" ? "reaction" : statusId === "bonusaction" ? "bonus" : undefined;
-  if (!kind || !isTracked(actor, kind)) return undefined;
-  const open = !!budget(actor, kind).window;
-  const on = active ?? !open;
-  if (on && !open) await spend(actor, kind);
-  else if (!on && open) await reset(actor, kind);
-  return !!budget(actor, kind).window;
+  const redrawAll = (combat: Combat.Implementation) => { for (const combatant of combat.combatants) redrawMarkers(combatant); };
+  Hooks.on("updateCombat", (combat: Combat.Implementation, changed: object) => {
+    if ("round" in changed || "turn" in changed || "active" in changed) redrawAll(combat);
+  });
+  Hooks.on("deleteCombat", redrawAll);
+  Hooks.on("deleteCombatant", redrawMarkers);
+  Hooks.on("createActiveEffect", (effect: ActiveEffect.Implementation, _options: object, userId: string) => {
+    const kind = legacyWindowKind(effect);
+    const actor = effect.parent;
+    if (!kind || !(actor instanceof Actor) || userId !== game.user?.id) return;
+    deprecation(`midi-qol | midi's ${kind.id} marker was created as an effect: use MidiQOL.economy.spend(actor, "${kind.id}"), which counts it on the creature's combatant; the effect is removed`,
+      { since: RELEASES.first, until: RELEASES.usedHooks, once: true });
+    void queueActorEffects(actor, () => deleteEffectIfPresent(actor, effect.id)).then(() => spend(actor, kind.id));
+  });
 }

@@ -127,7 +127,8 @@ export interface ActionRun {
  * An action's result: `success` picks the branch. A roll names its own pair (`rolled`: a save `ifSaved` / `ifFailed`,
  * a check `ifPassed` / `ifFailed`, an attack `ifHit` / `ifMissed`); anything else picks `then` (true) or `else` (false)
  */
-export type ActionResult = { success?: boolean, rolled?: Rolled, hit?: boolean } | void;
+/** `didNothing`: the action did not happen (a use refused or aborted): it doesn't count as run, nor do its branches */
+export type ActionResult = { success?: boolean, rolled?: Rolled, hit?: boolean, didNothing?: boolean } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 
 /** A number an action made, kept as `rolls.<name>` for the entry's later actions; its rolls' dice for `dice.faces(name)` */
@@ -1648,6 +1649,7 @@ async function runAction(stored: EntryAction, run: Omit<ActionRun, "action">, ra
     console.warn(`midi-qol | entry ${run.found.entry.id}: action ${key} failed`, err);
     return;
   }
+  if (result?.didNothing) return;
   ran.push(key);
   const success = result?.success;
   if (actionRan.heard) {

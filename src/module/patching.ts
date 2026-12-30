@@ -1,4 +1,3 @@
-import { clickToAttackTakes } from "./services/clickToAttack/service.js";
 import { isObjectStandIn, rulesDocumentOf } from "./lib/rulesDocument.js";
 import { overlayMarkerOff, removedByOverlay } from "./lib/entries/overlays.js";
 import { entries, reportServiceProblem } from "./api/services.js";
@@ -11,8 +10,10 @@ import { forgetUndrawnTokens, tokenFor, tokenOf } from "./lib/tokenResolver.js";
 import { raiseCreatureCue } from "./lib/cues.js";
 import type { PromptResponses } from "./lib/promptCosts.js";
 import { requestForRollClaim } from "./lib/bonusDecisions.js";
-import { toggleBudgetStatus } from "./services/economy/ledger.js";
+import { defineLegacyActionFlags, toggleBudgetStatus } from "./services/economy/ledger.js";
+import { setupMarkerDisplay } from "./services/economy/markerDisplay.js";
 import { onTurnEvent, setupTurnEvents } from "./lib/turnEvents.js";
+import { activityOf } from "./lib/entries/config.js";
 import { registerTakenSinceTurn } from "./lib/takenSinceTurn.js";
 import { registerRollPartLabels } from "./lib/rollParts.js";
 import { activeEnchantment, entryHolderPrepared, entryObjectPrepared, OBJECT_DOCUMENT_NAMES, runEvent } from "./lib/entries/engine.js";
@@ -28,7 +29,7 @@ import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MOD
 import { saveDisplayLevel } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
 import { lifeDownMarker, lifeIsDown } from "./services/lifeState/service.js";
-import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getWoundedStatus, hasUsedAction, hasUsedBonusAction, hasUsedReaction, notificationNotify, removeActionUsed, removeBonusActionUsed, removeReactionUsed, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, setUserInitiatedTarget, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getWoundedStatus, notificationNotify, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
 import { runConcentrationCheck, runDeathSave } from "./lib/creaturePoints.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
@@ -36,8 +37,7 @@ import { installedModules } from "./setupModules.js";
 import { forgetOnUseTable, onUseTable } from "./lib/onUseTable.js";
 import { deprecation, RELEASES } from "./lib/compatLine.js";
 import { initHiddenGroundCue } from "./lib/hiddenGroundCue.js";
-import { INSIDE_LOOK_WRAPPERS } from "./lib/insideLook.js";
-import { stackPickerAfterClick, tokenLayerClickWrapper } from "./lib/stackPicker.js";
+import { setupInsideLook } from "./lib/insideLook.js";
 import { initConditionRules } from "../rules/conditionRules.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { MidiActivityChoiceDialog } from "./apps/MidiActivityChoiceDialog.js";
@@ -177,13 +177,6 @@ function isDefeatedWrapper(this: Combatant.Implementation, wrapped: () => boolea
 export function initPatching() {
   libWrapper = globalThis.libWrapper;
   libWrapper.register(MODULE_ID, "CONFIG.Combatant.documentClass.prototype.isDefeated", isDefeatedWrapper, "WRAPPER");
-  // At init: core's interaction manager keeps the click handlers a token or layer had when drawn, and the first scene is
-  // drawn before ready (wrapped later, tokens on it never call the wrapper until redrawn).
-  // They mark user-initiated targeting for the targetToken hook; a token's left click is offered to click to attack first
-  libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype._onClickLeft", tokenClickLeftWrapper, "MIXED");
-  libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype._onClickRight2", tokenClickRight2Wrapper, "WRAPPER");
-  libWrapper.register(MODULE_ID, "foundry.canvas.layers.TokenLayer.prototype.selectObjects", userInitiatedTargetWrapper, "WRAPPER");
-  libWrapper.register(MODULE_ID, "foundry.canvas.layers.TokenLayer.prototype._onClickLeft", tokenLayerClickWrapper, "WRAPPER");
   registerRollPartLabels();
   Hooks.on("dnd5e.postBuildSkillRollConfig", applyChosenAbilityModifiers("skill"));
   Hooks.on("dnd5e.postBuildToolRollConfig", applyChosenAbilityModifiers("tool"));
@@ -197,8 +190,11 @@ export function initPatching() {
   }
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getRollData", actorGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.toggleStatusEffect", toggleImpliedStatus, "MIXED");
-  libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preUpdate", combatPreUpdate, "WRAPPER");
-  Hooks.on("updateCombat", recoverRerolledInitiativeUses);
+  setupMarkerDisplay();
+  libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype.nextRound", nextRoundReroll, "WRAPPER");
+  libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype.startCombat", startCombatReroll, "WRAPPER");
+  Hooks.on("combatRound", addRerolledInitiative);
+  Hooks.on("combatStart", addRerolledInitiative);
   // The turn-event dispatcher wraps the combat lifecycle; the bearer's entries at its turn (over-time effects are read
   // as entries) run on its events, uncapped: their saves may wait for a player and settle before core's expiry
   setupTurnEvents();
@@ -219,14 +215,13 @@ export function initPatching() {
   }, { priority: 90, uncapped: true });
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.getRollData", itemGetRollData, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.dependentOrigin", itemDependentOrigin, "MIXED");
-  libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype._preCreate", _preCreateActiveEffect, "WRAPPER");
   // An item's effect or enchantment its overlay takes away is suppressed while the overlay acts; the overlay's own
   // marker is suppressed while the overlay may not act on the item
   libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype.isSuppressed", function (this: ActiveEffect.Implementation, wrapped: () => boolean) {
     return wrapped() || removedByOverlay(this) || overlayMarkerOff(this);
   }, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Dice.D20Roll.prototype.configureModifiers", _configureModifiers, "WRAPPER");
-  libWrapper.register(MODULE_ID, "dnd5e.applications.actor.BaseActorSheet.prototype._prepareItem", _prepareItem, "WRAPPER");
+  Hooks.on("preRenderBaseActorSheet", hideAutomationOnlyActivities);
   initConditionRules();
   initHiding();
   initObscuringAreas();
@@ -309,7 +304,7 @@ export function initPatching() {
     _updateOccludedSurfacesWrapper, "WRAPPER");
 
   initHiddenGroundCue();
-  for (const [target, wrapper] of INSIDE_LOOK_WRAPPERS) libWrapper.register(MODULE_ID, target, wrapper, "WRAPPER");
+  setupInsideLook();
 
   class MidiAmbientLightDocument extends MidiDependentDocumentMixin(
     globalThis.dnd5e.documents.mixins.DependentDocumentMixin(CONFIG.AmbientLight.documentClass)
@@ -404,42 +399,15 @@ function addUpperFloorSurfaces(occluded: Set<OccludedSurface>) {
   }
 }
 
-/** Sets _userInitiatedTarget, so the targetToken hook tells a user's click from targeting by code. */
-function userInitiatedTargetWrapper(this: any, wrapped: Function, ...args: any[]) {
-  setUserInitiatedTarget(true);
-  try {
-    return wrapped(...args);
-  } finally {
-    setUserInitiatedTarget(false);
-  }
-}
-
-/** Token._onClickLeft: click to attack takes the click when it attacks (services/clickToAttack), else the targeting flag as above */
-function tokenClickLeftWrapper(this: Token.Implementation, wrapped: Function, ...args: [object, ...unknown[]]) {
-  if (clickToAttackTakes(this, args[0])) return;
-  const result = userInitiatedTargetWrapper.call(this, wrapped, ...args);
-  // A stack of tokens: which one to select (or with the target tool, to target: lib/stackPicker.ts)
-  stackPickerAfterClick(args[0]);
-  return result;
-}
-
-/** Token._onClickRight2 (targets the token): on a stack, which one (lib/stackPicker.ts) */
-function tokenClickRight2Wrapper(this: Token.Implementation, wrapped: Function, ...args: [object, ...unknown[]]) {
-  const result = userInitiatedTargetWrapper.call(this, wrapped, ...args);
-  stackPickerAfterClick(args[0], "target");
-  return result;
-}
-
 export function readyPatching() {
   // Range limit and cone anchoring while dragging; dnd5e still builds and creates the regions
-  libWrapper.register(MODULE_ID, "game.dnd5e.canvas.TemplatePlacement.prototype._place", midiTemplatePlace, "MIXED");
+  libWrapper.register(MODULE_ID, "game.dnd5e.canvas.TemplatePlacement.prototype.place", midiTemplatePlace, "MIXED");
   // dnd5e filters reactions itself (6.1): the cached copy of a spell an item casts is listed once, as the item
   Hooks.on("dnd5e.filterItem", (_sheet: unknown, item: Item.Implementation, filters: Set<string>) =>
     filters.has("reaction") && item.getFlag("dnd5e", "cachedFor") ? false : undefined);
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype._onUpdate", actorOnUpdate, "WRAPPER");
+  Hooks.on("updateActor", woundedOnUpdate);
   // Whether the concentration message is shown; processConcentrationRequestMessage auto-rolls it
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.challengeConcentration", challengeConcentration, "MIXED")
-  libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype._preDelete", _preDeleteCombat, "WRAPPER");
 
   libWrapper.register(MODULE_ID, "foundry.applications.ui.Notifications.prototype.notify", notificationNotify, "MIXED");
 
@@ -478,31 +446,17 @@ export let actorAbilityRollPatching = () => {
 }
 
 /**
- * Wounded/dead status after dnd5e's _onUpdate, from the actor's current state rather than the update data (an
- * updateActor hook would race dnd5e's own status handling).
+ * Wounded/dead status after an HP change, on the active GM, from the actor's current state rather than the update data.
+ * Queued per actor (the semaphore), so concurrent HP updates are processed one at a time; queued while the update's
+ * callbacks run, before the update resolves, so actorEffectsSettled waits for it.
  */
-async function actorOnUpdate(this: Actor.Implementation, wrapped: Function, data: object, options: any, userId: string) {
-  const hpUpdate = foundry.utils.getProperty(data, "system.attributes.hp.value");
-  const temphpUpdate = foundry.utils.getProperty(data, "system.attributes.hp.temp");
-  const hpChanging = hpUpdate !== undefined || temphpUpdate !== undefined;
-
-  if (!hpChanging) {
-    await wrapped(data, options, userId);
-    return;
-  }
-
-  // The whole _onUpdate is serialised per actor: concurrent HP updates race dnd5e's status handling
-  const semaphore = getActorWoundedSemaphore(this.uuid);
-  await semaphore.add(async () => {
-    await wrapped(data, options, userId);
-
-    if (!game.users?.activeGM?.isSelf) return;
-
-    // A pending vitality update: the updateItem hook does it
-    if (!options.midiVitalityUpdatePending) {
-      await processWoundedStatus(this);
-    }
-  });
+function woundedOnUpdate(actor: Actor.Implementation, changed: object, options: object) {
+  if (!game.users?.activeGM?.isSelf) return;
+  const hp = foundry.utils.getProperty(changed, "system.attributes.hp") as { value?: number, temp?: number } | undefined;
+  if (hp?.value === undefined && hp?.temp === undefined) return;
+  // A pending vitality update: the updateItem hook does it
+  if ((options as { midiVitalityUpdatePending?: boolean }).midiVitalityUpdatePending) return;
+  void getActorWoundedSemaphore(actor.uuid).add(() => processWoundedStatus(actor));
 }
 
 /**
@@ -957,32 +911,55 @@ function applyDamageModifiers(damageRoll: Roll): Roll {
   return damageRoll;
 }
 
+/** Rerolled initiative waiting for core's round update (combatRound / combatStart), by combat */
+const pendingRerolls = new Map<Combat.Implementation, Combat.UpdateData>();
+
 /**
- * With auto reroll on, initiative is rerolled inside the round advance itself, with the new round's first turn, so the
- * order changes once and core's turn events see a single transition. A player's round advance is redone by the GM.
+ * With auto reroll on, Combat#nextRound and #startCombat (the tracker's buttons; nextTurn's rollover calls nextRound)
+ * roll initiative first, then core's own advance writes the new initiatives and the new order's first turn with the
+ * round (addRerolledInitiative), so the order changes once and core's turn events see a single transition. A player's
+ * next round is the GM's to advance (rolls for every combatant). A round set by a bare combat.update gets no reroll.
  */
-async function combatPreUpdate(this: Combat.Implementation, wrapped, changed: Combat.UpdateData, options: Combat.Database.PreUpdateOptions, user: User.Implementation) {
-  const allowed = await wrapped(changed, options, user);
-  if (allowed === false) return false;
-  if (!checkMechanic("autoRerollInitiative") || !this.combatants.size) return allowed;
-  if (typeof changed.round !== "number" || changed.round <= (this.current.round ?? 0)) return allowed;
+async function rerollThenAdvance(this: Combat.Implementation, wrapped: () => Promise<Combat.Implementation>, isStart: boolean) {
+  if (!checkMechanic("autoRerollInitiative") || !this.combatants.size) return wrapped();
   if (!game.user?.isGM) {
-    unTimedExecuteAsGM("advanceCombatRound", { combatUuid: this.uuid, changed: { round: changed.round, turn: changed.turn },
-      options: { direction: options.direction, worldTime: options.worldTime } });
-    return false;
+    if (isStart) return wrapped();
+    await unTimedExecuteAsGM("advanceCombatRound", { combatUuid: this.uuid, changed: { round: (this.round ?? 0) + 1 } });
+    return this;
   }
-  (options as { midiRerolledInitiative?: string[] }).midiRerolledInitiative = await rerollInitiativeInUpdate(this, changed);
-  return allowed;
+  const rerolled: Combat.UpdateData = {};
+  const ids = await rerollInitiativeInUpdate(this, rerolled);
+  pendingRerolls.set(this, rerolled);
+  try {
+    await wrapped();
+  } finally {
+    pendingRerolls.delete(this);
+  }
+  // dnd5e recovers uses "on initiative" when it rolls initiative: so does midi's reroll, once the round has advanced
+  for (const id of ids) {
+    const combatant = this.combatants.get(id);
+    if (!combatant || combatant.isDefeated) continue;
+    // @ts-expect-error no dnd5e-types
+    await combatant.recoverCombatUses(["initiative"]);
+  }
+  return this;
 }
 
-/** dnd5e recovers uses "on initiative" when it rolls initiative; do the same for midi's reroll, once the round has advanced. */
-async function recoverRerolledInitiativeUses(combat: Combat.Implementation, changed: Combat.UpdateData, options: Combat.Database.OnUpdateOptions, userId: string) {
-  const rerolled = (options as { midiRerolledInitiative?: string[] }).midiRerolledInitiative;
-  if (userId !== game.user?.id || !rerolled?.length) return;
-  for (const id of rerolled) {
-    // @ts-expect-error no dnd5e-types
-    await combat._recoverUses({ initiative: combat.combatants.get(id) });
-  }
+function nextRoundReroll(this: Combat.Implementation, wrapped: () => Promise<Combat.Implementation>) {
+  return rerollThenAdvance.call(this, wrapped, false);
+}
+
+function startCombatReroll(this: Combat.Implementation, wrapped: () => Promise<Combat.Implementation>) {
+  return rerollThenAdvance.call(this, wrapped, true);
+}
+
+/** combatRound / combatStart: the rerolled initiative and first turn added to core's round update (no one's turn stays so) */
+function addRerolledInitiative(combat: Combat.Implementation, updateData: Combat.UpdateData) {
+  const rerolled = pendingRerolls.get(combat);
+  if (!rerolled) return;
+  pendingRerolls.delete(combat);
+  updateData.combatants = rerolled.combatants;
+  if (updateData.turn !== null) updateData.turn = rerolled.turn;
 }
 
 /** Rolls as core's rollInitiative does, one roll per dnd5e initiative group, and writes the results into `changed`. */
@@ -1027,7 +1004,7 @@ async function rerollInitiativeInUpdate(combat: Combat.Implementation, changed: 
  * dependent condition): core finds no document to toggle, so off would do nothing and a toggle would add a second one.
  */
 async function toggleImpliedStatus(this: Actor.Implementation, wrapped, statusId: string, options: Actor.ToggleStatusEffectOptions = {}) {
-  // The reaction and bonus action markers are the economy ledger's windows: toggled through it
+  // The reaction and bonus action markers are the economy ledger's: toggled through it
   const budgetToggle = await toggleBudgetStatus(this, statusId, options.active);
   if (budgetToggle !== undefined) return budgetToggle;
   const carriers = Object.entries(MIDI_IMPLYING_STATUSES).filter(([, implied]) => implied === statusId)
@@ -2057,13 +2034,14 @@ export function _prepareDerivedData(this: Actor.Implementation, wrapped, ...args
   }
 }
 
-function _prepareItem(wrapped, item, ctx) {
-  wrapped(item, ctx);
-  // Filtered from ctx.activities, keeping dnd5e's visibility filtering (level limits)
-  if (ctx.activities) {
+/** An actor sheet's item rows (dnd5e's itemContext, built before core's preRender hooks) list no automation-only activities */
+function hideAutomationOnlyActivities(sheet: { actor?: Actor.Implementation }, context: AnyMutableObject) {
+  const itemContext = context.itemContext as Record<string, { activities?: { _id: string }[] }> | undefined;
+  for (const [id, ctx] of Object.entries(itemContext ?? {})) {
+    if (!ctx.activities) continue;
     // ctx.activities are the sheet's context objects, not Activities: the flag is read off the item
-    ctx.activities = ctx.activities.filter((a: { _id: string }) =>
-      !item.system.activities?.get(a._id)?.midiProperties?.automationOnly);
+    const item = sheet.actor?.items.get(id);
+    ctx.activities = ctx.activities.filter(a => !activityOf(item, a._id)?.midiProperties?.automationOnly);
   }
 }
 
@@ -2116,6 +2094,7 @@ export function actorPrepareData(this: Actor.Implementation, wrapped) {
   try {
     deprecatedOnUseParts(this);
     prepareGivenEntries(this, this.appliedEffects);
+    defineLegacyActionFlags(this);
   } catch (err) {
     TroubleShooter.recordError(err, `actor rules given by effects ${this?.name}`);
   }
@@ -2236,8 +2215,6 @@ export async function challengeConcentration(this: Actor.Implementation, wrapped
     return asked === undefined ? null : wrapped({ dc: asked, ability });
   }
   if (!isConcentrating) return null;
-  // @ts-expect-error no dnd5e-types
-  if (configSettings.concentrationIncapacitatedConditionCheck && (hasCondition(this, "incapacitated") || this.system.attributes.hp.value <= 0)) return;
   // dnd5e's concentration prompt; midi asks the owner to roll it as it renders (utils processConcentrationRequestMessage)
   if (["chat"].includes(configSettings.doConcentrationCheck)) {
     const asked = await runConcentrationCheck(this, dc);
@@ -2288,51 +2265,6 @@ const endingParents = new Set<string | null>();
 
 // A wrapper, not a hook, so ending concentration completes before the HP update is processed (which at 0 HP also
 // removes conditions)
-async function _preCreateActiveEffect(this: ActiveEffect.Implementation, wrapped, data: ActiveEffect.CreateData, options: ActiveEffect.Database.PreCreateOptions, user: User.Implementation): Promise<void> {
-  try {
-    if (!configSettings.concentrationIncapacitatedConditionCheck) return;
-    const parent: any = this.parent;
-    const checkConcentration = configSettings.removeConcentration || !safeGetGameSetting("dnd5e", "disableConcentration");
-    // @ts-expect-error
-    if (!checkConcentration || options.noConcentrationCheck) return;
-    if (!(parent instanceof CONFIG.Actor.documentClass)) return;
-    if (globalThis.MidiQOL.incapacitatedConditions.some(condition => this.statuses.has(condition))) {
-      if (debugEnabled > 0) warn(`on createActiveEffect ${this.name} ${this.id} removing concentration for ${parent.name}`)
-      // @ts-expect-error no dnd5e-types
-      if (parent.system.attributes?.hp?.value > 0) {
-        // @ts-expect-error no dnd5e-types
-        await parent.endConcentration();
-      }
-    }
-  } catch (err) {
-    const message = "midi-qol | error in preCreateActiveEffect";
-    error(message, err);
-    TroubleShooter.recordError(err, message);
-  } finally {
-    return wrapped(data, options, user);
-  }
-}
-
-export async function _preDeleteCombat(this: Combat.Implementation, wrapped, ...args) {
-  try {
-    for (let combatant of this.combatants) {
-      if (combatant.actor) {
-        // The markers carry specialDuration combatEnd, which DAE expires; forcing a delete here as well
-        // raced it. The flag safety net in removeReactionUsed still runs.
-        if (hasUsedReaction(combatant.actor)) await removeReactionUsed(combatant.actor);
-        if (hasUsedBonusAction(combatant.actor)) await removeBonusActionUsed(combatant.actor);
-        if (hasUsedAction(combatant.actor)) await removeActionUsed(combatant.actor);
-      }
-    }
-  } catch (err) {
-    const message = `midi-qol | error in preDeleteCombat`;
-    console.warn(message, err);
-    TroubleShooter.recordError(err, message);
-  } finally {
-    return wrapped(...args)
-  }
-}
-
 export async function doItemUse(this: Item.Implementation, wrapped, config: ActivityUseConfiguration & { chooseActivity?: boolean } = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
   if (this.pack) return;
   const { chooseActivity } = config;

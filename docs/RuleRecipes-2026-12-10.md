@@ -434,7 +434,9 @@ activity conditions and target filters are not rules: bare names there are the u
 - **What a rule's use spends**: `consume: false` spends nothing (an item's own follow-up: the use that triggered it
   paid); `true`, what the activity costs (none given: as `true` at a use event, as `false` elsewhere); or by part, dnd5e's `action`, `resources`, `spellSlot` and midi's
   `bonusAction`, `reaction`, each `false` to skip it (and its economy check) and the rest as the activity costs;
-  `reaction: true` makes the use the creature's reaction whatever its casting time. Another item's attack that is part of a spell (True Strike's weapon): `consume: { action: false }`, so the
+  `reaction: true` makes the use the creature's reaction whatever its casting time. A reaction offer pays the
+  reaction once something it offered happened: its use costs no reaction, action or bonus action (its resources and
+  slot as the rule says), and a refused use spends nothing. Another item's attack that is part of a spell (True Strike's weapon): `consume: { action: false }`, so the
   weapon's own costs are spent but not the Action.
 
   Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):

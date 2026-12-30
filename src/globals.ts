@@ -116,7 +116,7 @@ declare module "fvtt-types/configuration" {
       /** A service's providers or wrappers changed (api/services.ts) */
       "midi-qol.servicesChanged": (serviceId: string) => void;
       /** A budget kind's window effect created, changed or deleted (economy ledger; read the state with MidiQOL.economy.budget) */
-      "midi-qol.economyChanged": (event: { actor: Actor.Implementation, kind: string, effect: ActiveEffect.Implementation, change: "created" | "updated" | "deleted" }) => void;
+      "midi-qol.economyChanged": (event: { actor: Actor.Implementation, kind: string, combatant: Combatant.Implementation }) => void;
       /** midi's init: register service providers */
       "midi-qol.registerServices": (services: typeof import("./module/api/services.js").servicesApi) => void;
       /** dnd5e's roll configuration dialogs (and midi's MidiRollChoiceDialog) when they render */
@@ -167,8 +167,10 @@ declare module "fvtt-types/configuration" {
       "dnd5e.postCreateUsageMessage": (activity: Activity, card: ChatMessage.Implementation | AnyMutableObject) => void;
       /** Foundry 14 calls these for each class in an application's chain: dnd5e's activity sheets */
       "preRenderActivitySheet": (app: unknown, context: AnyMutableObject, options: AnyMutableObject) => void;
+      "preRenderBaseActorSheet": (app: { actor?: Actor.Implementation }, context: AnyMutableObject, options: AnyMutableObject) => void;
       "renderActivitySheet": (app: unknown, element: HTMLElement, context: AnyMutableObject, options: AnyMutableObject) => void;
       "dnd5e.preUseLinkedSpell": (activity: Activity, usageConfig: AnyMutableObject, dialogConfig: AnyMutableObject, messageConfig: AnyMutableObject) => boolean | void;
+      "dnd5e.preRestCompleted": (actor: Actor.Implementation, result: { updateData: Record<string, unknown> }, config: unknown) => boolean | void;
       "dnd5e.restCompleted": (actor: Actor.Implementation, result: { longRest: boolean; newDay: boolean }, config: unknown) => void;
       "dnd5e.rollAttack": (rolls: Roll[], data: { subject: Activity | null, ammoUpdate: { id: string, destroy: boolean; quantity: number } | null }) => void;
       "dnd5e.rollConcentration": (rolls: Roll[], data: { subject?: Actor.Implementation }) => void;

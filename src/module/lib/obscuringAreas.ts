@@ -1,9 +1,10 @@
 import { MODULE_ID } from "../../midi-qol.js";
+import { testAsObserver } from "./hiding.js";
 
 /**
  * Heavily obscured areas (Fog Cloud, Stinking Cloud, Sleet Storm, Web): a region flagged `flags.midi-qol.obscures`
  * ({ seeThrough: detection mode ids }) blocks every other detection mode's line of sight into, out of and through it.
- * The test is core's own (`DetectionMode#_testPoint`), so tokens on the canvas and midi's visibility rules (canSee,
+ * The test is core's own (`DetectionMode#testVisibility`), so tokens on the canvas and midi's visibility rules (canSee,
  * seesPoint, unseen attacker and target) agree. The ground inside stays visible: only what is in the area is hidden.
  * An activity's `regionObscures` sets the flag on the area it places (activities/regions.ts). Tested in 2D, on the
  * region's level only as core's region shape is.
@@ -50,12 +51,13 @@ export function obscuredSight(from: Canvas.Point, to: Canvas.Point, modeId: stri
 }
 
 export function initObscuringAreas() {
-  globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.perception.DetectionMode.prototype._testPoint",
-    function (this: { id: string }, wrapped: Function, visionSource: { data?: { x: number, y: number } }, mode: unknown, target: unknown, test: { point: Canvas.Point }) {
-      if (!wrapped(visionSource, mode, target, test)) return false;
+  // midi's one wrapper of it: a test point behind an obscuring area is not one this mode can see, and the test runs as
+  // the vision source's token for the per-observer hidden status (lib/hiding.ts); core's test is otherwise unchanged
+  globalThis.libWrapper.register(MODULE_ID, "foundry.canvas.perception.DetectionMode.prototype.testVisibility",
+    function (this: { id: string }, wrapped: Function, visionSource: { data?: { x: number, y: number }, object?: unknown }, mode: unknown, config: { tests: { point: Canvas.Point }[] }) {
       const origin = visionSource?.data;
-      if (!origin || !areas().length) return true;
-      return !obscuredSight(origin, test.point, this.id);
+      const seen = origin && config?.tests && areas().length ? { ...config, tests: config.tests.filter(test => !obscuredSight(origin, test.point, this.id)) } : config;
+      return testAsObserver(visionSource, () => wrapped(visionSource, mode, seen));
     }, "WRAPPER");
   const changed = (region: RegionDocument.Implementation) => {
     if (region.parent !== cached?.scene) return;

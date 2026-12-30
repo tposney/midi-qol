@@ -95,6 +95,12 @@ export function activityByRef(f: FoundEntry, ref: string, itemIdentifier?: unkno
  * use applied its effect. A named activity is the rule's item's, else the used item's, else one by uuid; `item` names
  * another item (by uuid, or the creature's by identifier). Undefined: no such activity.
  */
+/** A reaction offer's use: the offer pays the reaction, so the use spends no reaction, action or bonus action (its resources and slot as the rule says) */
+function offerUseConsume(consume: boolean | UseConsume | undefined): UseConsume {
+  const parts: UseConsume = typeof consume === "object" ? consume : consume === false ? { resources: false, spellSlot: false } : {};
+  return { ...parts, reaction: false, action: false, bonusAction: false };
+}
+
 export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: Activity }) | undefined {
   const a = run.action;
   const f = run.found;
@@ -130,7 +136,7 @@ export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: 
   return {
     activity, to: text(a.to), rollAs: text(a.rollAs), condition: text(a.condition), ability: text(a.ability),
     chain: typeof a.chain === "string" || typeof a.chain === "number" ? String(a.chain) : undefined,
-    consume: consumeOf(a.consume), configure: flag(a.configure), side: side?.uuid ?? undefined,
+    consume: f.entry.offer === "reaction" ? offerUseConsume(consumeOf(a.consume)) : consumeOf(a.consume), configure: flag(a.configure), side: side?.uuid ?? undefined,
     about: typeof run.found.entry.label === "string" ? game.i18n?.localize(run.found.entry.label) : undefined,
     scaling: (run.conditionData.scaling as { own?: boolean, increase?: number } | undefined)?.own ? (run.conditionData.scaling as { increase: number }).increase : undefined,
     ...(near ? { near: { within: Number(near.within ?? 30), max: near.max === undefined ? undefined : String(near.max),
@@ -252,7 +258,8 @@ export async function activityRollAction(run: ActionRun): Promise<ActionResult> 
  * no result (a use without a save counts those it reached among its failed saves, which is no result of a roll).
  */
 export function useResult(used: Workflow | undefined, subjects: readonly TokenDocument.Implementation[] = used?.targets.documents ?? []): ActionResult {
-  if (!used || !subjects.length) return;
+  if (!used || used.aborted) return { didNothing: true };
+  if (!subjects.length) return;
   const hit = used.activity?.hasAttack ? subjects.some(t => used.hitTargets.has(t) || used.hitTargetsEC.has(t)) : undefined;
   if (used.hasSave) {
     const rolled = used.activity?.type === "check" ? "check" : "save";
