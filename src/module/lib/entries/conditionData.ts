@@ -192,6 +192,25 @@ function economyView(actor: Actor.Implementation | undefined): Record<string, un
   return view;
 }
 
+/**
+ * The helpers about creatures a condition may call, a rule's and an activity's target condition alike: `nearby` (around
+ * `nearbyOf` unless told), `bearing`, `holding`, `hasEffect`, `inside`, `fitsInside`, `light`
+ */
+export function creatureHelpers(nearbyOf: TokenLike): Record<string, unknown> {
+  return {
+    nearby: nearbyFor(nearbyOf),
+    bearing: bearingHelper,
+    holding: holdingHelper,
+    hasEffect: hasEffectHelper,
+    // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: genericActions/carried.ts)
+    inside: insideHelper,
+    // fitsInside(a, b): a fits in the room left inside b
+    fitsInside: (a: TokenLike, b: TokenLike) => { const inner = tokenDocumentOf(a), outer = tokenDocumentOf(b); return !!inner && !!outer && fitsInside(inner, outer); },
+    // light(a): "bright", "dim" or "dark" where a stands, on the scene this client views
+    light: (a: TokenLike) => { const token = tokenDocumentOf(a); return token ? lightLevelOf(token) : undefined; }
+  };
+}
+
 /** Added to an entry's condition data (conditionDataFor) */
 export function entryConditionExtras(f: FoundEntry, context: EventContext, applyingActivity: unknown, originActor: Actor.Implementation | undefined): {
   extra: Record<string, unknown>, entry: Record<string, unknown>
@@ -202,16 +221,7 @@ export function entryConditionExtras(f: FoundEntry, context: EventContext, apply
   // A Map: the condition data is built from a copy of plain objects, and a Map is shared, not copied
   const made = new Map<string, Roll.Any[]>();
   const extra: Record<string, unknown> = {
-    nearby: nearbyFor(f.near?.token ?? f.actor ?? context.actor),
-    bearing: bearingHelper,
-    holding: holdingHelper,
-    hasEffect: hasEffectHelper,
-    // inside(a): a is inside some creature; inside(a, b): a is inside b (swallowed, engulfed: genericActions/carried.ts)
-    inside: insideHelper,
-    // fitsInside(a, b): a fits in the room left inside b
-    fitsInside: (a: TokenLike, b: TokenLike) => { const inner = tokenDocumentOf(a), outer = tokenDocumentOf(b); return !!inner && !!outer && fitsInside(inner, outer); },
-    // light(a): "bright", "dim" or "dark" where a stands, on the scene this client views
-    light: (a: TokenLike) => { const token = tokenDocumentOf(a); return token ? lightLevelOf(token) : undefined; },
+    ...creatureHelpers(f.near?.token ?? f.actor ?? context.actor),
     // faces: also a named contribution's dice (a rule's damage `as`)
     dice: { duplicates, made, faces: (roll: Roll.Any | Roll.Any[] | string | null | undefined, size?: number) => faces(typeof roll === "string" ? made.get(roll) ?? workflow?.contributionRolls(roll) : roll, size) }
   };

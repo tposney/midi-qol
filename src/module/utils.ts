@@ -6014,6 +6014,9 @@ export function createConditionData(data: {
         const conditionTarget = rollData.target;
         // Its active effects (name, origin, statuses): "immune to this creature's aura" (read when first asked for)
         lazyValue(conditionTarget, "effects", () => effectsConditionData(theTargetActor));
+        // The creature itself, for the helpers that take one (hasEffect(target, ...), nearby, inside...: as a rule's target)
+        if (!("actor" in conditionTarget)) lazyValue(conditionTarget, "actor", () => theTargetActor);
+        if (!("token" in conditionTarget)) lazyValue(conditionTarget, "token", () => theTarget);
         itemsConditionData(conditionTarget, theTargetActor);
         rollData.target.saved = data.workflow?.saves.has(theTarget);
         rollData.target.failedSave = data.workflow?.failedSaves.has(theTarget);

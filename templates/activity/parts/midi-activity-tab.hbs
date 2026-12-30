@@ -121,6 +121,7 @@
             options=../AutoTargetActionOptions}}
           {{ formField fields.templatePlacement value=../source.midiProperties.templatePlacement localize=true
             options=../TemplatePlacementOptions}}
+          {{ formField fields.areaUpTo value=../source.midiProperties.areaUpTo input=@root.inputs.createCheckboxInput }}
         {{/if}}
         {{#if CEActive}}
           {{ formField fields.autoCEEffects value=../source.midiProperties.autoCEEffects options=../AutoCEEffectsOptions localize=true}}

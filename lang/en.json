@@ -2440,6 +2440,10 @@
           "label": "Place the template",
           "hint": "Where the template goes. As usual: you place it (an emanation is placed on you). The others place it without asking, centred there: on the caster, on the first target, or on the area already placed by the use that set this activity off."
         },
+        "areaUpTo": {
+          "label": "Area up to its size",
+          "hint": "The area can be made smaller as you place it (a spell whose area is \"up to\" a size, such as Hallow): hold Alt and turn the mouse wheel, one grid square a step, from one square to the area's size."
+        },
         "autoTargetAction": {
           "label": "Target on template draw",
           "hint": "When placing a template (e.g. spell) target tokens inside the template. If Levels Volumetric Templates is installed, it does the targeting."

@@ -2,13 +2,15 @@ import type { Activity, TokenOrDocument } from "../../globals.js";
 import { createConditionData, evalCondition } from "../utils.js";
 import { Workflow } from "../Workflow.js";
 import { tokenFor } from "./tokenResolver.js";
+import { creatureHelpers } from "./entries/conditionData.js";
 
 /*
  * The activity's target condition (`midiProperties.targetCondition`): which creatures it may target, beyond dnd5e's
  * target type (ally, enemy, creature...). Applied wherever a use's targets are chosen: the user's targets (dropped, or
  * marked not allowed in the target confirmation), an area's or a range's, the creatures its region's rules affect
  * later. The condition reads the creature as `target`; `target.chosen` is one the user targeted before the use
- * (Spirit Guardians' "designate creatures to be unaffected").
+ * (Spirit Guardians' "designate creatures to be unaffected"). A rule's helpers about creatures are there too
+ * (`hasEffect`, `nearby`, `inside`...: entries/conditionData.ts creatureHelpers).
  */
 
 export type TokenFilter = (token: TokenOrDocument) => boolean;
@@ -34,6 +36,8 @@ export function meetsTargetCondition(condition: string, token: TokenOrDocument, 
   if (!document) return false;
   const data = createConditionData({ workflow: context.workflow, activity: context.activity, actor: context.actor ?? context.activity?.actor ?? null, item: context.item, target: document }) as Record<string, unknown> & { target?: Record<string, unknown> };
   if (data.target) data.target.chosen = new Set(context.chosen ?? []).has(document.uuid ?? "");
+  // A rule's helpers about creatures (hasEffect, nearby, inside...): one vocabulary for both kinds of condition
+  for (const [name, helper] of Object.entries(creatureHelpers(context.actor ?? context.activity?.actor ?? null))) if (!(name in data)) data[name] = helper;
   return !!evalCondition(condition, data, { errorReturn: true, async: false });
 }
 

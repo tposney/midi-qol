@@ -1614,6 +1614,7 @@ export interface Activity extends AnyMutableObject {
     chooseEffects?: boolean;
     toggleEffect?: boolean;
     ignoreFullCover?: boolean;
+    areaUpTo?: boolean;
     targetMustBeSeen?: boolean;
     removeChatButtons: string;
     magicEffect?: boolean;

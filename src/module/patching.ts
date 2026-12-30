@@ -1910,9 +1910,27 @@ async function midiTemplatePlace(this: any, wrapped: () => Promise<any>) {
     const tokens = computeActivityTemplateTargets(activity, [document]);
     if (tokens) updateUserTargets(tokens.map(t => t.id).filter(Boolean) as string[]);
   };
+  // An area "up to" its size (midiProperties.areaUpTo: Hallow): Alt and the mouse wheel make it a grid square smaller
+  // or larger, from one square to the size it started at; otherwise the wheel rotates it as dnd5e has it
+  const upTo = !!activity?.midiProperties?.areaUpTo;
+  const fullSize = new Map<number, number>();
+  const resize = ({ event, shape }: any): false | undefined => {
+    const key = shape.type === "line" ? "length" : shape.type === "rectangle" ? "width" : "radius";
+    const now = Number(shape[key]);
+    if (!Number.isFinite(now) || !["circle", "emanation", "cone", "line", "rectangle"].includes(shape.type)) return undefined;
+    if (!fullSize.has(shape._index)) fullSize.set(shape._index, now);
+    const step = canvas!.grid!.size;
+    const next = Math.clamp(now - Math.sign(event.delta) * step, step, fullSize.get(shape._index)!);
+    shape.updateSource(key === "width" ? { width: next, height: next } : { [key]: next });
+    return false;
+  };
   const placeRegions = regions.placeRegions;
   const hadOwn = Object.hasOwn(regions, "placeRegions");
-  regions.placeRegions = (data, options = {}) => placeRegions.call(regions, data, { ...options, onMove, onChange });
+  regions.placeRegions = (data, options: { onRotate?: (args: any) => boolean | void } = {}) => {
+    const rotate = options.onRotate;
+    const onRotate = (args: any) => upTo && args.event?.altKey ? resize(args) ?? rotate?.(args) : rotate?.(args);
+    return placeRegions.call(regions, data, { ...options, onMove, onChange, onRotate });
+  };
   try {
     return await wrapped();
   } finally {
