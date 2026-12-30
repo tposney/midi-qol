@@ -6,7 +6,8 @@ import { EventDispatcher, TURN_EVENTS, type HandlerOptions, type EventHandler, t
  * The turn-event dispatcher: one place that says a combatant's turn or a round started or ended, raised once, for midi
  * (over-time effects, the economy's resets, triggers) and for modules (MidiQOL.turnEvents.on).
  *
- * It rides core's own combat lifecycle rather than working turns out from updates: core's active GM runs
+ * It rides core's own combat lifecycle rather than working turns out from updates (midi's subclass of the configured
+ * Combat class, extendCombatClass): core's active GM runs
  * Combat#_onStartTurn / _onEndTurn / _onStartRound / _onEndRound for every boundary a change crosses (several turns or
  * rounds at once, each skipped one marked `skipped`; a change of turn order ends one turn and starts another), and
  * _onEnter / _onExit as combatants join and leave. The events are raised after the system's own handling (dnd5e's use
@@ -72,39 +73,6 @@ function raise(combat: Combat.Implementation, eventId: TurnEventName, context: T
   });
 }
 
-async function onStartTurn(this: Combat.Implementation, wrapped: Function, combatant: Combatant.Implementation, context: TurnContext) {
-  await wrapped(combatant, context);
-  await raise(this, "turnStart", context, combatant);
-}
-
-async function onEndTurn(this: Combat.Implementation, wrapped: Function, combatant: Combatant.Implementation, context: TurnContext) {
-  await wrapped(combatant, context);
-  if (!context?.round) return;
-  await raise(this, "turnEnd", context, combatant);
-}
-
-async function onStartRound(this: Combat.Implementation, wrapped: Function, context: TurnContext) {
-  await wrapped(context);
-  if (context?.round === 1 && !this.previous?.round) await raise(this, "combatStart", context);
-  await raise(this, "roundStart", context);
-}
-
-async function onEndRound(this: Combat.Implementation, wrapped: Function, context: TurnContext) {
-  await wrapped(context);
-  if (!context?.round) return;
-  await raise(this, "roundEnd", context);
-}
-
-async function onEnter(this: Combat.Implementation, wrapped: Function, combatant: Combatant.Implementation) {
-  await wrapped(combatant);
-  await raise(this, "enterCombat", {}, combatant);
-}
-
-async function onExit(this: Combat.Implementation, wrapped: Function, combatant: Combatant.Implementation) {
-  await wrapped(combatant);
-  await raise(this, "exitCombat", {}, combatant);
-}
-
 type CombatState = { round?: number | null, turn?: number | null } | undefined;
 
 /** The turn moved back: an earlier round, or an earlier turn in the same round */
@@ -114,18 +82,52 @@ function rewound(previous: CombatState, current: CombatState): boolean {
   return (current.turn ?? 0) < (previous.turn ?? 0);
 }
 
-type LibWrapperRegister = { register(packageId: string, target: string, fn: (...args: never[]) => unknown, type: string): unknown };
+/**
+ * midi's events on core's combat lifecycle: Combat's turn, round, enter and exit methods, which core leaves empty for
+ * systems and modules to override (this method only runs on core's active GM). midi's class extends whatever
+ * CONFIG.Combat.documentClass is when it is set up (dnd5e's Combat5e, and any module's set before), so each override
+ * runs the chain first (dnd5e's use recovery) and then raises midi's event; a module that extends it later runs over it.
+ */
+function extendCombatClass() {
+  const Base = CONFIG.Combat.documentClass;
+  class MidiCombat extends Base {
+    override async _onStartTurn(combatant: Combatant.Stored, context: Combat.TurnEventContext) {
+      await super._onStartTurn(combatant, context);
+      await raise(this, "turnStart", context ?? {}, combatant);
+    }
+
+    override async _onEndTurn(combatant: Combatant.Stored, context: Combat.TurnEventContext) {
+      await super._onEndTurn(combatant, context);
+      if (context?.round) await raise(this, "turnEnd", context, combatant);
+    }
+
+    override async _onStartRound(context: Combat.RoundEventContext) {
+      await super._onStartRound(context);
+      if (context?.round === 1 && !this.previous?.round) await raise(this, "combatStart", context);
+      await raise(this, "roundStart", context ?? {});
+    }
+
+    override async _onEndRound(context: Combat.RoundEventContext) {
+      await super._onEndRound(context);
+      if (context?.round) await raise(this, "roundEnd", context);
+    }
+
+    override async _onEnter(combatant: Combatant.Stored) {
+      await super._onEnter(combatant);
+      await raise(this, "enterCombat", {}, combatant);
+    }
+
+    override async _onExit(combatant: Combatant.Stored) {
+      await super._onExit(combatant);
+      await raise(this, "exitCombat", {}, combatant);
+    }
+  }
+  // fvtt-types types the configured class with a generic constructor a subclass does not match
+  CONFIG.Combat.documentClass = MidiCombat as unknown as typeof CONFIG.Combat.documentClass;
+}
 
 export function setupTurnEvents() {
-  const libWrapper = (globalThis as { libWrapper?: LibWrapperRegister }).libWrapper;
-  if (!libWrapper) return;
-  const prototype = "CONFIG.Combat.documentClass.prototype";
-  libWrapper.register(MODULE_ID, `${prototype}._onStartTurn`, onStartTurn, "WRAPPER");
-  libWrapper.register(MODULE_ID, `${prototype}._onEndTurn`, onEndTurn, "WRAPPER");
-  libWrapper.register(MODULE_ID, `${prototype}._onStartRound`, onStartRound, "WRAPPER");
-  libWrapper.register(MODULE_ID, `${prototype}._onEndRound`, onEndRound, "WRAPPER");
-  libWrapper.register(MODULE_ID, `${prototype}._onEnter`, onEnter, "WRAPPER");
-  libWrapper.register(MODULE_ID, `${prototype}._onExit`, onExit, "WRAPPER");
+  extendCombatClass();
   Hooks.on("combatTurnChange", (combat: Combat.Implementation, previous: CombatState, current: CombatState) => {
     if (game.user?.isActiveGM && combat.started && rewound(previous, current)) void raise(combat, "rewind", { round: current?.round ?? 0, turn: current?.turn ?? null });
   });
