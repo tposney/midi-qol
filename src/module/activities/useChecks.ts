@@ -195,7 +195,9 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
   workflow.AoO = false;
   workflow.itemUsesReaction = false;
   const reactingActor = activity.actor;
-  const inReactionContext = !usage.midiOptions?.workflowOptions?.notReaction && !!reactingActor?.inCombat;
+  // What the use spends (lib/useConsume.ts): a part it doesn't spend isn't checked either
+  const consume = workflow.consume ?? {};
+  const inReactionContext = consume.reaction !== false && !!reactingActor?.inCombat;
   // Classified unless the caller says otherwise; follows checkReaction when not given. An attack per target's
   // per-target uses check no reactions (the first use did) but classify every target.
   if (inReactionContext && reactingActor && (options.checkAoO ?? options.checkReaction)) {
@@ -210,9 +212,9 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
     }
 
     if (workflow.AoO) workflow.itemUsesReaction = true;
-    // Taken from a reaction prompt, it is the creature's reaction whatever its casting time (War Caster's spell in
-    // place of an opportunity attack), unless it is a reaction costing none
-    if (usage.midiOptions?.isReaction && (activity.activation?.cost ?? 1) > 0) workflow.itemUsesReaction = true;
+    // Taken as the creature's reaction (`consume.reaction: true`: a reaction prompt's, a reaction offer's), whatever its
+    // casting time (War Caster's spell in place of an opportunity attack), unless it is a reaction costing none
+    if (consume.reaction === true && (activity.activation?.cost ?? 1) > 0) workflow.itemUsesReaction = true;
 
     // The budget issue and its policy: warn asks, enforce refuses, show and off let it go
     const [reactionUsed] = workflow.itemUsesReaction && reactingActor.inCombat ? await issues(activity, { workflow, only: ["reactionUsed"] }) : [];
@@ -234,7 +236,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
   workflow.itemUsesBonusAction = false;
   // needsBonusActionCheck() is deliberately not in the condition: it is false for "displayOnly", so the used-bonus-
   // action marker would never be applied (setBonusActionUsed admits "displayOnly"). Only the prompt depends on it.
-  if (!usage.midiOptions?.workflowOptions?.notBonusAction && options.checkBonusAction && activity.actor?.inCombat) {
+  if (consume.bonusAction !== false && options.checkBonusAction && activity.actor?.inCombat) {
     workflow.itemUsesBonusAction = ["bonus"].includes(activity.effectiveActivationType ?? "");
     const [bonusUsed] = workflow.itemUsesBonusAction ? await issues(activity, { workflow, only: ["bonusActionUsed"] }) : [];
     const bonusPolicy = bonusUsed ? issuePolicy(bonusUsed, activity.actor) : "off";
@@ -253,7 +255,7 @@ export async function economyChecks(activity: MidiActivity, usage: ActivityUseCo
   }
 
   // The action (Enforce actions): an attack the Attack action still has, a granted one or its Multiattack's raises nothing
-  if (!usage.midiOptions?.workflowOptions?.notAction && options.checkBonusAction && activity.actor?.inCombat) {
+  if (consume.action !== false && options.checkBonusAction && activity.actor?.inCombat) {
     const [actionUsed] = await issues(activity, { workflow, only: ["actionUsed"] });
     const actionPolicy = actionUsed ? issuePolicy(actionUsed, activity.actor) : "off";
     if (actionUsed && actionPolicy === "enforce") {

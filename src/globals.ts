@@ -1856,10 +1856,13 @@ export type ActivityUseConfiguration = InexactPartial<{
     begin: boolean;
     end: string | null;
   };
-  consume: {
-    action: boolean;
-    resources: boolean | number[];
-    spellSlot: boolean;
+  /** dnd5e's fields and midi's bonusAction/reaction (lib/useConsume.ts); false: nothing spent */
+  consume: boolean | {
+    action?: boolean;
+    bonusAction?: boolean;
+    reaction?: boolean;
+    resources?: boolean | number[];
+    spellSlot?: boolean;
   };
   event: Event;
   scaling: false | number;

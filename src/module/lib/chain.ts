@@ -2,6 +2,7 @@ import { chooseTokens } from "../services/targetConfirmation/chooseTokens.js";
 import { getDistance } from "../services/distance/service.js";
 import type { Activity } from "../../globals.js";
 import { activityTargetFilter } from "./targetFilter.js";
+import type { UseConsume } from "./useConsume.js";
 
 /*
  * Chaining (Chain Lightning, Chromatic Orb, Sweeping Attack, Superior Hunter's Prey, Words of Creation): new targets chosen among the creatures near the one the
@@ -40,7 +41,8 @@ export interface UseSpec {
   about?: string;
   /** dnd5e's scaling it is used at: the rule's own, chosen as it paid */
   scaling?: number;
-  consume?: boolean;
+  /** What the use spends: false nothing, true all it costs, or by part (lib/useConsume.ts) */
+  consume?: boolean | UseConsume;
   configure?: boolean;
   /** The most triggered uses along a chain (a formula); absent: once */
   chain?: string;

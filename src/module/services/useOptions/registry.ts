@@ -2,6 +2,7 @@ import { i18n } from "../../../midi-qol.js";
 import type { Activity, ActivityUseConfiguration } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { askOwner, registerOwnerForm } from "../../lib/askOwner.js";
+import { addCardNote } from "../../lib/cardNotes.js";
 
 /*
  * Use options: choices a player makes as a use starts (Metamagic on a spell, a weapon's mastery, a manoeuvre chosen
@@ -68,6 +69,8 @@ export interface OfferedSection {
 export interface UseOptionsState {
   offered: OfferedSection[];
   refunds: UseOptionRefund[];
+  /** What was taken and paid: its label and cost (in its section's budget) */
+  taken?: { label: string, cost?: number, costLabel?: string }[];
 }
 
 const providers = new Map<string, UseOptionProvider>();
@@ -199,6 +202,7 @@ export async function applyUseOptions(ctx: UseOptionContext & { usageConfig: Dia
     : hasUseOptions(ctx.workflow) ? await promptUseOptions(state, ctx.item.name ?? "", ctx.actor) : [];
   // A provider is applied once, with what was chosen in all of its sections
   const byProvider = new Map<string, UseOption[]>();
+  const lines = new Map<string, NonNullable<UseOptionsState["taken"]>>();
   for (const section of state.offered) {
     const options = section.options.filter(option => !option.disabled && chosen.includes(key(section, option)));
     if (!providers.has(section.provider) || !options.length) continue;
@@ -210,13 +214,24 @@ export async function applyUseOptions(ctx: UseOptionContext & { usageConfig: Dia
       return false;
     }
     byProvider.set(section.provider, [...(byProvider.get(section.provider) ?? []), ...options]);
+    lines.set(section.provider, [...(lines.get(section.provider) ?? []), ...options.map(o => ({ label: o.label, cost: o.cost, costLabel: section.budget?.label }))]);
   }
   for (const [id, options] of byProvider) {
     const result = await providers.get(id)!.apply(options, ctx);
     if (result === false) { await refundUseOptions(ctx.workflow); return false; }
     if (result) state.refunds.push(result);
+    state.taken = [...(state.taken ?? []), ...(lines.get(id) ?? [])];
   }
   return true;
+}
+
+/** The options a use took, as a note at the head of its card once it exists: one line each, with what it cost */
+export async function noteUseOptions(workflow: Workflow | undefined): Promise<void> {
+  const taken = workflow?.useOptions?.taken;
+  if (!workflow || !taken?.length) return;
+  // The cost as the dialog shows its budget (Sorcery Points: 2)
+  const lines = taken.map(t => `<p><strong>${escape(t.label)}</strong>${t.cost ? ` (${t.costLabel ? `${escape(t.costLabel)}: ` : ""}${t.cost})` : ""}</p>`);
+  await addCardNote(workflow, lines.join(""), { anchor: "top", key: "midi-qol.useOptions" });
 }
 
 /** The use stopped before its card: what its options cost is given back */

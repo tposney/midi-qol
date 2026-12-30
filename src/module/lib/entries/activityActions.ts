@@ -21,6 +21,7 @@ import { activityOf, entryItem } from "./config.js";
 import { actorsFor, withActivityModifiers, tokensFor } from "./useEvents.js";
 import { randomFreeSpot } from "../../services/genericActions/carried.js";
 import { nearTargets, type NearDisposition, type UseSpec } from "../chain.js";
+import type { UseConsume } from "../useConsume.js";
 import { finishRollNote, rollNoteMessageData, rollNoteSaveDetails, startRollNote } from "./rollNotes.js";
 import { applyingActivity, effectSourceActor } from "../effectSource.js";
 
@@ -99,6 +100,16 @@ export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: 
   const f = run.found;
   const text = (value: unknown) => typeof value === "string" && value ? value : undefined;
   const flag = (value: unknown) => typeof value === "boolean" ? value : undefined;
+  // `consume`: true/false, or by part as dnd5e's (action, resources, spellSlot) and midi's (bonusAction, reaction)
+  const consumeOf = (value: unknown): boolean | UseConsume | undefined => {
+    if (typeof value === "boolean") return value;
+    if (!value || typeof value !== "object") return undefined;
+    const parts = value as Record<string, unknown>;
+    const out: UseConsume = {};
+    for (const key of ["action", "bonusAction", "reaction", "spellSlot"] as const) if (typeof parts[key] === "boolean") out[key] = parts[key] as boolean;
+    if (typeof parts.resources === "boolean" || Array.isArray(parts.resources)) out.resources = parts.resources as boolean | number[];
+    return out;
+  };
   const ref = text(a.activity);
   const used = run.context.workflow?.item as Item.Implementation | undefined;
   const home = entryItem(f);
@@ -119,7 +130,7 @@ export function readUse(run: ActionRun, own?: Activity): (UseSpec & { activity: 
   return {
     activity, to: text(a.to), rollAs: text(a.rollAs), condition: text(a.condition), ability: text(a.ability),
     chain: typeof a.chain === "string" || typeof a.chain === "number" ? String(a.chain) : undefined,
-    consume: flag(a.consume), configure: flag(a.configure), side: side?.uuid ?? undefined,
+    consume: consumeOf(a.consume), configure: flag(a.configure), side: side?.uuid ?? undefined,
     about: typeof run.found.entry.label === "string" ? game.i18n?.localize(run.found.entry.label) : undefined,
     scaling: (run.conditionData.scaling as { own?: boolean, increase?: number } | undefined)?.own ? (run.conditionData.scaling as { increase: number }).increase : undefined,
     ...(near ? { near: { within: Number(near.within ?? 30), max: near.max === undefined ? undefined : String(near.max),
@@ -161,11 +172,10 @@ export async function useBySpec(activity: Activity, spec: UseSpec, given: { usag
   const ability = spec.ability === "spellcasting" ? (given.abilityItem?.system as { availableAbilities?: Set<string> | null } | undefined)?.availableAbilities?.first() : spec.ability;
   if (ability) foundry.utils.setProperty(usage, "midiOptions.workflowOptions.attackAbility", ability);
   if (spec.scaling !== undefined) usage.scaling = spec.scaling;
-  if (spec.consume === false) {
-    usage.consume = { resources: false, spellSlot: false, action: false };
-    // A Cast activity's cost is paid by the spell it casts, from `cause.resources` (dnd5e defaults it on)
-    usage.cause = { resources: false };
-  }
+  // Made complete as the use starts (lib/useConsume.ts)
+  if (spec.consume !== undefined) usage.consume = spec.consume;
+  // A Cast activity's cost is paid by the spell it casts, from `cause.resources` (dnd5e defaults it on)
+  if (spec.consume === false || (typeof spec.consume === "object" && spec.consume.resources === false)) usage.cause = { resources: false };
   // Placed by the rule: created there (dnd5e otherwise creates summons only when the activity prompts)
   const first = spec.place === "target" && targetUuids[0] ? fromUuidSync(targetUuids[0], { strict: false }) as TokenDocument.Implementation | null : null;
   const placements = first ? [{ x: first.x, y: first.y, elevation: first.elevation }] : spec.placements;

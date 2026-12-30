@@ -1,4 +1,4 @@
-import { collectUseOptions, refundUseOptions } from "../services/useOptions/registry.js";
+import { collectUseOptions, noteUseOptions, refundUseOptions } from "../services/useOptions/registry.js";
 import { useCause } from "../lib/useCause.js";
 import { useWorkflowClass } from "../services/useFlow/service.js";
 import { MidiActivity } from "./midiActivity.js";
@@ -20,6 +20,7 @@ import { placesItself } from "./regions.js";
 import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplate, confirmUseOffScene, useNeedsScene, autoConsumeResource, validTargetTokens, activityHasEmanationNoTemplate, areMidiKeysPressed, getActor, toMessageMode, isActivityType, speakerFor } from "../utils.js";
 import { removeFlanking } from "./activityHelpers.js";
 import { raiseUseConfigure } from "../lib/entries/useEvents.js";
+import { useConsume } from "../lib/useConsume.js";
 
 /*
  * A use of an activity (the restart is useRelaunch.ts): midi's work before dnd5e's use (prepareUse), during it
@@ -127,6 +128,8 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
     usage.workflow = new workflowClass(activity.actor ?? null, activity, speakerFor({ actor: activity.item.actor }), null, { workflowOptions });
   }
   Workflow.setUse(activity, usage.workflow!);
+  // Already complete (midi's use, useRelaunch.ts): made again only to type it
+  usage.workflow!.consume = useConsume(usage);
   usage.workflow!.sequenceId = usage.sequenceId;
   usage.workflow!.systemCard = message.systemCard;
   if ((activity.midiProperties?.rollMode ?? "default") !== "default") message.rollMode = toMessageMode(activity.midiProperties!.rollMode) as keyof CONFIG.Dice.RollModes;
@@ -265,6 +268,8 @@ export async function finishUse(used: MidiActivity, state: UseState, useResults:
   const activity: MidiActivity = usage.workflow!.activity!;
   Workflow.addWorkflow(usage.workflow);
   try {
+    // The options chosen as it started (Metamagic, a manoeuvre), noted on its card
+    await noteUseOptions(usage.workflow);
     if (await postChatCardChecks(activity, usage, dialog, message) !== true) return;
     await setupCanSeeSense(activity, usage)
     // Templates placed through the dialog's checkbox (an emanation is placed by the PlaceEmanation step)

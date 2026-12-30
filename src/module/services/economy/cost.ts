@@ -44,10 +44,12 @@ function baseCost(activity: Activity, workflow: Workflow | undefined): UseCost {
   const options = workflow.workflowOptions ?? {};
   // An over-time tick (a repeated save, damage each turn) is not the bearer's use: it costs nothing
   if (options.isOverTime) return { action: 0, bonus: 0, reaction: 0 };
+  // What the use was started to spend (lib/useConsume.ts): a part it doesn't spend costs nothing
+  const consume = workflow.consume ?? {};
   return {
-    reaction: workflow.itemUsesReaction || options.castUsesReaction ? 1 : 0,
-    bonus: workflow.itemUsesBonusAction || options.castUsesBonusAction ? 1 : 0,
-    action: workflow.inCombat && workflow.isTurn && !workflow.AoO && !workflow.itemUsesReaction && activity.activation?.type === "action" ? 1 : 0
+    reaction: consume.reaction !== false && (workflow.itemUsesReaction || options.castUsesReaction) ? 1 : 0,
+    bonus: consume.bonusAction !== false && (workflow.itemUsesBonusAction || options.castUsesBonusAction) ? 1 : 0,
+    action: consume.action !== false && workflow.inCombat && workflow.isTurn && !workflow.AoO && !workflow.itemUsesReaction && activity.activation?.type === "action" ? 1 : 0
   };
 }
 

@@ -124,6 +124,10 @@ export function registerMidiActionModels(): void {
     killAnim: bool(F("killAnim")), macro: str(F("tickMacro")),
     magic: tri(F("tickMagic")), damageFirst: bool(F("damageFirst")), incapacitated: bool(F("incapacitated")), perStack: bool(F("perStack")) });
   /** A formula, or `{ value, units }` (a range or duration with its own units) */
+  /** A use's `consume`: yes/no, or by part (lib/useConsume.ts) in dnd5e's words */
+  const consumeParts = group(F("useConsume"), { action: tri("DND5E.Action"), bonusAction: tri("DND5E.BonusAction"), reaction: tri("DND5E.Reaction"),
+    resources: tri("DND5E.CONSUMPTION.FIELDS.consumption.targets.label"), spellSlot: tri("DND5E.CONSUMPTION.FIELDS.consumption.spellSlot.label") });
+  const consume = () => new TriStateField({ ...opt, label: F("useConsume") }, { shape: value => isObj(value) ? consumeParts : undefined });
   const amount = (label: string, units: Choices) => {
     const parts = group(label, { value: formula(F("value"), true), units: select(F("units"), units) });
     return new FormulaField({ ...opt, label }, { numeric: true, shape: value => isObj(value) ? parts : undefined });
@@ -217,7 +221,7 @@ export function registerMidiActionModels(): void {
       wallsBlock: new f.BooleanField({ required: false, initial: true, label: "midi-qol.rangeTargetOptions.wallsBlock" }),
       disposition: select(F("nearDisposition"), () => Object.fromEntries(["any", "enemy", "ally"].map(v => [v, say(`midi-qol.Chain.Disposition.${v}`)]))) }),
     rollAs: select(F("useRollAs"), () => Object.fromEntries(["self", "firstTarget", "firstHitTarget", "firstMissedTarget", "firstSaveTarget", "firstFailedSaveTarget"].map(v => [v, say(`midi-qol.TriggeredActivityRollAsOptions.${v}`)]))),
-    condition: new ConditionField({ ...opt, label: F("useCondition") }), consume: tri(F("useConsume")), configure: tri(F("useConfigure")), chain: formula(F("chain")),
+    condition: new ConditionField({ ...opt, label: F("useCondition") }), consume: consume(), configure: tri(F("useConfigure")), chain: formula(F("chain")),
     rollModifier: select(F("rollModifier"), words("use", "rollModifier", MODIFIERS)), rolls: rolls(), label: label(),
     ability: select(F("useAbility"), () => ({ spellcasting: say("DND5E.Spellcasting"), ...configured("abilities")() })),
     // An ActivityOverTime change by name (an effect's turn), not an activity

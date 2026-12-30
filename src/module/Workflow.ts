@@ -1,5 +1,6 @@
 import { tokenFor } from "./lib/tokenResolver.js";
 import { scalingMax } from "./lib/usage.js";
+import type { UseConsume } from "./lib/useConsume.js";
 import { trace } from "./api/trace.js";
 import { reactorsFor } from "./lib/reactionReach.js";
 import { activityTargetFilter } from "./lib/targetFilter.js";
@@ -2156,6 +2157,8 @@ export class Workflow {
   aborted: boolean = false;
   /** What the economy ledger charged for this use (chargeUse): handed back if the use is aborted */
   chargedCost?: Record<string, number>;
+  /** What the use spends, as it started (lib/useConsume.ts): the economy checks and the charge read it */
+  consume?: UseConsume;
   /** Why the use failed (Workflow#fail): it stopped as an abort does, its card kept and marked with this */
   failure: { reason: string } | undefined;
   workflowName: string | undefined;

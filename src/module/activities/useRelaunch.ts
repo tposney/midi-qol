@@ -7,6 +7,7 @@ import { Workflow } from "../Workflow.js";
 import { MODULE_ID } from "../../midi-qol.js";
 import { finishUse, onUseConsumption, onUsePreUse, prepareUse } from "./use.js";
 import { type MidiActivity } from "./midiActivity.js";
+import { useConsume } from "../lib/useConsume.js";
 
 /*
  * A use goes through a restart. midi's `use` (installed per type) calls dnd5e's use with a use key; midi's
@@ -56,6 +57,8 @@ export function installUse() {
     globalThis.libWrapper.register(MODULE_ID, `CONFIG.DND5E.activityTypes.${type}.documentClass.prototype.use`,
       async function (this: Activity, wrapped: (...args: unknown[]) => Promise<unknown>, usage: ActivityUseConfiguration = {}, dialog: RollDialogConfig = {}, message: RollMessageConfig = {}) {
         if (isRelaunched(usage)) return wrapped(usage, dialog, message);
+        // What the use spends, complete before dnd5e first reads it (dnd5e takes only an object or false)
+        usage.consume = useConsume(usage);
         const useKey = foundry.utils.randomID();
         noteCall(useKey, usage, dialog, message);
         const first = await wrapped({ ...usage, useRelaunch: { useKey } }, dialog, message);

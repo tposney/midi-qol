@@ -76,7 +76,7 @@ export async function saveUndoData(workflow: Workflow): Promise<boolean> {
     actorUuid: workflow.actor.uuid ?? "",
     actorName: workflow.actor.name,
     chatCardUuids: [],
-    isReaction: workflow.workflowOptions?.isReaction || isReactionItem(workflow.item),
+    isReaction: workflow.consume?.reaction === true || isReactionItem(workflow.item),
     templateUuids: [],
     sequencerUuid: workflow.item.uuid ?? undefined,
   };

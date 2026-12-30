@@ -431,6 +431,12 @@ activity conditions and target filters are not rules: bare names there are the u
   `ifMissed`; an attack that also has a save is judged by its save, or by the hit when the action has only
   `ifHit` / `ifMissed`.
 
+- **What a rule's use spends**: `consume: false` spends nothing (an item's own follow-up: the use that triggered it
+  paid); `true`, what the activity costs (none given: as `true` at a use event, as `false` elsewhere); or by part, dnd5e's `action`, `resources`, `spellSlot` and midi's
+  `bonusAction`, `reaction`, each `false` to skip it (and its economy check) and the rest as the activity costs;
+  `reaction: true` makes the use the creature's reaction whatever its casting time. Another item's attack that is part of a spell (True Strike's weapon): `consume: { action: false }`, so the
+  weapon's own costs are spent but not the Action.
+
   Example (Menacing Attack, on the hit: its damage, then its Wisdom save activity on the creature hit):
   ```js
   { id: "menacing", on: "use.hit", who: { is: "self" }, offer: "ask", activity: "mqeMenaceDamage0", do: [
