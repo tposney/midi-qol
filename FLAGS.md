@@ -1607,15 +1607,15 @@ Flags marked **Truthy** are read as stored values, not evaluated per use: a CUST
 
 ## Action Tracking
 
-Track action economy usage. All action tracking flags are **Direct** (boolean/numeric/string values).
+Track action economy usage. What has been spent is kept in the economy ledger (on the combatant), not in flags: the
+used flags below are read from it, and setting one does nothing. The limits and resets are **Direct** flags.
 
 ### Reaction Tracking
 
 | Flag | Access | Description |
 |------|--------|-------------|
-| `flags.midi-qol.actions.reaction` | Direct | Reaction used (true/false) |
-| `flags.midi-qol.actions.reactionsUsed` | Direct | Number of reactions used |
-| `flags.midi-qol.actions.reactionCombatRound` | Direct | Round reaction was used |
+| `flags.midi-qol.actions.reaction` | Read only (deprecated) | Reaction used (true/false), read from the economy ledger: use `MidiQOL.economy.budget(actor, "reaction").exhausted` or `MidiQOL.hasUsedReaction(actor)` |
+| `flags.midi-qol.actions.reactionsUsed` | Read only (deprecated) | Number of reactions used, read from the ledger: use `MidiQOL.economy.budget(actor, "reaction").used` |
 | `flags.midi-qol.actions.reactionsMax` | Direct | Reactions allowed before the actor is marked as having used its reaction (default 1; 0: none) |
 | `flags.midi-qol.actions.reactionsReset` | Direct | When reactions reset, if not the default: `eachTurn` (after one turn), `rest` (on a rest), `never` |
 
@@ -1623,9 +1623,8 @@ Track action economy usage. All action tracking flags are **Direct** (boolean/nu
 
 | Flag | Access | Description |
 |------|--------|-------------|
-| `flags.midi-qol.actions.bonus` | Direct | Bonus action used (true/false) |
-| `flags.midi-qol.actions.bonusActionsUsed` | Direct | Number of bonus actions used |
-| `flags.midi-qol.actions.bonusActionCombatRound` | Direct | Round bonus action was used |
+| `flags.midi-qol.actions.bonus` | Read only (deprecated) | Bonus action used (true/false), read from the ledger: use `MidiQOL.economy.budget(actor, "bonus").exhausted` or `MidiQOL.hasUsedBonusAction(actor)` |
+| `flags.midi-qol.actions.bonusActionsUsed` | Read only (deprecated) | Number of bonus actions used, read from the ledger: use `MidiQOL.economy.budget(actor, "bonus").used` |
 | `flags.midi-qol.actions.bonusActionsMax` | Direct | Bonus actions allowed before the actor is marked as having used its bonus action (default 1; 0: none) |
 | `flags.midi-qol.actions.bonusActionsReset` | Direct | When bonus actions reset, if not the default: `eachTurn` (after one turn), `rest` (on a rest), `never` |
 
