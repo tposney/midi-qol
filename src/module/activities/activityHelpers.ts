@@ -286,7 +286,18 @@ export async function postTemplateConfirmTargets(activity: Activity, options: Mi
  * @param options the dialog's options, with the use's `workflowOptions`
  */
 export function resolveTargetConfirmation(activity: Activity, options: TargetConfirmationOptions = {}): Promise<boolean> {
-  return showTargetPick(activityPick(activity, options), options);
+  return inTurn(() => showTargetPick(activityPick(activity, options), options));
+}
+
+// One Target Confirmation at a time on a client: each edits the user's targets (and the scene tool) and puts them back
+// when it closes, so two open at once undo each other's
+let picking: Promise<unknown> = Promise.resolve();
+let picks = 0;
+function inTurn<T>(show: () => Promise<T>): Promise<T> {
+  picks++;
+  const turn = picking.then(show).finally(() => { picks--; });
+  picking = turn.catch(() => {});
+  return turn;
 }
 
 /**
@@ -294,11 +305,17 @@ export function resolveTargetConfirmation(activity: Activity, options: TargetCon
  * when cancelled. On an asked client `request` is the request it answers.
  */
 export async function pickTargets(pick: TargetPick, request?: IncomingRequest): Promise<string[] | null> {
-  const own = [...game.user?.targets ?? []].map(token => token.id);
-  try {
-    if (!await showTargetPick(pick, {}, request) || (request && (request.settledHow || !await request.claim()))) return null;
-    return [...game.user?.targets ?? []].flatMap(token => token.document.uuid ? [token.document.uuid] : []);
-  } finally { updateUserTargets(own); }
+  // Behind another pick: the requester's deadline waits until this one's dialog is shown
+  const held = picks > 0 && !!request && await request.hold(true);
+  return inTurn(async () => {
+    if (request?.settledHow) return null;
+    if (held) await request?.hold(false);
+    const own = [...game.user?.targets ?? []].map(token => token.id);
+    try {
+      if (!await showTargetPick(pick, {}, request) || (request && (request.settledHow || !await request.claim()))) return null;
+      return [...game.user?.targets ?? []].flatMap(token => token.document.uuid ? [token.document.uuid] : []);
+    } finally { updateUserTargets(own); }
+  });
 }
 
 /** The dialog for a pick; with a request, its countdown is shown and it closes when answered elsewhere */

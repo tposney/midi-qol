@@ -1,9 +1,9 @@
 import type { Activity } from "../../../globals.js";
-import { configSettings } from "../../settings.js";
-import { debugEnabled, warn } from "../../../midi-qol.js";
+import { configSettings, safeGetGameSetting } from "../../settings.js";
+import { debugEnabled, MODULE_ID, warn } from "../../../midi-qol.js";
 import { evalReactionActivationCondition, isActivityType, reactionTriggerLabelFor } from "../../utils.js";
 import { usableNow } from "../../lib/usableNow.js";
-import type { ResponseContributor } from "./service.js";
+import type { ResponseContributor, ResponseQuery } from "./service.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
 import { eventDataFor } from "../../lib/entries/responseEvents.js";
 import { allItemEntries } from "../../lib/entries/engine.js";
@@ -153,6 +153,35 @@ export const midiItemReactions: ResponseContributor = {
         }
       }
     }
-    return reactions.map(activity => ({ activityUuid: activity.uuid }));
+    return reactions.map(activity => {
+      const bonus = acOnlyBonus(activity);
+      return { activityUuid: activity.uuid, ...(bonus === undefined ? {} : { wouldChange: (query: ResponseQuery) => acBonusCouldMatter(query, bonus) }) };
+    });
   }
 };
+
+/** What a reaction adds to its creature's AC when that is all it does (Shield: effects adding a number to ac.bonus) */
+function acOnlyBonus(activity: Activity): number | undefined {
+  const { type, effects, item } = activity as unknown as { type: string, effects?: { _id?: string }[], item?: Item.Implementation };
+  if (type !== "utility" || !effects?.length || !item) return undefined;
+  let sum = 0;
+  for (const ref of effects) {
+    const effect = item.effects.get(ref._id ?? "");
+    if (!effect?.changes.length) return undefined;
+    for (const change of effect.changes as unknown as { key: string, type?: string, mode?: number, value: unknown }[]) {
+      if (change.key !== "system.attributes.ac.bonus" || !(change.type === "add" || change.mode === 2) || !Number.isNumeric(change.value)) return undefined;
+      sum += Number(change.value);
+    }
+  }
+  return sum;
+}
+
+/** An AC bonus at an attack (attacked, hit): no help against a critical, or when the total beats the AC with it too */
+function acBonusCouldMatter(query: ResponseQuery, bonus: number): boolean {
+  if (safeGetGameSetting(MODULE_ID, "ShowAllBonusOffers") || (query.about && query.about !== query.target)) return true;
+  if (!["attacked", "hit"].includes(query.eventId ?? "")) return true;
+  const event = eventDataFor(query.workflow, query.target, query.eventId) ?? {};
+  const total = Number(event.total), ac = Number(event.ac);
+  if (event.critical) return false;
+  return !Number.isFinite(total) || !Number.isFinite(ac) || (total >= ac) !== (total >= ac + bonus);
+}

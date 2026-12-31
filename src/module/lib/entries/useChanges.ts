@@ -1,4 +1,4 @@
-import { applyingActivity, effectSource, effectSourceItem, itemEffect, matchesEffect } from "../effectSource.js";
+import { applyingActivity, effectFilterFacts, effectSource, effectSourceItem, itemEffect, matchesEffect } from "../effectSource.js";
 import { configSettings } from "../../settings.js";
 import { askOwner, yesNo, FIELDS_FORM, iconSelect } from "../askOwner.js";
 import { changeSpec } from "./actionFields.js";
@@ -17,10 +17,10 @@ import type { EntryAction } from "./types.js";
 import { actorsFor, useContext } from "./useEvents.js";
 
 import { planConditionRemoval, type EffectFacts } from "./conditionRemoval.js";
-import { isEffectFilter, judgeEffect, type EffectFilter, type EffectFacts as FilterFacts } from "./effectFilter.js";
+import { isEffectFilter, judgeEffect, type EffectFilter } from "./effectFilter.js";
 import { directRoll } from "./activityActions.js";
 import { MODULE_ID } from "../../../midi-qol.js";
-import { withRuleValues } from "./namedValues.js";
+import { withChoiceValues, withRuleValues } from "./namedValues.js";
 import { effectsFromUserItems } from "../tags.js";
 
 /*
@@ -297,30 +297,6 @@ function whatList(run: ActionRun): unknown[] {
 /* Ending effects by what they are (lib/entries/effectFilter.ts) */
 
 
-type SpellFlags = { castData?: { castLevel?: number, baseLevel?: number } };
-
-/** What an effect on `actor` is, for a filter */
-function filterFacts(effect: ActiveEffect.Implementation, actor: Actor.Implementation): FilterFacts {
-  const midi = (effect.flags as Record<string, SpellFlags | undefined>)[MODULE_ID];
-  const dnd5e = (effect.flags as Record<string, { spellLevel?: number | { value?: number }, item?: { type?: string } } | undefined>).dnd5e;
-  const item = effectSourceItem(effect) as (Item.Implementation & { system: { level?: number, duration?: { units?: string } } }) | undefined;
-  // dnd5e's item types (spell) aren't in the core types
-  const itemType: string | undefined = item?.type;
-  const fromSpell = itemType === "spell" || dnd5e?.item?.type === "spell";
-  const flagged = typeof dnd5e?.spellLevel === "number" ? dnd5e.spellLevel : dnd5e?.spellLevel?.value;
-  const level = midi?.castData?.castLevel ?? midi?.castData?.baseLevel ?? flagged ?? (itemType === "spell" ? item?.system.level : undefined);
-  const isSpell = fromSpell || !!midi?.castData || flagged !== undefined;
-  const creator = item?.actor;
-  return {
-    statuses: [...effect.statuses],
-    changeKeys: ((effect.system as { changes?: { key?: string }[] } | undefined)?.changes ?? []).map(c => c.key ?? ""),
-    ...(isSpell ? { spell: { ...(typeof level === "number" ? { level } : {}), instantaneous: itemType === "spell" && item?.system.duration?.units === "inst" } } : {}),
-    originType: (creator?.system as { details?: { type?: { value?: string } } } | undefined)?.details?.type?.value,
-    concentration: effect.statuses.has("concentrating"),
-    fromOwnItem: !!effect.transfer && !!creator && creator === actor
-  };
-}
-
 /** The GM decides an effect whose spell level isn't known */
 async function gmEnds(effect: ActiveEffect.Implementation, actor: Actor.Implementation, label: string): Promise<boolean> {
   const question = game.i18n?.format("midi-qol.EndEffect.Ask", { effect: effect.name, actor: actor.name }) ?? "";
@@ -347,7 +323,7 @@ async function removeByFilter(run: ActionRun, actor: Actor.Implementation, spec:
   const label = typeof run.action.label === "string" ? run.action.label : (run.found.document as { name?: string }).name ?? run.found.entry.id;
   const ended: ActiveEffect.Implementation[] = [];
   for (const effect of actor.effects.contents) {
-    const verdict = judgeEffect(filterFacts(effect, actor), filter);
+    const verdict = judgeEffect(effectFilterFacts(effect, actor), filter);
     if (verdict.verdict === "end") ended.push(effect);
     else if (verdict.verdict === "ask" && await gmEnds(effect, actor, label)) ended.push(effect);
     else if (verdict.verdict === "check" && user) {
@@ -487,10 +463,10 @@ async function effectAction(run: ActionRun) {
       }
       foundry.utils.setProperty(data, "flags.dnd5e.dependentOn", parent.uuid);
     }
-    // The rule's numbers in the copy's changes (@rolls.<as>, @counts.<name>, @taken.<type>): what they are now
+    // The rule's numbers in the copy's changes (@rolls.<as>, @counts.<name>, @taken.<type>) and the use's choices (@choices.<id>): what they are now
     const changes: unknown = foundry.utils.getProperty(data, "system.changes");
     for (const change of Array.isArray(changes) ? changes as { value?: unknown }[] : [])
-      if (typeof change.value === "string") change.value = withRuleValues(change.value, run.conditionData);
+      if (typeof change.value === "string") change.value = withChoiceValues(withRuleValues(change.value, run.conditionData), run.conditionData);
     // And carried on the copy, for its own rules: the rule's numbers (rolls.<as>) and the use's choices, as an
     // activity's applied effect has them
     const carried = Object.entries((run.conditionData.rolls ?? {}) as Record<string, unknown>).filter(([, value]) => typeof value === "number");

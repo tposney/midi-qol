@@ -1,4 +1,5 @@
 import type { ChoiceValue } from "../lib/choices.js";
+import { withChoiceValues } from "../lib/entries/namedValues.js";
 import { tokenFor, tokenOf } from "../lib/tokenResolver.js";
 import { MODULE_ID, i18n, error } from "../../midi-qol.js";
 import { queryUser } from "../lib/midiQueries.js";
@@ -417,6 +418,8 @@ export class MidiRegionActivityBehaviorType extends foundry.data.regionBehaviors
       data.system.origin = { activity: activityUuid, behavior: behavior.uuid, item: region?.flags.dnd5e?.item };
     } else data.origin = behavior.uuid;
     const origin = areaDocument(region, activityUuid) ?? null;
+    // The cast's choices in its changes (@choices.<id>: Hallow's damage type)
+    for (const change of data.system.changes ?? []) if (typeof change.value === "string") change.value = withChoiceValues(change.value, { choices: this.choices });
     // @ts-expect-error no dnd5e-types
     data.system.changes = await ActiveEffect.implementation.forApplication(data.system.changes, origin, actor);
     if (game.user?.isGM) await actor.createEmbeddedDocuments("ActiveEffect", [data]);

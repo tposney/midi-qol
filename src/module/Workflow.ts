@@ -1966,6 +1966,8 @@ export class Workflow {
   static #saveModeAssigned(field: string): void {
     deprecation(`midi-qol | Workflow#${field} is read from each target's save and assigning it has no effect.`, { since: "14.20.0", until: "14.21.0", once: true });
   }
+  /** The actors (uuid) that took a reaction during this use: none is offered them again in it, in combat or not */
+  reactedThisUse = new Set<string>();
   /** The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers) */
   pendingSaves = new PendingSaves({
     owner: this,
@@ -3992,7 +3994,7 @@ export class Workflow {
     let usage: { midiOptions: MidiOptions } = { midiOptions: {} };
     usage.midiOptions.event = this.rollOptions.event;
     // The triggering workflow's options, but not how that one invocation was made (the attack-per-target loop's
-    // targetConfirmation "never" and rollAttackPerTarget): the triggered activity keeps its own confirmation
+    // targetConfirmation "never" and rollAttackPerTarget)
     const {
       targetConfirmation: _triggeringTargetConfirmation,
       rollAttackPerTarget: _triggeringRollAttackPerTarget,
@@ -4001,6 +4003,9 @@ export class Workflow {
     } = this.workflowOptions ?? {};
     // Only what transmission would carry: other modules' per-use state stays with this workflow.
     usage.midiOptions.workflowOptions = inheritableWorkflowOptions(inheritedWorkflowOptions);
+    // Target confirmation: the triggering use's, unless it is the per-target loop's own; none or "default": the activity's and the world's settings
+    if (_triggeringTargetConfirmation && _triggeringTargetConfirmation !== "default" && !_triggeringRollAttackPerTarget)
+      usage.midiOptions.workflowOptions.targetConfirmation = _triggeringTargetConfirmation;
     // Launched by this use, not cast (lib/entries/useEvents.ts isCasting)
     usage.midiOptions.workflowOptions.isTriggered = true;
     // A rule's formulas read the rule's data; Trigger Activity's own the activity's roll data
@@ -6287,7 +6292,9 @@ export class Workflow {
       playerInfo: { player: settings.player, GMprompt: settings.GMprompt }
     };
     const mode = saveDetails.advantage && !saveDetails.disadvantage ? "advantage" : saveDetails.disadvantage && !saveDetails.advantage ? "disadvantage" : "normal";
-    return rollTargetFor(target, { player: simulate ? undefined : settings.player, adapter: settings.adapter }, mode, { midi });
+    const byChoice = saveDetails.advantageByChoice;
+    return { ...rollTargetFor(target, { player: simulate ? undefined : settings.player, adapter: settings.adapter }, mode, { midi }),
+      ...(byChoice ? { modes: Object.fromEntries(Object.entries(byChoice).map(([choice, data]) => [choice, data.defaultButton])) } : {}) };
   }
 
   /** Where cover from the use's area is measured: its region's origin (a template's uuid read as its region's); none: from the caster */

@@ -17,7 +17,7 @@ import { saveSucceeded } from "./services/outcomeRules/service.js";
 import { targetACContributions, type TargetACContribution } from "./services/targetAC/service.js";
 import { lifeIsDown } from "./services/lifeState/service.js";
 import { isProvider } from "./api/services.js";
-import { MIDI_ROLL_ADAPTERS, requestConcentrationCheck, rollTargetFor, type PlayerAsk } from "./services/rollRequests/adapters.js";
+import { askerFor, requestConcentrationCheck, rollTargetFor, type PlayerAsk } from "./services/rollRequests/adapters.js";
 import { rollRequest } from "./services/rollRequests/service.js";
 import type { RollRequest } from "./services/rollRequests/types.js";
 import { reveals } from "./services/revealPolicy/service.js";
@@ -1964,15 +1964,15 @@ export async function handleActionSaveDialog(ctx: ActionSaveContext): Promise<bo
   // GM's own creature: its confirm dialog here
   const displayOptions = { fastForward: false, chatMessage: true, showTargetDC: true, rollMode };
   const ask: PlayerAsk = { effectName: effect.name ?? "", displayOptions: { rollMode } };
-  const request: RollRequest = {
+  const base: Omit<RollRequest, "targets"> = {
     id: foundry.utils.randomID(), kind: rollTypeString,
     choices: rollTypeString === "skill" ? { skills: saveAbility } : rollTypeString === "tool" ? { tools: saveAbility } : { abilities: saveAbility },
     dc: saveDC, showDC: true, messageMode: toMessageMode(rollMode) as RollRequest["messageMode"],
     timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000,
     cause: { label: `${actor.name}: ${effect.name}`, effectUuid: effect.uuid ?? undefined },
-    tags: { magic: saveMagic, action: true },
-    targets: [rollTargetFor(actor, owner.isSelf ? {} : { player: owner, adapter: MIDI_ROLL_ADAPTERS.player }, "normal", { ask })]
+    tags: { magic: saveMagic, action: true }
   };
+  const request: RollRequest = { ...base, targets: [rollTargetFor(actor, askerFor(actor, owner.isSelf ? undefined : owner, base), "normal", { ask })] };
   const [result] = await rollRequest(request, {
     autoRoll: async () => (await rollActionSaveHere({ actorUuid: actor.uuid ?? "", effectName: effect.name ?? "", saveDetails, displayOptions }) ?? null) as Roll[] | Roll | null
   });
@@ -4519,7 +4519,9 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     const aboutOther = aboutToken && aboutToken !== target.document ? aboutToken : undefined;
     const sourceToken = triggerTokenUuid ? tokenFor(triggerTokenUuid) ?? undefined : undefined;
     let player = playerFor(tokenFor(target));
-    const usedReaction = hasUsedReaction(target.actor);
+    const workflow: Workflow | undefined = options.workflow ?? Workflow.workflowFor(options?.activity);
+    // A reaction taken earlier in this use counts, in combat or not (the ledger records reactions only in a started combat)
+    const usedReaction = hasUsedReaction(target.actor) || !!workflow?.reactedThisUse.has(target.actor.uuid ?? "");
     if (getReactionSetting(player) === "none") return noResult;
     if (!player?.active) player = answererFor(target);
     if (!player) return noResult;
@@ -4577,7 +4579,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     // A failed save's bonuses are asked with its reactions, so the request goes with no reaction on offer
     if (options.failedSaveBonus) reactionCount += 1;
     if (reactionCount <= 0) return noResult;
-    const workflow: Workflow | undefined = options.workflow ?? Workflow.workflowFor(options?.activity);
     // The reacting player sees the card as it is now
     await workflow?.flushCardWrites();
 
@@ -4660,6 +4661,10 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       }
       result = combined.name ? { ...combined, ...savePart } : { ...noResult, ...savePart };
     }
+    // A reaction taken (an activity with a reaction's cost, or an offer costing one) counts for the rest of this use
+    const usedActivity = result?.uuid ? fromUuidSync(result.uuid, { strict: false }) as unknown as Activity | null : null;
+    if ((usedActivity?.activation?.type?.includes("reaction") && (usedActivity.activation?.value ?? 1) > 0)
+      || offerKeys.some(key => reactionOffers.get(key)?.cost?.actions?.reaction)) workflow?.reactedThisUse.add(target.actor.uuid ?? "");
     if (result?.name) {
       let count = 100;
       do {

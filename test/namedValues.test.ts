@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNamedValue, namedValue, withNamedValues } from "../src/module/lib/entries/namedValues.js";
+import { isNamedValue, namedValue, withChoiceValues, withNamedValues } from "../src/module/lib/entries/namedValues.js";
 
 const data = { config: { type: "fire", abilities: ["str", "dex"], n: 3, off: "" }, choices: { pick: "cold", "hex.drop": "acid", several: ["a", "b"], nested: { deep: 1 } } };
 
@@ -42,5 +42,16 @@ describe("values an action names", () => {
   it("returns the action itself when it names nothing, and never looks inside its branches", () => {
     const action = { type: "save", ability: ["wis"], ifSaved: [{ type: "damage", damageType: "@config.type" }] };
     expect(withNamedValues(action, data)).toBe(action);
+  });
+});
+
+describe("choices in an effect change's value", () => {
+  it("puts a chosen text or number in place, leaves anything else as written", () => {
+    expect(withChoiceValues("@choices.pick", data)).toBe("cold");
+    expect(withChoiceValues("@choices.hex.drop", data)).toBe("acid");
+    expect(withChoiceValues("@choices.nested.deep + 1", data)).toBe("1 + 1");
+    expect(withChoiceValues("@choices.several", data)).toBe("@choices.several");
+    expect(withChoiceValues("@choices.missing", data)).toBe("@choices.missing");
+    expect(withChoiceValues("@choices.pick", {})).toBe("@choices.pick");
   });
 });

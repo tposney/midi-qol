@@ -159,7 +159,8 @@ export class TargetConfirmationDialog extends HandlebarsApplicationMixin(Applica
   };
 
   static override DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions = {
-    id: "midi-qol-targetConfirmation",
+    // Its own id: one closing as the next opens would take the next's element and registration with it
+    id: "midi-qol-targetConfirmation-{id}",
     window: {
       title: "midi-qol.TargetConfirmation.Name",
       resizable: true,

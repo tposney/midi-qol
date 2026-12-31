@@ -242,17 +242,26 @@ export class IncomingRequest {
         Hooks.callAll("midi-qol.incomingRequestsChanged");
       },
       onPause: paused => {
-        void sendEvent(this.holderId, { to: "holder", id: this.id, event: paused ? "pause" : "resume" }).then(answer => {
+        void this.#ask(paused).then(answer => {
           if (!answer.ok && paused) countdown.resume(false);
-          else if (answer.remaining !== undefined) {
-            if (answer.ok) { this.#toldRemaining = answer.remaining; this.#toldAt = Date.now(); this.#paused = paused; }
-            countdown.sync(answer.remaining);
-          }
+          else if (answer.remaining !== undefined) countdown.sync(answer.remaining);
         });
       }
     });
     this.#countdowns.push(countdown);
     return countdown;
+  }
+
+  /** The requester's deadline paused or resumed (a pick waiting for another's dialog): false when the requester refused */
+  async hold(paused: boolean): Promise<boolean> {
+    if (!this.#hasDeadline || this.#settledHow) return false;
+    return (await this.#ask(paused)).ok;
+  }
+
+  async #ask(paused: boolean) {
+    const answer = await sendEvent(this.holderId, { to: "holder", id: this.id, event: paused ? "pause" : "resume" });
+    if (answer.ok && answer.remaining !== undefined) { this.#toldRemaining = answer.remaining; this.#toldAt = Date.now(); this.#paused = paused; }
+    return answer;
   }
 
   /** Asked inline by the client's own UI (the hub's inbox) when it takes choices: the picked values; undefined: not

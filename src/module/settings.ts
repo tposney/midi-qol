@@ -1205,7 +1205,8 @@ export const showItemDetailsOptions = keysToExtendedOptionsObj("showItemDetailsO
 ]);
 
 /** The save settings' values for the roll modules before they were rollRequests adapters */
-const LEGACY_ROLL_ADAPTERS: Record<string, string> = { mtb: MIDI_ROLL_ADAPTERS.monks, ftb: MIDI_ROLL_ADAPTERS.flash, rer: MIDI_ROLL_ADAPTERS.epic };
+// rc: 14.7's Roll Call choice; Roll Call registers its own adapter
+const LEGACY_ROLL_ADAPTERS: Record<string, string> = { mtb: MIDI_ROLL_ADAPTERS.monks, ftb: MIDI_ROLL_ADAPTERS.flash, rer: MIDI_ROLL_ADAPTERS.epic, rc: "roll-call" };
 
 export const rollNPCSavesOptions = keysToExtendedOptionsObj("rollNPCSavesOptions", [
   "none",

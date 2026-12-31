@@ -1,6 +1,6 @@
 import type { QueueSaveRollOptions, SaveDetails, SelectOptions, TokenOrDocument } from "../../../globals.js";
 import { i18nFormat } from "../../../midi-qol.js";
-import { providers } from "../../api/services.js";
+import { entries, providers } from "../../api/services.js";
 import { ACTION_SAVE_REQUEST, preferredActiveGM, rollAbility, SAVE_REQUEST, unTimedExecuteAsGM } from "../../GMAction.js";
 import { gmRollChoices } from "../../lib/playerWaits.js";
 import { askUser } from "../../lib/requests.js";
@@ -11,6 +11,7 @@ import { CONCENTRATION_REQUEST, dnd5eRollType, playerForActor, answererFor } fro
 import type { Workflow } from "../../Workflow.js";
 import { MIDI_ROLL_ADAPTERS } from "./ids.js";
 import { epicRolls, flashRolls, listenForRollMessages, moduleRequest, moduleUse, monksTokenBar, type RollModule } from "./modules.js";
+import { supportsRequest } from "./route.js";
 import { kindRoll, rollRequest, rollRequestsService } from "./service.js";
 import type { AdapterAnswer, AdapterEntry, AdapterSupport, RollAdapter, RollMode, RollRequest, RollRequestContext, RollTarget } from "./types.js";
 
@@ -195,7 +196,7 @@ function askPlayerRoll(request: RollRequest, target: RollTarget): Promise<Adapte
 
 /** A connected player's creature: their own roll dialog, through the request core */
 const player: RollAdapter = {
-  supports: supports(true, [...WORKFLOW_KINDS, "concentration"]),
+  supports: { ...supports(true, [...WORKFLOW_KINDS, "concentration"]), tags: ["action", "contest", "rule"] },
   send(request, targets, context) {
     if (!context.workflow) return targets.map(target => ({ answer: askPlayerRoll(request, target) }));
     const workflow = workflowOf(context);
@@ -289,6 +290,17 @@ export function rollSettingsFor(target: TokenOrDocument | Actor.Implementation, 
     : settingAdapter(setting) ?? ((gm ? GMprompt === "none" : !!player && setting === "chat") ? MIDI_ROLL_ADAPTERS.chat
     : player && !gm ? MIDI_ROLL_ADAPTERS.player : undefined);
   return { player: player ?? undefined, showRollDialog, GMprompt, adapter };
+}
+
+/**
+ * Who asks a creature for an action save, a contest side or a rule's save by another creature: the module adapter its
+ * save setting names when that one takes the request, else `player`'s dialog (none: midi rolls it)
+ */
+export function askerFor(creature: TokenOrDocument | Actor.Implementation, player: User | undefined, request: Omit<RollRequest, "targets">): { player?: User, adapter?: string } {
+  const { adapter, player: answerer } = rollSettingsFor(creature, false);
+  const module = adapter !== MIDI_ROLL_ADAPTERS.player ? entries<RollAdapter>("rollRequests").find(e => e.id === adapter)?.provider : undefined;
+  if (module && supportsRequest(module.supports, { ...request, targets: [] })) return { player: answerer, adapter };
+  return player ? { player, adapter: MIDI_ROLL_ADAPTERS.player } : {};
 }
 
 /** The save settings that name an adapter that can't answer: the setting's key and the adapter */

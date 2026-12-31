@@ -88,7 +88,7 @@ by the types' data models and the world's own actors and items.
 
 What does **not** read the rule's data: the formulas of an activity a rule uses (dnd5e's, the activity's own roll
 data), `formula: "activity"`, an applied effect's change values (DAE's; the rule fills only `@rolls.<as>`,
-`@counts.<name>`, `@taken.<type>`), a rule's `cost.amount` (the bearer's roll data: `@scale.…` bare), and an OverTime
+`@counts.<name>`, `@taken.<type>` and the use's `@choices.<id>`), a rule's `cost.amount` (the bearer's roll data: `@scale.…` bare), and an OverTime
 flag's spec, which keeps the bearer's roll data at the top level until it is converted to rules. Flag conditions,
 activity conditions and target filters are not rules: bare names there are the user's, as always.
 
@@ -175,7 +175,9 @@ activity conditions and target filters are not rules: bare names there are the u
 - An item: `use.item?.system?.identifier`; at events with a target `tags.target.fromSource.has('<identifier>')` (the
   target has an effect from one of the source's items with that identifier).
 - An effect: `hasEffect(target, '<identifier>')`, or `hasEffect(target, { effect: '<id>', origin: '<uuid>', item:
-  '<identifier>' })`.
+  '<identifier>' })`, or by what it is, the filter an effect removal takes (`{ statuses, fromTypes, spell, maxLevel,
+  changes }`: Hallow's ward, `hasEffect(target, { statuses: ['charmed', 'frightened'], fromTypes: choices.ward })`).
+  An empty `fromTypes` means any creator: guard a chosen list with `choices.ward?.length &&`.
 - **A copy of this item's effect, applied by this creature's item**: `hasEffect(t, { effect: '<id>', origin:
   origin.item?.uuid })` (a rule's `effect apply` copies have the item as origin, whichever use applied them; an item
   that should mark one creature at a time removes its earlier copies first, as Vow of Enmity's `mark` rule does).
@@ -1292,7 +1294,9 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
   A damage bonus may be written at `roll.preResult` or `roll.postResult`: both are taken once the damage is rolled.
 - **A number the rule rolled, in the effect it applies**: a change value of the item's effect may name `@rolls.<as>`,
   `@counts.<name>` or `@taken.<type>`; the `effect` action fills it as the copy is applied (a name the rule has no
-  number for is left as written). The use's own totals are DAE's (`@damageApplied`, `@damageTotal`,
+  number for is left as written). A cast's choice goes in the same way, as text: `@choices.<id>`, filled by the
+  `effect` action and by an area's effects (Hallow's Resistance: `{ key: "system.traits.dr.value", type: "add",
+  value: "@choices.damageType" }`; a list or unanswered choice is left as written). The use's own totals are DAE's (`@damageApplied`, `@damageTotal`,
   `@utilityRollTotal`). *Illustrative* (a bite that saps Strength by the d4 rolled):
   ```js
   { id: "sap", on: "use.target.each", if: "!!outcome?.attack?.hit", do: [{ type: "roll", formula: "1d4", as: "sap" },

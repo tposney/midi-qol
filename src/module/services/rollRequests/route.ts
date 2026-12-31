@@ -13,7 +13,7 @@ export function supportsRequest(support: AdapterSupport, request: RollRequest): 
   if (support.choices === "one" && abilities.length + skills.length + tools.length > 1) return false;
   if (!support.tools && tools.length) return false;
   if (!support.hiddenDC && request.dc !== undefined && !request.showDC) return false;
-  return true;
+  return (["action", "contest", "rule"] as const).every(tag => !request.tags[tag] || support.tags?.includes(tag));
 }
 
 export interface Routed {

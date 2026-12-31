@@ -456,9 +456,10 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         CoverCalculationOptions[module.id] = withOptionLabel(CoverCalculationOptions[module.id], `${i18n(CoverCalculationOptions[module.id])} - ${notInstalled}`);
       }
     });
-    // Cover providers other modules registered (MidiQOL.services) are choices too
-    for (const provider of servicesProviders("cover"))
-      if (!(provider.id in CoverCalculationOptions)) CoverCalculationOptions[provider.id] = provider.label ?? provider.id;
+    // Cover providers other modules registered (MidiQOL.services) are choices too; one that can't answer is listed but can't be chosen
+    const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
+    for (const provider of servicesProviders("cover")) if (!(provider.id in CoverCalculationOptions))
+      CoverCalculationOptions[provider.id] = { label: provider.available ? provider.label ?? provider.id : `${provider.label ?? provider.id} - ${notInstalled}`, hint: "", disabled: !provider.available };
     // Mark walledtemplates option as "not installed" when the module is not active
     const autoTargetOptionsLocalized: SelectOptions = foundry.utils.duplicate(autoTargetOptions);
     if (!installedModules.get("walledtemplates")) {
@@ -473,7 +474,6 @@ export class ConfigPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     });
     // The roll modules (and any module's adapter) are rollRequests adapters, listed by the registry
-    const notInstalled = game.i18n?.format("MODMANAGE.DepNotInstalled", { missing: "" }) ?? "";
     const rollNPCSavesOptionsLocalized = withRollAdapters(rollNPCSavesOptions, notInstalled);
     const playerRollSavesOptionsLocalized = withRollAdapters(playerRollSavesOptions, notInstalled);
 

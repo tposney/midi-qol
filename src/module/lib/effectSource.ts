@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../../midi-qol.js";
 import type { Activity } from "../../globals.js";
+import { isEffectFilter, judgeEffect, type EffectFilter, type EffectFacts as FilterFacts } from "./entries/effectFilter.js";
 
 /** An item's identifier as dnd5e reads it (`item.identifier`): the stored one, else its name's slug (a hand-made item stores none) */
 export function itemIdentifier(item: Item.Implementation | null | undefined): string | undefined {
@@ -71,11 +72,42 @@ export function itemEffect(item: Item.Implementation | null | undefined, ref: un
   return (item.effects.get(ref) ?? item.effects.getName(ref) ?? undefined) as ActiveEffect.Implementation | undefined;
 }
 
-/** `hasEffect`'s ref: an item identifier, or `{ item?, effect?, origin? }` (identifier, source effect id, the copy's origin) */
-export type EffectRef = string | { item?: string, effect?: string, origin?: string };
+/**
+ * `hasEffect`'s ref: an item identifier, `{ item?, effect?, origin? }` (identifier, source effect id, the copy's origin),
+ * or an effect filter (`{ statuses?, fromTypes?, ... }`: an effect removal would end it; Hallow's ward)
+ */
+export type EffectRef = string | { item?: string, effect?: string, origin?: string } | EffectFilter;
+
+type SpellFlags = { castData?: { castLevel?: number, baseLevel?: number } };
+
+/** What an effect on `actor` is, for a filter */
+export function effectFilterFacts(effect: ActiveEffect.Implementation, actor: Actor.Implementation): FilterFacts {
+  const midi = (effect.flags as Record<string, SpellFlags | undefined>)[MODULE_ID];
+  const dnd5e = (effect.flags as Record<string, { spellLevel?: number | { value?: number }, item?: { type?: string } } | undefined>).dnd5e;
+  const item = effectSourceItem(effect) as (Item.Implementation & { system: { level?: number, duration?: { units?: string } } }) | undefined;
+  // dnd5e's item types (spell) aren't in the core types
+  const itemType: string | undefined = item?.type;
+  const fromSpell = itemType === "spell" || dnd5e?.item?.type === "spell";
+  const flagged = typeof dnd5e?.spellLevel === "number" ? dnd5e.spellLevel : dnd5e?.spellLevel?.value;
+  const level = midi?.castData?.castLevel ?? midi?.castData?.baseLevel ?? flagged ?? (itemType === "spell" ? item?.system.level : undefined);
+  const isSpell = fromSpell || !!midi?.castData || flagged !== undefined;
+  const creator = item?.actor;
+  return {
+    statuses: [...effect.statuses],
+    changeKeys: ((effect.system as { changes?: { key?: string }[] } | undefined)?.changes ?? []).map(c => c.key ?? ""),
+    ...(isSpell ? { spell: { ...(typeof level === "number" ? { level } : {}), instantaneous: itemType === "spell" && item?.system.duration?.units === "inst" } } : {}),
+    originType: (creator?.system as { details?: { type?: { value?: string } } } | undefined)?.details?.type?.value,
+    concentration: effect.statuses.has("concentrating"),
+    fromOwnItem: !!effect.transfer && !!creator && creator === actor
+  };
+}
 
 export function matchesEffect(effect: ActiveEffect.Implementation, ref: EffectRef): boolean {
-  const want = typeof ref === "string" ? { item: ref } : ref;
+  if (isEffectFilter(ref)) {
+    const actor = (effect.parent instanceof Actor ? effect.parent : effect.parent?.actor) as Actor.Implementation | null | undefined;
+    return !!actor && judgeEffect(effectFilterFacts(effect, actor), ref).verdict === "end";
+  }
+  const want = typeof ref === "string" ? { item: ref } : ref as { item?: string, effect?: string, origin?: string };
   if (!want?.item && !want?.effect && !want?.origin) return false;
   if (want.origin && effect.origin !== want.origin) return false;
   const { item, effectId } = want.item || want.effect ? effectSource(effect) : {};

@@ -6,8 +6,8 @@ import { completeActivityUse, evalCondition, playerForActor, type MidiOptions } 
 import { configSettings } from "../../settings.js";
 import { saveSucceeded } from "../../services/outcomeRules/service.js";
 import { rollRequest } from "../../services/rollRequests/service.js";
-import { MIDI_ROLL_ADAPTERS } from "../../services/rollRequests/ids.js";
-import { rollTargetFor } from "../../services/rollRequests/adapters.js";
+import { askerFor, rollTargetFor } from "../../services/rollRequests/adapters.js";
+import type { RollRequest } from "../../services/rollRequests/types.js";
 import { getDistance } from "../../services/distance/service.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { isTracked, spend } from "../../services/economy/ledger.js";
@@ -330,16 +330,20 @@ function rollerOf(run: ActionRun): Actor.Implementation | undefined {
  */
 export async function rollBy(actor: Actor.Implementation, kind: "save" | "check", spec: DirectSpec, conditionData: Record<string, unknown>, label: string, note?: ChatMessage.Implementation, against?: string): Promise<boolean | undefined> {
   const owner = playerForActor(actor) as User.Implementation | undefined;
-  if (!owner || owner.isSelf || !owner.active || owner.isGM) return directRoll(actor, kind, spec, conditionData, note, against);
   const dc = dcOf(spec.dc, conditionData);
   if (dc === undefined) return undefined;
   const skills = [spec.skill ?? []].flat();
   const abilities = [spec.ability ?? []].flat();
   const rollType = kind === "check" && skills.length ? "skill" : kind;
-  const [result] = await rollRequest({
+  const base: Omit<RollRequest, "targets"> = {
     id: foundry.utils.randomID(), kind: rollType, choices: rollType === "skill" ? { skills } : { abilities }, dc, showDC: true,
-    messageMode: "public", timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, cause: { label }, tags: {},
-    targets: [rollTargetFor(actor, { player: owner, adapter: MIDI_ROLL_ADAPTERS.player }, "normal", note || against
+    messageMode: "public", timeoutMs: (configSettings.playerSaveTimeout ?? 0) * 1000, cause: { label }, tags: { rule: true }
+  };
+  const who = askerFor(actor, owner && !owner.isSelf && owner.active && !owner.isGM ? owner : undefined, base);
+  if (!who.adapter) return directRoll(actor, kind, spec, conditionData, note, against);
+  const [result] = await rollRequest({
+    ...base,
+    targets: [rollTargetFor(actor, who, "normal", note || against
       ? { ask: { saveDetails: { ...(note ? rollNoteSaveDetails(note, actor) : {}), ...(against ? { against } : {}) } } } : undefined)]
   });
   return result?.success;

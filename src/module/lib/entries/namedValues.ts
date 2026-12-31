@@ -44,6 +44,21 @@ export function withRuleValues(text: string, data: Record<string, unknown>): str
   });
 }
 
+const CHOICE_VALUE = /@choices\.([\w-]+(?:\.[\w-]+)*)/g;
+
+/**
+ * An effect change's value with the use's choices in place (`@choices.<id>`: a chosen damage type, Hallow's
+ * Resistance); a choice that isn't text or a number is left as written
+ * @param text the change's value
+ * @param data the rule's condition data
+ */
+export function withChoiceValues(text: string, data: Record<string, unknown>): string {
+  return text.replace(CHOICE_VALUE, (written, path: string) => {
+    const value = namedValue(data, `@choices.${path}`);
+    return typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? String(value) : written;
+  });
+}
+
 // Nothing: also a several-choice setting with none chosen
 const empty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
 

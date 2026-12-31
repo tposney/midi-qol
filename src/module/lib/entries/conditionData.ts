@@ -143,7 +143,7 @@ function holdingHelper(a: TokenLike, ...kinds: string[]): boolean {
   });
 }
 
-/** `hasEffect(a, ref)`: a (a token, an actor, a condition's creature) has an effect matching `ref` (lib/effectSource.ts) */
+/** `hasEffect(a, ref)`: a (a token, an actor, a condition's creature) has an effect matching `ref`, a ref or an effect filter (lib/effectSource.ts) */
 function hasEffectHelper(a: TokenLike | { actor?: Actor.Implementation }, ref: EffectRef): boolean {
   const actor = a instanceof Actor ? a : (a as { actor?: Actor.Implementation } | null)?.actor;
   return effectsMatching(actor as Actor.Implementation | undefined, ref).length > 0;
