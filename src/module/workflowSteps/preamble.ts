@@ -147,6 +147,7 @@ export function registerPreambleSteps(): void {
       const region = fromUuidSync(uuid, { strict: false });
       if (region instanceof RegionDocument) await writeRegion(region, { update: { flags: { [MODULE_ID]: { choices: workflow.choices } } } });
     }
+    await workflow.attachAreasAwaitingChoices();
     return "midi-qol.ValidateRoll";
   });
 

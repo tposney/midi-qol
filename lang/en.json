@@ -2442,7 +2442,7 @@
         },
         "areaUpTo": {
           "label": "Area up to its size",
-          "hint": "The area can be made smaller as you place it (a spell whose area is \"up to\" a size, such as Hallow): hold Alt and turn the mouse wheel, one grid square a step, from one square to the area's size."
+          "hint": "The area can be made smaller as you place it (a spell whose area is \"up to\" a size, such as Hallow): hold Ctrl and Alt and turn the mouse wheel, one grid square a step, from one square to the area's size."
         },
         "autoTargetAction": {
           "label": "Target on template draw",

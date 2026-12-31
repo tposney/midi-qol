@@ -41,7 +41,7 @@ import { TokenDocumentSet, hookTarget, tokenOf } from "./lib/tokenDocumentSet.js
 import { AddedActivity, addedIdOfDamage, addedIdOfRoll, isBaseDamageRoll, type AddedOptions, type StoredAdded } from "./lib/addedActivities.js";
 import type { TagSnapshot } from "./lib/tags.js";
 import { refusesCondition } from "./lib/entries/bearerEvents.js";
-import { chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
+import { choiceDeclarations, chosenEffectId, rolledDamageTypeChoice, type ChoiceValue, type StoredChoice } from "./lib/choices.js";
 import { RecordFacts, attributionMap, attributionTriples, cardDamageMessages, cardDamageRolls, cardMidi, rollTypeOf, cardOtherConsumption, messagesFrom, recordList, storedMidiFlag } from "./lib/cardState.js";
 import { CardStateStore, jsonSafe, type DamageContribution } from "./lib/cardStateStore.js";
 import { preferredActiveGM, rollAbility, useDamageList, SAVE_REQUEST, unTimedExecuteAsGM } from "./GMAction.js";
@@ -1980,6 +1980,9 @@ export class Workflow {
   }
   /** The actors (uuid) that took a reaction during this use: none is offered them again in it, in combat or not */
   reactedThisUse = new Set<string>();
+  /** The Choices step has run: areas placed before it wait for it (their first entries read the choices) */
+  choicesAsked = false;
+  #areasAwaitingChoices: (() => Promise<void>)[] = [];
   /** The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers) */
   pendingSaves = new PendingSaves({
     owner: this,
@@ -2736,6 +2739,12 @@ export class Workflow {
     return this.resume(event);
   }
 
+  /** The Choices step has stored the choices: the areas waiting for them get their behaviours */
+  async attachAreasAwaitingChoices(): Promise<void> {
+    this.choicesAsked = true;
+    for (const attach of this.#areasAwaitingChoices.splice(0)) await attach();
+  }
+
   async processPlacedTemplates(templates: (MeasuredTemplateDocument | RegionDocument)[], activity?: Activity): Promise<boolean> {
     if (!templates || templates.length === 0) return false;
     const expectedCount = Number(activity?.target?.template?.count) || 1;
@@ -2764,7 +2773,10 @@ export class Workflow {
           ? activity
           // @ts-expect-error no dnd5e types for activities iterable
           : activity.item?.system?.activities?.find((a: any) => a.isOverTimeFlag);
-        if (isMidiActivityType(activity)) await attachRegionActivityBehavior(activity, regionDoc, this, overTimeActivity, this.spellLevel);
+        if (!isMidiActivityType(activity)) continue;
+        const attach = () => attachRegionActivityBehavior(activity, regionDoc, this, overTimeActivity, this.spellLevel);
+        if (!this.choicesAsked && choiceDeclarations(this.activity).length) this.#areasAwaitingChoices.push(attach);
+        else await attach();
       }
     }
     if (this.suspended && this.currentStep === "midi-qol.AwaitTemplate") {
