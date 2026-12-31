@@ -58,6 +58,8 @@ export interface ChoiceDeclaration {
   each?: string;
   /** allocate: the shares may add up to less than the total (Mass Heal's "up to 700") */
   upTo?: boolean;
+  /** creatures: those the chooser can't see are listed too (Spirit Guardians' "designate creatures", with no sight required) */
+  unseen?: boolean;
   /** Nobody is asked: this many of the options (a formula) taken at random; one, unless multi (a list) */
   random?: number | string;
   /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */
@@ -258,10 +260,10 @@ registerChoiceSource("config", { options: ({ declaration }) => {
 } });
 registerChoiceSource("statuses", { options: ({ declaration, workflow, subjects }) => conditionChoices(declaration, workflow, subjects) });
 registerChoiceSource("targets", { as: "token", options: context => targetsOf(context).map(token => ({ value: token.uuid ?? "", label: token.name ?? "", doc: token })) });
-// The creatures the one choosing can see; picking one from a list, itself first ("you or one creature")
+// The creatures the one choosing can see (`unseen`: every creature on the scene); picking one from a list, itself first ("you or one creature")
 registerChoiceSource("creatures", { as: "token", options: context => {
   const own = tokenOf(tokenFor(subjectOf(context)));
-  const seen = own ? findNearby(null, own, Infinity, { isSeen: true, includeIncapacitated: true }) : [];
+  const seen = own ? findNearby(null, own, Infinity, { isSeen: !context.declaration.unseen, includeIncapacitated: true }) : [];
   return [...(own && !context.declaration.multi ? [own] : []), ...seen]
     .map(token => ({ value: token.document.uuid ?? "", label: token.name ?? "", doc: token.document }));
 } });

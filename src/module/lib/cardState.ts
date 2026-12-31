@@ -48,6 +48,8 @@ export const STATE_KEYS = [
   "tagSnapshots",
   // The use's choices (lib/choices.ts): a list of { id, value }
   "choices",
+  // The choices this use made that go with its cast (choose.keep), by rule id: { [id]: value }
+  "castChoices",
   // The use's redirections (lib/entries/redirection.ts): a list of { from, to?, label, at }
   "redirections",
   // Where the use is held (lib/holds.ts): { point, kind, since }, absent when not held

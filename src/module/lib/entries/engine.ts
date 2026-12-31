@@ -21,7 +21,7 @@ import { rulesDocumentOf } from "../rulesDocument.js";
 import { meleeReach } from "../../services/economy/reach.js";
 import { updateDocument } from "../../GMAction.js";
 import { addTally, tallyValues, type TallyRecord } from "./limits.js";
-import { currentKept, keepRecord, keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type KeptRecord, type StoredLimit } from "./limits.js";
+import { keepStamp, limitKey, limitStamp, selectGroups, spendStoredLimit, withinLimit, type CombatPosition, type StoredLimit } from "./limits.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { isEntry, isEntryAction } from "./types.js";
 import { BRANCH_KEYS, branchFor, branchKeys, branchesOf, type Rolled } from "./branches.js";
@@ -986,8 +986,8 @@ export async function entryHolds(f: FoundEntry, conditionData: Record<string, un
  * Why a rule can't be taken now: its condition fails or its choice has nothing to offer, its limit is spent, its cost
  * can't be paid (`free`: paid for already, a kept choice or one chosen at casting: only its condition); undefined: it can
  */
-async function refusal(f: FoundEntry, context: EventContext, conditionData: Record<string, unknown>, free = false): Promise<"condition" | "limit" | "cost" | undefined> {
-  if (!await entryHolds(f, conditionData) || nothingToChoose(f, context, conditionData)) return "condition";
+async function refusal(f: FoundEntry, context: EventContext, conditionData: Record<string, unknown>, free = false, choosesLater = false): Promise<"condition" | "limit" | "cost" | undefined> {
+  if (!await entryHolds(f, conditionData) || (!choosesLater && nothingToChoose(f, context, conditionData))) return "condition";
   if (free) return undefined;
   if (!limitAllows(f, context)) return "limit";
   // Its lowest scaling value on offer is what must be payable (a level 1 slot gone, a level 2 one left)
@@ -1164,44 +1164,32 @@ export async function spendEntryLimit(f: FoundEntry, context: EventContext): Pro
   }
 }
 
-/** A choice's keep period (choose.keep: { per: "turn" | "round" }) */
-function keepPer(f: FoundEntry): "turn" | "round" | undefined {
-  const per = ((f.entry.choose as { keep?: { per?: unknown } } | undefined)?.keep)?.per;
-  return per === "turn" || per === "round" ? per : undefined;
-}
+/*
+ * A choice carried with its cast (choose.keep: Careful Spell's protected creatures): never kept on the actor, so a new
+ * cast starts without it. It goes to the areas the use placed, for as long as each lasts (their uses are given the
+ * area's choices), and to the uses this one launches (a Then activity, a rule's use, a chain's leap: the workflow's
+ * castChoices).
+ */
+const keeps = (f: FoundEntry) => !!(f.entry.choose as { keep?: unknown } | undefined)?.keep;
 
-function storedKept(actor: Actor.Implementation | undefined): KeptRecord[] {
-  const stored = actor?.getFlag(MODULE_ID, "keptChoices");
-  return Array.isArray(stored) ? stored : [];
-}
-
-const useItemUuid = (context: EventContext) => context.workflow?.item?.uuid ?? context.item?.uuid ?? undefined;
-
-/** A kept choice being asked for (entry and item): another use of that item waits for its answer rather than asking too */
-const pendingKeeps = new Map<string, { promise: Promise<void>, use: object | undefined }>();
-function keepKeyOf(f: FoundEntry, context: EventContext): string | undefined {
-  const item = useItemUuid(context);
-  return keepPer(f) && item ? `${limitKey(documentUuid(f.document), f.entry.id)}|${item}` : undefined;
-}
-
-/** The entry's choice kept from earlier for this use's item, while its period lasts */
+/** The entry's choice as its cast made it: given by the use that launched this one, or by the area this use is of */
 export function keptChoice(f: FoundEntry, context: EventContext): { value: unknown } | undefined {
-  const per = keepPer(f);
-  const item = useItemUuid(context);
-  if (!per || !item || !f.actor) return undefined;
-  return currentKept(storedKept(f.actor), limitKey(documentUuid(f.document), f.entry.id), item, keepStamp(per, combatPosition(context), game.time.worldTime));
+  const workflow = context.workflow;
+  if (!keeps(f) || !workflow) return undefined;
+  const options = workflow.workflowOptions;
+  const value = options?.castChoices?.[f.entry.id] ?? (useCause(workflow) === "area" ? (options?.choices as Record<string, unknown> | undefined)?.[f.entry.id] : undefined);
+  return value === undefined ? undefined : { value };
 }
 
-/** Keep a choice just made, for its period */
+/** A carried choice just made: for the uses this one launches, and on the areas it placed */
 async function keepChoice(f: FoundEntry, context: EventContext, value: unknown): Promise<void> {
-  const per = keepPer(f);
-  const item = useItemUuid(context);
-  if (!per || !item || !f.actor) return;
-  const combat = combatPosition(context);
-  const time = game.time.worldTime;
-  const record: KeptRecord = { key: limitKey(documentUuid(f.document), f.entry.id), stamp: keepStamp(per, combat, time), item, value };
-  const current = [keepStamp("turn", combat, time), keepStamp("round", combat, time)];
-  await updateDocument(f.actor, { [`flags.${MODULE_ID}.keptChoices`]: keepRecord(storedKept(f.actor), record, current) });
+  const workflow = context.workflow;
+  if (!keeps(f) || !workflow) return;
+  workflow.setCastChoice(f.entry.id, value);
+  for (const uuid of workflow.templateUuids) {
+    const region = fromUuidSync(uuid, { strict: false });
+    if (region instanceof RegionDocument) await updateDocument(region, { [`flags.${MODULE_ID}.choices.${f.entry.id}`]: value });
+  }
 }
 
 /* Running */
@@ -1680,26 +1668,16 @@ export async function judgeEvent(eventId: string, context: EventContext): Promis
   trace("rules", eventId);
   type Candidate = { found: FoundEntry, conditionData: Record<string, unknown>, entry: Entry, ask: boolean, kept?: { value: unknown }, prepaid?: boolean };
   const candidates: Candidate[] = [];
-  // Keep choices being asked: this use's own asks, released once taken or declined
-  const asking: (() => void)[] = [];
-  const discard = () => { for (const release of asking.splice(0)) release(); };
+  // Nothing is held for a judged event: giving it up is not running it
+  const discard = () => undefined;
   try {
   for (const f of collectEntries(eventId, context)) {
     const offer = f.entry.offer ?? "always";
     // Chosen as the use started: its limit, cost and group were taken then
     const prepaid = offer === "casting" && !!context.workflow && !!castingChosen.get(context.workflow)?.has(castingKey(f));
     if (context.offers === "casting" && !prepaid) continue;
-    // Another use of this item is asking for this choice (an area's saves for several creatures at once): its answer first
-    const keepKey = f.entry.choose ? keepKeyOf(f, context) : undefined;
-    const pending = keepKey ? pendingKeeps.get(keepKey) : undefined;
-    if (pending && pending.use !== context.workflow) await pending.promise;
-    // A choice kept from earlier (choose.keep): taken again by itself, already paid for
+    // A choice its cast made (choose.keep): taken again by itself, paid for by the cast
     const kept = f.entry.choose ? keptChoice(f, context) : undefined;
-    if (keepKey && !kept && (offer === "ask" || offer === "reaction") && !pendingKeeps.has(keepKey)) {
-      let release!: () => void;
-      pendingKeeps.set(keepKey, { promise: new Promise<void>(resolve => { release = resolve; }), use: context.workflow });
-      asking.push(() => { pendingKeeps.delete(keepKey); release(); });
-    }
     // Not chosen at casting: only a choice kept from a use that was runs
     if (offer === "casting" && !prepaid && !kept) continue;
     if (kept && context.offers && context.offers !== "automatic") continue;
@@ -1826,9 +1804,9 @@ export interface CastingOffer { key: string, found: FoundEntry, conditionData: R
 /** The casting offers this use has: the actor's entries with offer "casting" whose condition holds as the use starts */
 export async function castingOffers(context: EventContext): Promise<CastingOffer[]> {
   const { actor } = context;
-  // An effect's repeat (Slow's turn-end save) is no casting: nothing is chosen as it starts. An area's or a chain's use
-  // is part of its cast (Careful Spell at Spirit Guardians' first save), asked once there
-  if (context.workflow && useCause(context.workflow) === "overTime") return [];
+  // Chosen only as a creature's own use starts: an effect's repeat, an area's use, a chain's leap or a use another
+  // launched is part of something already cast (a choice it made goes with it: keptChoice)
+  if (context.workflow && !["direct", "reaction"].includes(useCause(context.workflow))) return [];
   // Nor is an action a spell gives once cast (Sense Magic): no Metamagic for it
   if (context.workflow && isSpellFollowUp(context.workflow)) return [];
   const own = context.activity?.item ?? context.item;
@@ -1844,8 +1822,9 @@ export async function castingOffers(context: EventContext): Promise<CastingOffer
       if (f.entry.offer !== "casting" || seen.has(castingKey(f)) || (f.actor && f.actor !== actor)) continue;
       seen.add(castingKey(f));
       const conditionData = conditionDataFor(f, context);
-      // Offered though it can't be paid for (shown, not allowed); a choice kept from earlier this turn runs by itself
-      const refused = await refusal(f, context, conditionData);
+      // Offered though it can't be paid for (shown, not allowed); a choice its cast made runs by itself
+      // Its pick is asked at its own event (an area's targets are known at the save, not as the cast starts)
+      const refused = await refusal(f, context, conditionData, false, ![f.entry.on].flat().includes("use.configure"));
       if ((refused && refused !== "cost") || (f.entry.choose && keptChoice(f, context))) continue;
       list.push({ key: castingKey(f), found: f, conditionData, allowed: !refused });
     }

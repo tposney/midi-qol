@@ -245,6 +245,7 @@ export async function activityRollAction(run: ActionRun): Promise<ActionResult> 
     usage: { midiOptions: {
       ...(area ? { trigger: { mod: 0, area: { counts: area.counts } } } : {}),
       workflowOptions: { targetConfirmation: "none", autoRollAttack: true, autoRollDamage: "always", fastForwardAttack: true, fastForwardDamage: true, isTriggered: true,
+        ...(Object.keys(run.context.workflow?.castChoices ?? {}).length ? { castChoices: run.context.workflow!.castChoices } : {}),
         ...(area?.center ? { coverOrigin: { ...area.center, elevation: area.elevation } } : {}) } } },
     targetUuids: subjects.map(t => t.uuid).filter((uuid): uuid is string => !!uuid), anchor, side: bearer,
     data: target => target ? targetDataFor(run, target) : run.conditionData, limitData: run.conditionData, abilityItem: entryItem(run.found), label: spec.activity.name ?? run.found.entry.id });

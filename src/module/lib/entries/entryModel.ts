@@ -54,6 +54,7 @@ export function choiceFields(): Fields {
     total: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceTotal" }),
     each: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceEach" }),
     upTo: new f.BooleanField({ required: false, label: "midi-qol.Entries.Form.ChoiceUpTo" }),
+    unseen: new f.BooleanField({ required: false, label: "midi-qol.Entries.Form.ChoiceUnseen" }),
     random: new FormulaField({ ...opt, label: "midi-qol.Entries.Form.ChoiceRandom" }, { numeric: true }),
   };
 }
@@ -73,7 +74,7 @@ export function entryFields(): Fields {
     if: new ConditionField({ ...opt, label: F("if") }),
     choose: group(F("choose"), {
       ...choiceFields(),
-      keep: group("midi-qol.EntryEditor.Choice.keep", { per: new SelectField({ ...opt, label: "midi-qol.Entries.Form.LimitPer" }, { choices: words("Limit", ["turn", "round"]) }) }),
+      keep: new f.BooleanField({ required: false, label: "midi-qol.EntryEditor.Choice.keep" }),
       if: new ConditionField({ ...opt, label: F("if") })
     }),
     offer: new SelectField({ ...opt, label: F("offer") }, { choices: words("Offer", ["always", "ask", "reaction", "toggle", "casting"]) }),

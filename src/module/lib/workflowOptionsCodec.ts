@@ -109,7 +109,7 @@ export const inheritableWorkflowOptions = <T>(options: T): T => decodeWorkflowOp
 export const MIDI_OPTION_KEYS = new Set([
   "activityId", "activityIdentifier", "addOptionalBonuses", "advantage", "askRemembered", "allowIncapacitated", "asUser", "attackAbility", "attackMode",
   "attackPerTarget", "attackRollDSN", "attackSplit", "autoConsumeResource", "autoFastAttack", "autoRollAttack",
-  "autoRollDamage", "cardNote", "castUsesBonusAction", "castUsesReaction", "chain", "chatMessage", "checkGMStatus", "checkGMstatus", "choices", "damageTypeChoice", "deferred",
+  "autoRollDamage", "cardNote", "castChoices", "castUsesBonusAction", "castUsesReaction", "chain", "chatMessage", "checkGMStatus", "checkGMstatus", "choices", "damageTypeChoice", "deferred",
   // A damage reaction's use is given the damage it answers (utils.ts, reactiondamage / reactionheal)
   "damageDetail", "damageTotal", "sourceAmmoUuid",
   // The point a template is placed at without asking (a trap, a rule placing an area)

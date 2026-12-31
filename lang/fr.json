@@ -1423,7 +1423,7 @@
   "midi-qol.EntryEditor.Branch.then": "En cas de réussite :",
   "midi-qol.EntryEditor.Choice.from": "Parmi ces états",
   "midi-qol.EntryEditor.Choice.idHint": "Son id : les entrées lisent la réponse comme choices.<id>",
-  "midi-qol.EntryEditor.Choice.keep": "Conservé pour",
+  "midi-qol.EntryEditor.Choice.keep": "Suit le sort lancé (ses zones, les utilisations qu'il déclenche)",
   "midi-qol.EntryEditor.Choice.kind": "Le joueur choisit",
   "midi-qol.EntryEditor.Choice.max": "au plus (une formule)",
   "midi-qol.EntryEditor.Choice.min": "au moins",

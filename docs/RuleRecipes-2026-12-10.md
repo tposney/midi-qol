@@ -1103,14 +1103,16 @@ shipped `cost` also has a `label`). Empowered and Seeking are offered after a ro
 
   Everything `change` can alter, and at which events, is in the wiki's action reference (`change`).
 - **Choosing creatures**: `choose: { kind: "targets", max }` at `use.saves`, then `to: "choices.<rule id>"`
-  limits each action to the chosen ones. `keep: { per: "turn" }` remembers the choice for the turn's later saves.
+  limits each action to the chosen ones. `keep: true` makes the choice go with the cast: to the areas the use placed,
+  for as long as each lasts (a creature entering Spirit Guardians later), and to the uses it launches (a Then
+  activity, a rule's `use`, a chain's leap), which take it by themselves, already paid. A new cast starts without it.
 
   Example (Careful Spell: chosen creatures succeed, and take no damage where the save halves):
   ```js
   { id: "careful", on: "use.saves",
-    choose: { kind: "targets", max: "max(1, @self.abilities.cha.mod)", keep: { per: "turn" } },
+    choose: { kind: "targets", max: "max(1, @self.abilities.cha.mod)", keep: true },
     do: [{ type: "modifier", mode: "success", rolls: "save", to: "choices.careful" },
-         { type: "damageChange", stage: "complete", multiplier: 0, to: "choices.careful", if: "use.activity.damage?.onSave === 'half'" }] }
+         { type: "damageChange", stage: "complete", multiplier: 0, to: "choices.careful", if: "(workflow.saveActivity ?? use.activity).damage?.onSave === 'half'" }] }
   ```
   Contrast (Heightened Spell: one chosen creature saves at Disadvantage):
   `choose: { kind: "targets", max: 1 }`, `do: [{ type: "modifier", mode: "disadvantage", rolls: "save", to: "choices.heightened" }]`.

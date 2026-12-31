@@ -410,8 +410,6 @@ declare module "fvtt-types/configuration" {
       "midi-qol"?: {
         /** Per-turn and per-round entry limits, stamped (lib/entries/limits.ts) */
         entryLimits?: import("./module/lib/entries/limits.js").StoredLimit[];
-        /** Entries' choices kept beyond their use (choose.keep), by entry id */
-        keptChoices?: import("./module/lib/entries/limits.js").KeptRecord[];
         tallies?: import("./module/lib/entries/limits.js").TallyRecord[];
         /** Damage taken since its last turn started, by type and total (lib/takenSinceTurn.ts) */
         takenSinceTurn?: Record<string, number>;

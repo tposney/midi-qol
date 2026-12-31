@@ -1000,6 +1000,17 @@ export class Workflow {
     const kept = this.#persisted.scalar<StoredChoice[]>("choices", []).filter(choice => choice.id !== id);
     this.#persisted.setScalar("choices", [...kept, { id, value }]);
   }
+  /**
+   * The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by
+   * rule id: those the use that launched it gave it, and its own. A use it launches is given them; a new cast has none
+   */
+  get castChoices(): Record<string, unknown> {
+    return { ...(this.workflowOptions?.castChoices ?? {}), ...this.#persisted.scalar<Record<string, unknown>>("castChoices", {}) };
+  }
+  setCastChoice(id: string, value: unknown): void {
+    if (this.readOnly) return;
+    this.#persisted.setScalar("castChoices", { ...this.#persisted.scalar<Record<string, unknown>>("castChoices", {}), [id]: value });
+  }
   /** Where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
   get hold(): UseHold | undefined { return this.#persisted.scalar<UseHold | undefined>("hold", undefined) ?? undefined; }
   set hold(hold: UseHold | undefined) { if (!this.readOnly) this.#persisted.setScalar("hold", hold); }
@@ -4008,6 +4019,7 @@ export class Workflow {
       usage.midiOptions.workflowOptions.targetConfirmation = _triggeringTargetConfirmation;
     // Launched by this use, not cast (lib/entries/useEvents.ts isCasting)
     usage.midiOptions.workflowOptions.isTriggered = true;
+    if (Object.keys(this.castChoices).length) usage.midiOptions.workflowOptions.castChoices = this.castChoices;
     // A rule's formulas read the rule's data; Trigger Activity's own the activity's roll data
     const limitData = spec.data?.() ?? (this.activity.getRollData?.() ?? {}) as Record<string, unknown>;
     // The chain so far: this use's targets taken, one more leap; the first use sets the limit
@@ -8061,6 +8073,8 @@ export type WorkflowOptions = InexactPartial<{
   areaDependsOn: string;
   /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
   areaTargets: boolean;
+  /** The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by rule id */
+  castChoices: Record<string, unknown>;
   /** The use's presentation override ("none": no cues presented) */
   presentation: "none" | import("./lib/cues.js").Cue["presentation"];
   allowIncapacitated: boolean;
