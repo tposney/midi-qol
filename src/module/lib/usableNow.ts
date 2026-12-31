@@ -4,10 +4,8 @@ import { maxCastLevel } from "../utils.js";
 
 type UsableActivity = Activity & {
   activity?: { id?: string },
-  relativeUUID?: string,
-  _prepareUsageConfig?(config: object): object,
-  _prepareUsageUpdates?(config: object, options: object): Promise<unknown>
-};
+  relativeUUID?: string
+} & ConsumingActivity;
 
 /**
  * Whether the creature could use the activity now, the action economy aside (MidiQOL.economy.usableNow): dnd5e
@@ -34,18 +32,33 @@ export async function usableNow(activity: UsableActivity, actor: Actor.Implement
     if (!forwarded && (system.level ?? 0) > 0 && !["atwill", "innate"].includes(system.method ?? "") && (system.level ?? 0) > maxCastLevel(actor)) return false;
   }
   const checked = forwarded ?? activity;
-  if (!checked._prepareUsageConfig || !checked._prepareUsageUpdates) return true;
-  const config = checked._prepareUsageConfig(forwarded
+  const config = usageConfigFor<{ consume?: object }>(checked, forwarded
     ? { create: false, cause: { activity: activity.relativeUUID }, consume: { resources: false, spellSlot: false } }
     : { create: false });
   if (isSpell) foundry.utils.setProperty(config, "consume.spellSlot", false);
-  return !Array.isArray(await checked._prepareUsageUpdates(config, { returnErrors: true }));
+  return !(await consumptionErrors(checked, config)).length;
+}
+
+type ConsumingActivity = { _prepareUsageConfig?(config: object): object, _prepareUsageUpdates?(config: object, options: object): Promise<unknown> };
+
+/**
+ * dnd5e's usage config for the activity from a partial one (its own defaults filled in, per activity type). With
+ * consumptionErrors, the one place midi reads dnd5e's consumption internals: dnd5e has no public check that a use's
+ * costs can be paid without spending them (review on dnd5e upgrades).
+ */
+export function usageConfigFor<T extends object = object>(activity: ConsumingActivity, config: object): T {
+  return (activity._prepareUsageConfig?.(config) ?? config) as T;
+}
+
+/** dnd5e's reasons the costs under `config` (from usageConfigFor) can't be paid now; none when they can. Nothing is spent */
+export async function consumptionErrors(activity: ConsumingActivity, config: object): Promise<Error[]> {
+  const result = await activity._prepareUsageUpdates?.(config, { returnErrors: true });
+  return Array.isArray(result) ? result : [];
 }
 
 /** dnd5e's check that the activity's consumption can be paid under `config` (its usage config); nothing is spent */
 export async function canConsume(activity: UsableActivity, config: object): Promise<boolean> {
-  if (!activity._prepareUsageConfig || !activity._prepareUsageUpdates) return true;
-  return !Array.isArray(await activity._prepareUsageUpdates(activity._prepareUsageConfig(config), { returnErrors: true }));
+  return !(await consumptionErrors(activity, usageConfigFor(activity, config))).length;
 }
 
 type UsesData = { value?: number, max?: number | string | null, spent?: number };

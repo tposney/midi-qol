@@ -520,7 +520,7 @@ function handsHtml(ctx: HubContext): string {
     const tip = `<strong>${escape(i18nFormat("midi-qol.Hands.Set", { n: String(index + 1) }))}</strong><br>${names}<br><span class="hint">${escape(i18n("midi-qol.Hands.SwitchHint"))}${hands.sets.length > MIN_SETS ? `<br>${escape(i18n("midi-qol.Hands.RemoveHint"))}` : ""}</span>`;
     const imgs = items.map(i => i ? `<img src="${escape(i.img ?? "")}" alt="">` : `<span class="midi-hub-hand-none"></span>`).join("");
     return `<button type="button" class="midi-hub-hand-set" data-action="handsSwitch" data-index="${index}"${hands.sets.length > MIN_SETS ? " data-removable-set" : ""}
-      data-hub-drop="hand" data-set="${index}" data-hand="${MAIN}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="RIGHT"><span class="midi-hub-hand-n">${index + 1}</span>${imgs}<span class="midi-hub-hand-names">${names}</span></button>`;
+      data-hub-drop="hand" data-set="${index}" data-hand="${MAIN}" data-tooltip-html="${escape(tip)}" data-tooltip-direction="RIGHT" data-tooltip-class="midi-hub-tooltip"><span class="midi-hub-hand-n">${index + 1}</span>${imgs}<span class="midi-hub-hand-names">${names}</span></button>`;
   }).join("");
   const add = hands.sets.length < MAX_SETS
     ? `<button type="button" class="midi-hub-hand-set midi-hub-hand-add" data-action="handsAddSet"><i class="fa-solid fa-plus"></i><span class="midi-hub-hand-names">${escape(i18n("midi-qol.Hands.AddSet"))}</span></button>` : "";
@@ -680,7 +680,7 @@ export function registerMidiHubSections() {
       const granted = itemEntries(view(ctx.model).offered.filter(c => view(ctx.model).active.has(c.uuid) && !onBar.has(c.itemUuid))).filter(e => !hidden.has(e.uuid));
       const active = [...ctx.model.activities.filter(c => runningAfterCast(c) && !hidden.has(c.uuid)).map(c => useButton(c, { hide: c.uuid, removable: true })),
         ...granted.map(e => entryButton(chosenEntry(ctx, e), { hide: e.uuid, removable: true }))];
-      const bar = `<div class="midi-hub-bar" data-hub-drop="bar">${multiattackHtml(ctx)}${grantedHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(chosenEntry(ctx, e), { barIndex: i, removable: true })).join("")}
+      const bar = `<div class="midi-hub-bar" data-hub-drop="bar" data-tooltip-class="midi-hub-tooltip midi-hub-above" data-tooltip-direction="UP">${multiattackHtml(ctx)}${grantedHtml(ctx)}${handsHtml(ctx)}${active.length ? `<span class="midi-hub-active">${active.join("")}</span>` : ""}${entries.map((e, i) => entryButton(chosenEntry(ctx, e), { barIndex: i, removable: true })).join("")}
           <span class="midi-hub-drop-space" data-tooltip="${escape(i18n(own ? "midi-qol.Hub.DropHere" : "midi-qol.Hub.DropToArrange"))}"></span>
           ${own || hidden.size ? iconLink("resetBar", "fa-rotate-left", "midi-qol.Hub.ResetBar", { cls: "midi-hub-reset" }) : ""}</div>`;
       const drawer = ctx.filter || ctx.tab !== "bar" ? await drawerHtml(ctx) : "";

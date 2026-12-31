@@ -22,15 +22,11 @@ import { handsOf, isTwoHanded, MAIN, OFF, saveHands, switchHands, wieldable, typ
 const ARGON_ID = "midi-qol.argon";
 
 type ArgonPanel = { label?: string, maxActions?: number | null, currentActions?: number | null, _buttons?: ArgonButton[], updateActionUse?(): void };
-type ArgonButton = { element?: HTMLElement | null, activity?: { uuid?: string } | null, item?: unknown, parent?: ArgonButton | ArgonPanel | null,
+export type ArgonButton = { element?: HTMLElement | null, activity?: { uuid?: string } | null, item?: unknown, parent?: ArgonButton | ArgonPanel | null,
   button1?: ArgonButton, button2?: ArgonButton, render?(): unknown };
 type ArgonHud = { enabled: boolean | Token.Implementation, _actor?: Actor.Implementation | null, _itemButtons?: Set<ArgonButton>,
   components?: { main?: ArgonPanel[] } };
-type Renderable = { prototype: { _renderInner(...args: unknown[]): Promise<unknown> } };
-export type ArgonCore = {
-  ARGON: { MAIN: { BUTTONS: { ItemButton: Renderable, ActionButton: Renderable, ButtonPanelButton: Renderable } } },
-  prototype: { _onControlToken(...args: unknown[]): unknown }
-};
+export type ArgonCore = { prototype: { _onControlToken(...args: unknown[]): unknown } };
 
 /** midi's wording for a spent panel's kind (Argon's dnd5e panel labels) */
 const PANEL_USED: Record<string, string> = {
@@ -169,16 +165,11 @@ function watchArgonHands() {
 
 export function setupArgon() {
   watchArgonHands();
+  // Argon's render hooks name a component's class and its parent's: the dnd5e buttons extend these directly
+  Hooks.on("renderItemButtonArgonComponent", markButton);
+  Hooks.on("renderActionButtonArgonComponent", markButton);
+  Hooks.on("renderButtonPanelButtonArgonComponent", markButton);
   Hooks.once("argonInit", (CoreHUD: ArgonCore) => {
-    const { ItemButton, ActionButton, ButtonPanelButton } = CoreHUD.ARGON.MAIN.BUTTONS;
-    for (const cls of [ItemButton, ActionButton, ButtonPanelButton]) {
-      const render = cls.prototype._renderInner;
-      cls.prototype._renderInner = async function (this: ArgonButton, ...args: unknown[]) {
-        const result = await render.apply(this, args);
-        markButton(this);
-        return result;
-      };
-    }
     const onControl = CoreHUD.prototype._onControlToken;
     CoreHUD.prototype._onControlToken = function (this: unknown, ...args: unknown[]) {
       if (!argonFree()) return;

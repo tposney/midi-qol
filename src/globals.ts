@@ -57,6 +57,10 @@ declare module "fvtt-types/configuration" {
       "flash-rolls-5e.rollComplete": (data: { actorUuid: string, roll: Roll.Any, total: number }) => void;
       /** Argon (Combat HUD) set up: its core HUD class (services/turnModel/argon.ts) */
       "argonInit": (CoreHUD: import("./module/services/turnModel/argon.js").ArgonCore) => void;
+      /** An Argon button drawn (Argon names a component's class and its parent's: the dnd5e buttons extend these) */
+      "renderItemButtonArgonComponent": (button: import("./module/services/turnModel/argon.js").ArgonButton, element: HTMLElement, actor: Actor.Implementation | null) => void;
+      "renderActionButtonArgonComponent": (button: import("./module/services/turnModel/argon.js").ArgonButton, element: HTMLElement, actor: Actor.Implementation | null) => void;
+      "renderButtonPanelButtonArgonComponent": (button: import("./module/services/turnModel/argon.js").ArgonButton, element: HTMLElement, actor: Actor.Implementation | null) => void;
       /** Foundry 14's region editor (fvtt-types 13 has no RegionConfig render hook). */
       "renderRegionConfig": (app: foundry.applications.sheets.RegionConfig, html: HTMLElement) => void;
       /** Custom D&D 5e, just before it replaces CONFIG.statusEffects with this list. */

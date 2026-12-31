@@ -240,6 +240,14 @@ export class MidiHub extends ApplicationV2 {
     const { signal } = this.#listening;
     // The drawer closes on Escape or a click outside the hub
     document.addEventListener("pointerdown", this.#onOutside, { capture: true, signal });
+    // A bar button's tooltip opens above the whole hub and its open drawer (css: .midi-hub-above), not just above the
+    // button: over the tabs it hid them while the pointer came back up from the bar (a touchpad overshoot)
+    element.addEventListener("pointerover", event => {
+      if (!(event.target as HTMLElement | null)?.closest?.(".midi-hub-bar")) return;
+      const drawer = element.querySelector<HTMLElement>(".midi-hub-drawer")?.getBoundingClientRect();
+      const top = Math.min(element.getBoundingClientRect().top, drawer?.height ? drawer.top : Infinity);
+      document.documentElement.style.setProperty("--midi-hub-above", `${Math.round(window.innerHeight - top + foundry.helpers.interaction.TooltipManager.TOOLTIP_MARGIN_PX)}px`);
+    }, { signal });
     // A button's tooltip ends as the pointer leaves it for no other tooltip (core waits 500ms first): an overshoot
     // past the hub leaves nothing over the canvas
     element.addEventListener("pointerout", event => {
@@ -449,7 +457,7 @@ export class MidiHub extends ApplicationV2 {
     if (!card || this.#hovered !== target || !target.isConnected) return;
     this.#detailsShown = true;
     game.tooltip?.activate(target, { html: `<div class="midi-hub-tooltip-zoom"><div class="midi-hub-details-short">${target.dataset.tooltipHtml ?? ""}</div>${card.content}</div>`,
-      cssClass: [...card.classes, "midi-hub-tooltip"].join(" "), direction: "UP" });
+      cssClass: [...card.classes, "midi-hub-tooltip", ...(target.closest(".midi-hub-bar") ? ["midi-hub-above"] : [])].join(" "), direction: "UP" });
   }
 
   /** Core drag data (an item's or activity's `{ type, uuid }`), with where it came from on the bar for a move */
@@ -522,25 +530,8 @@ function refitDocked() {
   if (hub?.element && !MidiHub.windowed) fitDockedSpace(hub.element);
 }
 
-/**
- * A bar button's tooltip opens above the whole hub (and its open drawer), not just above the button: over the tabs it
- * hid them while the pointer came back up from the bar (a touchpad overshoot). Core's and dnd5e's anchoring alike.
- */
-function hubTooltipAnchor(this: foundry.helpers.interaction.TooltipManager, wrapped: (direction: string) => unknown, direction: string) {
-  const result = wrapped(direction);
-  const element = this.element as HTMLElement | null;
-  const hub = element?.closest<HTMLElement>("#midi-qol-hub");
-  if (!hub || !element?.closest(".midi-hub-bar") || direction !== foundry.helpers.interaction.TooltipManager.TOOLTIP_DIRECTIONS.UP) return result;
-  const drawer = hub.querySelector<HTMLElement>(".midi-hub-drawer")?.getBoundingClientRect();
-  const top = Math.min(hub.getBoundingClientRect().top, drawer?.height ? drawer.top : Infinity);
-  this.tooltip.style.bottom = `${Math.round(window.innerHeight - top + foundry.helpers.interaction.TooltipManager.TOOLTIP_MARGIN_PX)}px`;
-  return result;
-}
-
 /** Re-render on a change to the shown creature's model */
 export function setupHubRefresh() {
-  (globalThis as { libWrapper?: { register(module: string, target: string, fn: Function, type: string): unknown } }).libWrapper
-    ?.register("midi-qol", "foundry.helpers.interaction.TooltipManager.prototype._setAnchor", hubTooltipAnchor, "WRAPPER");
   Hooks.on("renderPlayers", () => requestAnimationFrame(refitDocked));
   window.addEventListener("resize", () => refitDocked());
   // The right column once it has changed width (the sidebar collapsing or opening animates: its hook comes first)

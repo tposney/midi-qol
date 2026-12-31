@@ -29,8 +29,15 @@ export function registerDamageMessageSummary() {
     const origin = game.messages?.get((message._source.system as { origin?: string } | undefined)?.origin ?? "");
     if (origin) ui.chat?.updateMessage(origin);
   });
-  globalThis.libWrapper.register(MODULE_ID, "dnd5e.dataModels.chatMessage.DamageMessageData.prototype.summaryTemplate",
-    function (this: { parent?: { flags?: Record<string, any> } }, wrapped: () => string) {
-      return this.parent?.flags?.[MODULE_ID]?.damage ? DAMAGE_SUMMARY_TEMPLATE : wrapped();
-    }, "MIXED");
+  // dnd5e's damage message data, extended (at init, before the world's messages are built)
+  const DamageMessageData = globalThis.dnd5e?.dataModels?.chatMessage?.DamageMessageData;
+  if (!DamageMessageData) return;
+  class MidiFoldedDamageMessageData extends DamageMessageData {
+    declare parent: ChatMessage.Implementation;
+    get summaryTemplate(): string {
+      return this.parent?.flags?.[MODULE_ID]?.damage ? DAMAGE_SUMMARY_TEMPLATE : super.summaryTemplate;
+    }
+  }
+  const models: Record<string, unknown> = CONFIG.ChatMessage.dataModels;
+  models.damage = MidiFoldedDamageMessageData;
 }

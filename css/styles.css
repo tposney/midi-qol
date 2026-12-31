@@ -2648,6 +2648,7 @@ fieldset.midi-qol-use-options .midi-qol-use-options-cost { opacity: 0.8; }
 /* The hub's tooltips fade quickly (core: 500ms) */
 #tooltip.midi-hub-tooltip { transition: visibility 0s 120ms, opacity 120ms; }
 #tooltip.midi-hub-tooltip.active { transition: opacity 120ms; }
+#tooltip.midi-hub-tooltip.midi-hub-above { top: auto !important; bottom: var(--midi-hub-above) !important; }
 #tooltip.midi-hub-tooltip:not(.dnd5e-tooltip) { font-size: calc(var(--font-size-14, 14px) * var(--midi-hub-zoom, 1)); line-height: calc(var(--font-size-16, 16px) * var(--midi-hub-zoom, 1)); }
 #tooltip.midi-hub-tooltip .midi-hub-tooltip-zoom { zoom: var(--midi-hub-zoom, 1); }
 #tooltip.midi-hub-tooltip.document-tooltip { width: calc(300px * var(--midi-hub-zoom, 1)); }

@@ -224,20 +224,6 @@ export function installActivityPrototype() {
   for (const [name, value] of Object.entries(methods)) Object.defineProperty(proto, name, { value, writable: true, configurable: true });
 }
 
-/**
- * A new activity (an item's add button, `Item5e#createActivity`) pairs with no other activity unless the data says so:
- * `otherActivityId: "none"`. Stored activities without the field keep "unset" (midi works out the pairing). A wrap,
- * not a hook: by `preUpdateItem` the activity's data always has the field, so a duplicated or copied activity
- * set to unset couldn't be told from a new one; here the caller's data is still as given.
- */
-export function installActivityCreation(types: Set<string>) {
-  globalThis.libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.createActivity",
-    function (this: Item.Implementation, wrapped: (...args: unknown[]) => unknown, type: string, data: Record<string, unknown> = {}, ...rest: unknown[]) {
-      if (types.has(type) && !("otherActivityId" in data)) data = { ...data, otherActivityId: "none" };
-      return wrapped(type, data, ...rest);
-    }, "WRAPPER");
-}
-
 /** The dnd5e activity types midi uses (its wraps, hooks and sheet additions are on these) */
 export const adoptedActivityTypes = new Set<string>();
 

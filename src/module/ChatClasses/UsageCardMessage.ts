@@ -17,7 +17,7 @@ import { MODULE_ID, MQDamageRollTypes } from "../../midi-qol.js";
 import { Workflow } from "../Workflow.js";
 import { followUpButtons } from "../followUps.js";
 import { NOTE_MESSAGE_TYPE, noteCard, notesOf } from "./CardNoteMessage.js";
-import { throttleCardRedraws } from "./redrawThrottle.js";
+import { installMidiChatLog } from "./redrawThrottle.js";
 import { attributionMap, cardMidi, rollTypeOf, rollsOfType, cardStateSchema, recordFor, recordList, cardDamageRolls, type CardRecord } from "../lib/cardState.js";
 import { DamageRules, applyDamageRules, copyDamageOptions, hasDamageRule, mergeDamageRules } from "../lib/damageRules.js";
 
@@ -588,15 +588,7 @@ export function setupUsageCardMessage() {
 
   CONFIG.ChatMessage.dataModels[USAGE_MESSAGE_TYPE] = MidiUsageMessageData;
   Hooks.on("createChatMessage", linkToExecutingWorkflow);
-  // Notifications render with canClose, which dnd5e treats as a popout and so doesn't hide a message a card summarises:
-  // a message hidden in the log (a save or check on its card, a card note, a note's checks) would pop up on its own.
-  Hooks.once("setup", () => globalThis.libWrapper.register(MODULE_ID, "foundry.applications.sidebar.tabs.ChatLog.prototype.notify",
-    function (this: unknown, wrapped: (...args: unknown[]) => unknown, message: ChatMessage.Implementation, options: { existing?: HTMLElement } = {}, ...rest: unknown[]) {
-      const logged = options.existing ?? ui.chat?.element?.querySelector<HTMLElement>(`.message[data-message-id="${message?.id}"]`);
-      if (logged?.hidden) return;
-      return wrapped(message, options, ...rest);
-    }, "MIXED"));
-  Hooks.once("setup", () => throttleCardRedraws(message => !!MidiUsageMessageData && message.system instanceof MidiUsageMessageData));
+  Hooks.once("setup", () => installMidiChatLog(message => !!MidiUsageMessageData && message.system instanceof MidiUsageMessageData));
   Hooks.on("createChatMessage", redrawForNoteMessage);
   Hooks.on("updateChatMessage", redrawForNoteMessage);
   Hooks.on("deleteChatMessage", redrawForNoteMessage);

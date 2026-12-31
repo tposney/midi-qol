@@ -21,6 +21,7 @@ import { activityHasAreaTarget, activityTargetsSelf, activityHasAutoPlaceTemplat
 import { removeFlanking } from "./activityHelpers.js";
 import { raiseUseConfigure } from "../lib/entries/useEvents.js";
 import { useConsume } from "../lib/useConsume.js";
+import { usageConfigFor, consumptionErrors } from "../lib/usableNow.js";
 
 /*
  * A use of an activity (the restart is useRelaunch.ts): midi's work before dnd5e's use (prepareUse), during it
@@ -350,10 +351,8 @@ export async function checkAutoConsume(activity: MidiActivity, usage: ActivityUs
   if (dialog.configure === true) return false;
   if (!shouldAutoConsume(activity, usage.workflow)) return false;
 
-  const consumption = activity._prepareUsageConfig(usage);
-  const autoConsume = await activity._prepareUsageUpdates(consumption, { returnErrors: true });
-  // _prepareUsageUpdates returns an array of errors when consumption would fail, else an object of updates
-  if ((autoConsume.length ?? 0) > 0) {
+  // Costs that can't be paid: dnd5e's dialog is shown, so the player sees why
+  if ((await consumptionErrors(activity, usageConfigFor(activity, usage))).length) {
     dialog.configure = true;
     return true;
   }

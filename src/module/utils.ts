@@ -4553,8 +4553,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       const message = `midi-qol | fetching reactions`;
       error(message);
       TroubleShooter.recordError(err, message);
-    } finally {
-      enableNotifications(true);
     }
 
     if (await asyncHooksCall("midi-qol.ReactionFilter", reactions, options, triggerType, reactionActivityList) === false) {
@@ -4637,6 +4635,8 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     // A save's reactions are batched per event (one request per user, a section per creature)
     const ticket: ReactionTicket | undefined = options.reactionTicket;
     let result: any = ticket ? await ticket.ask({ user: reactingUser, data, single, own: !!options.failedSaveBonus }) : await single();
+    // The failed save's bonus was offered in this prompt: unanswered (the time-out, the GM's none), the roll stands and isn't asked again
+    if (options.failedSaveBonus && !result?.saveRoll) result = { ...(result ?? {}), saveRoll: options.failedSaveBonus.result, saveSucceeded: false };
     if (chatMessage) void chatMessage.delete();
     // Offers chosen: taken here, on the asking client (the use's), in the order shown; a reaction used with them keeps its name
     // A save its bonuses turned into a success: the saveFailed offers chosen with them are dropped (nothing spent)
@@ -4807,20 +4807,14 @@ export async function promptReactions(
     const usedReaction = hasUsedReaction(actor);
     let result;
     let reactionActivities: Activity[] = [];
-    enableNotifications(false);
-    try {
-      enableNotifications(false);
-      for (let ref of reactionActivityList) {
-        if (typeof ref === "string") reactionActivities.push((await fromUuid(ref)) as unknown as Activity);
-        else {
-          // An object reference (the older form, still used by macros) is its activity when the uuid resolves: the
-          // dialog reads the activity's item.
-          const activity = "uuid" in ref && ref.uuid ? await fromUuid(ref.uuid) : undefined;
-          reactionActivities.push((activity ?? ref) as unknown as Activity);
-        }
-      };
-    } finally {
-      enableNotifications(true);
+    for (let ref of reactionActivityList) {
+      if (typeof ref === "string") reactionActivities.push((await fromUuid(ref)) as unknown as Activity);
+      else {
+        // An object reference (the older form, still used by macros) is its activity when the uuid resolves: the
+        // dialog reads the activity's item.
+        const activity = "uuid" in ref && ref.uuid ? await fromUuid(ref.uuid) : undefined;
+        reactionActivities.push((activity ?? ref) as unknown as Activity);
+      }
     }
     const reactionOffers: ResponseOfferChoice[] = offersThatMatter(Array.isArray(options.reactionOffers) ? options.reactionOffers : []);
     // The AC bonuses (optional flags with acOnAttack/acOnHit, rollBonuses' ac candidates) are choices in the same prompt
@@ -5325,6 +5319,8 @@ export class ReactionDialog extends HandlebarsApplicationMixin(ApplicationV2) {
           ...(row ? { standingKey: row.standingKey, standingLabel: row.label, choice: row.choice, choices: standingChoiceOptions(row.askOnly ? ASK_ONLY_CHOICES : REACTION_CHOICES) } : {})
         };
       });
+      // One choice: ticked, so taking it is a yes or no
+      if (entries.length === 1) entries[0].checked = true;
       return { ...context, content: this.data.content, entries, skipLabel: "midi-qol.PlayerWaits.Choice.none", timeRemaining: this.timeRemaining };
     }
   }
@@ -6309,15 +6305,6 @@ export function computeTemplateShapeDistance(templateDocument: MeasuredTemplateD
   // @ts-expect-error protected
   templateDocument.object.shape = templateDocument.object._computeShape();
   return { shape: templateDocument.object.shape, distance: templateDocument.distance };
-}
-
-let _enableNotifications = true;
-
-export function notificationNotify(wrapped, ...args) {
-  if (_enableNotifications) return wrapped(...args);
-}
-export function enableNotifications(enable: boolean) {
-  _enableNotifications = enable;
 }
 
 export function getStatusName(statusId: string | undefined): string {

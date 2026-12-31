@@ -11,6 +11,7 @@ import { configSettings } from "../settings.js";
 import { getAutoRollAttack, getAutoRollDamage, getRemoveAttackButtons, getRemoveDamageButtons, HEALING_BUTTON_KEY, getConsumptionData, GM_OWNERS_MODE } from "../utils.js";
 import { HoldPanel } from "../apps/HoldPanel.js";
 import { dropDeferred, releaseDeferred } from "../lib/deferred.js";
+import { usageConfigFor, consumptionErrors } from "../lib/usableNow.js";
 
 /*
  * midi's part of a use card: its data at creation (dnd5e's usage message hooks), the buttons shared by every activity
@@ -185,12 +186,8 @@ export async function cardConsumeOtherActivity(this: Activity, event: PointerEve
   const otherActivity = activity?.otherActivity;
   if (!otherActivity) return;
 
-  const otherUsageConfig = otherActivity._prepareUsageConfig({
-    consume: { resources: true, spellSlot: false, action: false }
-  });
-
-  const consumptionCheck = await otherActivity._prepareUsageUpdates(otherUsageConfig, { returnErrors: true });
-  if (Array.isArray(consumptionCheck) && consumptionCheck.length > 0) {
+  const otherUsageConfig = usageConfigFor(otherActivity, { consume: { resources: true, spellSlot: false, action: false } });
+  if ((await consumptionErrors(otherActivity, otherUsageConfig)).length) {
     ui.notifications?.warn(i18nFormat("midi-qol.otherActivityConsumptionFailed", {
       actorName: otherActivity.actor?.name ?? "Unknown",
       itemName: otherActivity.item?.name ?? "Unknown",

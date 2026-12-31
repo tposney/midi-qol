@@ -153,7 +153,10 @@ export class BonusPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const responses: PromptResponses | undefined = this.data.responses;
     if (responses?.rows.length) responses.shown = true;
     const responseEntries = (responses?.rows ?? []).map(row => ({ ...row, id: `resp:${row.id}`, checked: responses?.chosen ? responses.chosen.includes(row.id) : row.checked }));
-    return { ...context, content: this.data.content, entries: [...entries, ...responseEntries], standingChoices };
+    // One choice: ticked, so taking it is a yes or no (a response row keeps what was chosen across re-renders)
+    const only = entries.length + responseEntries.length === 1 && !entries[0]?.disabled && !responses?.chosen;
+    const all = [...entries.map(e => ({ ...e, checked: only })), ...responseEntries.map(e => ({ ...e, checked: only || e.checked }))];
+    return { ...context, content: this.data.content, entries: all, standingChoices };
   }
 
   async _onRender(context, options) {

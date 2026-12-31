@@ -695,7 +695,6 @@ function setupActivities() {
   installUse();
   installAfterUseDialog();
   installActivitySheets();
-  installActivityCreation(adoptedActivityTypes);
   // dnd5e's classes, as midi uses them
   onActivityTypeAdopted(type => { globalThis.MidiQOL.activityTypes[type] = GameSystemConfig.activityTypes[type]; });
   // Every type whose policy is automated (midi's, a module's); a policy registered later adopts its type then
@@ -1507,7 +1506,7 @@ import { registerMidiSteps } from './module/workflowSteps/index.js';
 import { installActivitySchema } from './module/activities/activitySchema.js';
 import { installCardActions, registerCardAction } from './module/activities/cardActions.js';
 import { installUsageButtons, registerCardButtonRule } from './module/activities/usageButtons.js';
-import { installActivityPrototype, installActivityCreation, registerActivityPolicy, activityPolicy, adoptAutomatedTypes, onActivityTypeAdopted } from './module/activities/activityPrototype.js';
+import { installActivityPrototype, registerActivityPolicy, activityPolicy, adoptAutomatedTypes, onActivityTypeAdopted } from './module/activities/activityPrototype.js';
 import { setupTransformActivity } from './module/activities/transform.js';
 import { setupTeleportActivity } from './module/activities/teleport.js';
 import { MidiCombat5e } from './module/MidiCombat5e.js';

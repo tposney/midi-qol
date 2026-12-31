@@ -29,7 +29,7 @@ import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MOD
 import { saveDisplayLevel } from "./lib/saveVisibility.js";
 import { configSettings, checkMechanic, safeGetGameSetting, safeSetGameSetting, playerControlsInvisibleTokens } from "./settings.js";
 import { lifeDownMarker, lifeIsDown } from "./services/lifeState/service.js";
-import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getWoundedStatus, notificationNotify, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
+import { checkIncapacitated, createConditionData, displayDSNForRoll, expireRollEffect, getCriticalDamage, getDeadStatus, getWoundedStatus, expireEffects, DSNMarkDiceDisplayed, evalAllConditionsAsync, hasCondition, MidiOptions, checkMagicResistanceAndVulnerability, isAutoFastForward, FastForwardRollType, buildRollChoices, selectBestRollChoice, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, dnd5eRollType, updateUserTargets, processTurnOverTime, toggleStatus, isActivityType, speakerFor, isMessageMode, queueActorEffects } from "./utils.js";
 import { runConcentrationCheck, runDeathSave } from "./lib/creaturePoints.js";
 import { passedOverChoice } from "./lib/rollChoice.js";
 import { computeActivityTemplateTargets } from "./activities/activityHelpers.js";
@@ -38,7 +38,7 @@ import { forgetOnUseTable, onUseTable } from "./lib/onUseTable.js";
 import { deprecation, RELEASES } from "./lib/compatLine.js";
 import { initHiddenGroundCue } from "./lib/hiddenGroundCue.js";
 import { setupInsideLook } from "./lib/insideLook.js";
-import { initConditionRules } from "../rules/conditionRules.js";
+import { conditionAttackModes, initConditionRules } from "../rules/conditionRules.js";
 import { TroubleShooter } from "./apps/TroubleShooter.js";
 import { MidiActivityChoiceDialog } from "./apps/MidiActivityChoiceDialog.js";
 import { MidiRollChoiceDialog, PreComputedAdvantage } from "./apps/MidiRollChoiceDialog.js";
@@ -47,7 +47,7 @@ import { AnyMutableObject } from "fvtt-types/utils";
 import { Activity, ActivityUseConfiguration, BasicRollConfig, RollDialogConfig, RollMessageConfig, RollProcessConfig } from "../globals.js";
 import { Workflow } from "./Workflow.js";
 import type { Dnd5eChatMessage } from "../globals.js";
-import { activityPolicy } from "./activities/activityPrototype.js";
+import { activityPolicy, adoptedActivityTypes } from "./activities/activityPrototype.js";
 import { preferredActiveGM, unTimedExecuteAsGM } from "./GMAction.js";
 import { MidiDependentsRegistry, MidiDependentDocumentMixin, actorEmbeddedByPath } from "./lib/MidiDependentsRegistry.js";
 import { ADVANTAGE, DISADVANTAGE, NORMAL, decideRollDialog, heldKeys, keyMode } from "./lib/rollKeys.js";
@@ -119,19 +119,6 @@ function applyChosenAbilityModifiers(type: "skill" | "tool") {
 }
 
 /**
- * A parenthetical term's data with its inner roll as data, not the live Roll. dnd5e 6 doubles a parenthesised damage
- * term on a critical by cloning it (`RollTerm.fromData(deepClone(term.toJSON()))`); deepClone keeps class instances,
- * so the copy shared the original's inner Roll and evaluating the second threw "already evaluated", stopping the
- * workflow. JSON output is unchanged (JSON.stringify calls the inner roll's toJSON anyway). Remove once dnd5e clones
- * through JSON.
- */
-function parentheticalToJSON(this: unknown, wrapped: () => Record<string, unknown>): Record<string, unknown> {
-  const data = wrapped();
-  if (data.roll instanceof Roll) data.roll = data.roll.toJSON();
-  return data;
-}
-
-/**
  * A one-shot dnd5e roll hook for one actor's roll. dnd5e's roll hooks are global, so Hooks.once ran every pending roll's
  * handler on whichever roll came first: two targets' saves overlapping gave the first both targets' forced results and
  * the second none.
@@ -174,22 +161,20 @@ function isDefeatedWrapper(this: Combatant.Implementation, wrapped: () => boolea
   return !savesFromDeath || Number(actor?.system?.attributes?.death?.failure ?? 0) >= 3;
 }
 
+/** The object documents midi has its own classes for (initPatching), which note their preparation themselves */
+const MIDI_OBJECT_CLASSES = new Set(["AmbientLight", "Region", "Tile", "Wall", "Token"]);
+
 export function initPatching() {
   libWrapper = globalThis.libWrapper;
   libWrapper.register(MODULE_ID, "CONFIG.Combatant.documentClass.prototype.isDefeated", isDefeatedWrapper, "WRAPPER");
   registerRollPartLabels();
   Hooks.on("dnd5e.postBuildSkillRollConfig", applyChosenAbilityModifiers("skill"));
   Hooks.on("dnd5e.postBuildToolRollConfig", applyChosenAbilityModifiers("tool"));
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.prepareDerivedData", _prepareDerivedData, "WRAPPER");
-  libWrapper.register(MODULE_ID, "foundry.dice.terms.ParentheticalTerm.prototype.toJSON", parentheticalToJSON, "WRAPPER");
-  libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.prepareData", itemPrepareData, "WRAPPER");
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.prepareData", actorPrepareData, "WRAPPER");
   // A module's objects (lib/entries/engine.ts responders): each registers the events its rules answer as it is prepared
+  // (midi's own document classes below do it themselves)
   for (const name of OBJECT_DOCUMENT_NAMES) {
-    if (CONFIG[name as "Wall"]?.documentClass) libWrapper.register(MODULE_ID, `CONFIG.${name}.documentClass.prototype.prepareData`, objectPrepareData, "WRAPPER");
+    if (CONFIG[name as "Wall"]?.documentClass && !MIDI_OBJECT_CLASSES.has(name)) libWrapper.register(MODULE_ID, `CONFIG.${name}.documentClass.prototype.prepareData`, objectPrepareData, "WRAPPER");
   }
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getRollData", actorGetRollData, "WRAPPER");
-  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.toggleStatusEffect", toggleImpliedStatus, "MIXED");
   setupMarkerDisplay();
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype.nextRound", nextRoundReroll, "WRAPPER");
   libWrapper.register(MODULE_ID, "CONFIG.Combat.documentClass.prototype.startCombat", startCombatReroll, "WRAPPER");
@@ -213,14 +198,7 @@ export function initPatching() {
   for (const id of ["roundStart", "combatStart", "combatEnd"] as const) onTurnEvent(id, `midi-qol.entries.${id}`, async ({ combat }) => {
     for (const combatant of combat.combatants) if (combatant.actor) await runEvent(id, { actor: combatant.actor, combat, ...turnOf(combatant) });
   }, { priority: 90, uncapped: true });
-  libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.getRollData", itemGetRollData, "WRAPPER");
-  libWrapper.register(MODULE_ID, "CONFIG.Item.documentClass.prototype.dependentOrigin", itemDependentOrigin, "MIXED");
-  // An item's effect or enchantment its overlay takes away is suppressed while the overlay acts; the overlay's own
-  // marker is suppressed while the overlay may not act on the item
-  libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype.isSuppressed", function (this: ActiveEffect.Implementation, wrapped: () => boolean) {
-    return wrapped() || removedByOverlay(this) || overlayMarkerOff(this);
-  }, "WRAPPER");
-  libWrapper.register(MODULE_ID, "CONFIG.Dice.D20Roll.prototype.configureModifiers", _configureModifiers, "WRAPPER");
+  Hooks.on("dnd5e.postAttackRollConfiguration", attackRollModifiers);
   Hooks.on("preRenderBaseActorSheet", hideAutomationOnlyActivities);
   initConditionRules();
   initHiding();
@@ -236,6 +214,7 @@ export function initPatching() {
     globalThis.dnd5e.documents.mixins.DependentDocumentMixin(CONFIG.Token.documentClass)
   ) {
     _midiVisionSourceFraction: number | undefined;
+    prepareData() { super.prepareData(); entryObjectPrepared(this); }
     _midiVisionTargetFraction: number | undefined;
 
     _getHeightFraction(flagName: string): number {
@@ -308,29 +287,47 @@ export function initPatching() {
 
   class MidiAmbientLightDocument extends MidiDependentDocumentMixin(
     globalThis.dnd5e.documents.mixins.DependentDocumentMixin(CONFIG.AmbientLight.documentClass)
-  ) { };
+  ) {
+    prepareData() { super.prepareData(); entryObjectPrepared(this); }
+  };
   //@ts-expect-error
   CONFIG.AmbientLight.documentClass = MidiAmbientLightDocument;
 
   class MidiRegionDocument extends MidiDependentDocumentMixin(
     globalThis.dnd5e.documents.mixins.DependentDocumentMixin(CONFIG.Region.documentClass)
-  ) { };
+  ) {
+    prepareData() { super.prepareData(); entryObjectPrepared(this); }
+  };
   //@ts-expect-error
   CONFIG.Region.documentClass = MidiRegionDocument;
 
   // Tiles and walls: dependents of each other or of anything else (a door's tile goes with its wall)
   type DependentBase = Parameters<typeof MidiDependentDocumentMixin>[0];
-  class MidiTileDocument extends MidiDependentDocumentMixin(CONFIG.Tile.documentClass as unknown as DependentBase) { };
+  class MidiTileDocument extends MidiDependentDocumentMixin(CONFIG.Tile.documentClass as unknown as DependentBase) {
+    prepareData() { super.prepareData(); entryObjectPrepared(this); }
+  };
   CONFIG.Tile.documentClass = MidiTileDocument as unknown as typeof CONFIG.Tile.documentClass;
-  class MidiWallDocument extends MidiDependentDocumentMixin(CONFIG.Wall.documentClass as unknown as DependentBase) { };
+  class MidiWallDocument extends MidiDependentDocumentMixin(CONFIG.Wall.documentClass as unknown as DependentBase) {
+    prepareData() { super.prepareData(); entryObjectPrepared(this); }
+  };
   CONFIG.Wall.documentClass = MidiWallDocument as unknown as typeof CONFIG.Wall.documentClass;
 
   // ActiveEffect, Item and Actor have dnd5e's mixin already
   // Foundry 14's static applyChange (not in fvtt-types 13)
   type ChangeApplier = { applyChange(this: unknown, targetDoc: unknown, change: unknown, options?: object): Record<string, unknown> };
   const BaseActiveEffect = CONFIG.ActiveEffect.documentClass as unknown as ChangeApplier;
+  // midi's overrides extend dnd5e's classes directly (so `super` keeps their types); the dependents mixin goes on top
+  class MidiActiveEffectBase extends CONFIG.ActiveEffect.documentClass {
+    /**
+     * An item's effect or enchantment its overlay takes away is suppressed while the overlay acts; the overlay's own
+     * marker is suppressed while the overlay may not act on the item
+     */
+    get isSuppressed() {
+      return super.isSuppressed || removedByOverlay(this) || overlayMarkerOff(this);
+    }
+  }
   //@ts-expect-error - Mixin pattern type inference
-  class MidiActiveEffect extends MidiDependentDocumentMixin(CONFIG.ActiveEffect.documentClass) {
+  class MidiActiveEffect extends MidiDependentDocumentMixin(MidiActiveEffectBase) {
     /**
      * The rules an effect gives are read from the effect itself (lib/entries/givenEntries.ts), whatever the change's type:
      * applied as a flag, core would fill the rule text's @ references from the target's roll data (`@taken.necrotic`
@@ -344,13 +341,46 @@ export function initPatching() {
   //@ts-expect-error
   CONFIG.ActiveEffect.documentClass = MidiActiveEffect;
 
+  // dnd5e's Item5e members midi overrides (fvtt-types has core's Item only)
+  type Item5eClass = new (...args: ConstructorParameters<typeof CONFIG.Item.documentClass>) => (Item.Implementation & {
+    get dependentOrigin(): unknown, createActivity(type: string, data?: Record<string, unknown>, ...rest: unknown[]): unknown });
+  class MidiItemBase extends (CONFIG.Item.documentClass as unknown as Item5eClass) {
+    prepareData() { itemPrepareData.call(this, () => super.prepareData()); }
+    getRollData(...args: Parameters<Item.Implementation["getRollData"]>) {
+      return itemGetRollData.call(this, (...a: Parameters<Item.Implementation["getRollData"]>) => super.getRollData(...a), ...args);
+    }
+    get dependentOrigin() { return itemDependentOrigin.call(this, () => super.dependentOrigin); }
+    /**
+     * A new activity (an item's add button) pairs with no other activity unless the data says so: `otherActivityId:
+     * "none"`. Stored activities without the field keep "unset" (midi works out the pairing). Here, not in a hook: by
+     * `preUpdateItem` the activity's data always has the field, so a duplicated or copied activity set to unset couldn't
+     * be told from a new one; here the caller's data is still as given.
+     */
+    createActivity(type: string, data: Record<string, unknown> = {}, ...rest: unknown[]) {
+      if (adoptedActivityTypes.has(type) && !("otherActivityId" in data)) data = { ...data, otherActivityId: "none" };
+      return super.createActivity(type, data, ...rest);
+    }
+  }
   //@ts-expect-error - Mixin pattern type inference
-  class MidiItem extends MidiDependentDocumentMixin(CONFIG.Item.documentClass) { };
+  class MidiItem extends MidiDependentDocumentMixin(MidiItemBase) { };
   //@ts-expect-error
   CONFIG.Item.documentClass = MidiItem;
 
+  class MidiActorBase extends CONFIG.Actor.documentClass {
+    prepareData() { actorPrepareData.call(this, () => super.prepareData()); }
+    prepareDerivedData() {
+      _prepareDerivedData.call(this, () => super.prepareDerivedData());
+      conditionAttackModes(this);
+    }
+    getRollData(...args: Parameters<Actor.Implementation["getRollData"]>) {
+      return actorGetRollData.call(this, (...a: Parameters<Actor.Implementation["getRollData"]>) => super.getRollData(...a), ...args);
+    }
+    toggleStatusEffect(statusId: string, options: Actor.ToggleStatusEffectOptions = {}) {
+      return toggleImpliedStatus.call(this, (id: string, o: Actor.ToggleStatusEffectOptions) => super.toggleStatusEffect(id, o), statusId, options);
+    }
+  }
   //@ts-expect-error - Mixin pattern type inference
-  class MidiActor extends MidiDependentDocumentMixin(CONFIG.Actor.documentClass) {
+  class MidiActor extends MidiDependentDocumentMixin(MidiActorBase) {
     /** The document whose rules this actor runs: its own, or the object it stands in for (lib/rulesDocument.ts) */
     get rulesDocument() { return rulesDocumentOf(this as unknown as Actor.Implementation); }
   };
@@ -409,7 +439,6 @@ export function readyPatching() {
   // Whether the concentration message is shown; processConcentrationRequestMessage auto-rolls it
   libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.challengeConcentration", challengeConcentration, "MIXED")
 
-  libWrapper.register(MODULE_ID, "foundry.applications.ui.Notifications.prototype.notify", notificationNotify, "MIXED");
 
 
 }
@@ -422,8 +451,6 @@ export let visionPatching = () => {
     log("Patching Token._isVisionSource")
     libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype._isVisionSource", _isVisionSource, "WRAPPER");
 
-    log("Patching Token.isVisible")
-    libWrapper.register(MODULE_ID, "foundry.canvas.placeables.Token.prototype.isVisible", isVisible, "WRAPPER");
   }
   log("Vision patching - ", playerControlsInvisibleTokens ? "enabled" : "disabled")
 }
@@ -499,14 +526,6 @@ function _isVisionSource(this: Token.Implementation, wrapped) {
     return true;
   }
   return isVisionSource;
-}
-
-function isVisible(this: Token.Implementation, wrapped) {
-  const isVisible = wrapped();
-  if (!game.user?.isGM && game.user && this.actor?.testUserPermission(game.user, "OWNER")) {
-    return true;
-  }
-  return isVisible;
 }
 
 /** An activity's own save or check bonus as a roll's parts, as dnd5e's card buttons add it */
@@ -2092,11 +2111,13 @@ function getAttackModifiers(roll: Roll /* D20Roll */): string[] {
   return modifiers;
 }
 
-function _configureModifiers(this: Roll /*D20Roll*/, wrapped) {
-  wrapped();
-  if (!isActivityType(this.data?.activity, "attack")) return;
-  // @ts-expect-error no dnd5e-types
-  this.d20.modifiers = getAttackModifiers(this);
+/** flags.midi-qol.rollModifiers.attack.* on the attack's d20, once dnd5e has configured the rolls (with or without its dialog) */
+function attackRollModifiers(rolls: Roll[]) {
+  for (const roll of rolls) {
+    if (!isActivityType(roll.data?.activity, "attack")) continue;
+    // @ts-expect-error no dnd5e-types
+    roll.d20.modifiers = getAttackModifiers(roll);
+  }
 }
 
 export function actorPrepareData(this: Actor.Implementation, wrapped) {

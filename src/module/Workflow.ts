@@ -51,6 +51,7 @@ import { installedModules } from "./setupModules.js";
 import { configSettings, autoRemoveTargets, useWeakReferences, onUseMacroOptions } from "./settings.js";
 import { challengeVisibleToPlayers, saveDisplayLevel } from "./lib/saveVisibility.js";
 import { getTokenPlayerName, BONUS_REQUEST, healingAdjustedRollTotal, createDamageDetail, reconstructDamageLists, untargetDeadTokens, getAutoRollDamage, isAutoFastForward, getAutoRollAttack, HEALING_BUTTON_KEY, isActivityType, getOrCreateTokenForActorAsSet, doReactions, type ReactionResult, playerFor, evalActivationCondition, asyncHooksCallAll, asyncHooksCall, renderSaveRollHTML, getOrCreateTokenForActor, createConditionData, evalCondition, computeCoverBonus, computeTargetAC, TOTAL_COVER, THREE_QUARTERS_COVER, HALF_COVER, hasCoverTotal, isInCombat, displayDSNForRoll, addRollTo, sumRolls, getCachedDocument, changeCard, writeCardNow, dropCardChanges, getDamageType, getTokenName, tokenPortrait, setRollOperatorEvaluated, evalAllConditions, evalAllConditionsAsync, getAppliedEffects, CEAddEffectWith, getCEEffectByName, CEHasEffectApplied, CERemoveEffect, CEToggleEffect, getActivityDefaultDamageType, activityHasAreaTarget, DSNMarkDiceDisplayed, expectedTemplateCount, placedTemplateCount, getSaveMultiplierForActivity, getActivityAutoTargetAction, activityHasEmanationNoTemplate, completeActivityUse, getActor, getConcentrationEffect, convertDuration, getRemoveAllButtons, requestPCSave, pcSaveOptions, MidiOptions, getTargetDescriptor, addAttribution, renderAttributionTooltip, getAdvantageModeTitle, resolveItemMacro, resolveActivityMacro, midiFlag, updateUserTargets, getConsumptionData, toMessageMode, tokenSourceElevation, applyStatusCondition, type TriggerFacts } from "./utils.js";
+import { usageConfigFor, consumptionErrors } from "./lib/usableNow.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
@@ -3417,15 +3418,14 @@ export class Workflow {
 
   /** dnd5e's usage config for the other activity's cost: its consumption targets, never a spell slot or the action */
   #otherUsageConfig(scaling = 0): ActivityUseConfiguration {
-    const config = this.otherActivity!._prepareUsageConfig({ consume: { resources: true, spellSlot: false, action: false } }) as ActivityUseConfiguration;
+    const config = usageConfigFor<ActivityUseConfiguration>(this.otherActivity!, { consume: { resources: true, spellSlot: false, action: false } });
     if (scaling) config.scaling = scaling;
     return config;
   }
 
   /** Whether dnd5e can spend the other activity's cost now */
   async #otherAffordable(): Promise<boolean> {
-    const errors = await this.otherActivity!._prepareUsageUpdates(this.#otherUsageConfig(), { returnErrors: true });
-    return !(Array.isArray(errors) && errors.length > 0);
+    return !(await consumptionErrors(this.otherActivity!, this.#otherUsageConfig())).length;
   }
 
   /** Spends the other activity's cost through dnd5e and rolls its damage if that waited; refused: it is not used */

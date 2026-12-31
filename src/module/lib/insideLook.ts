@@ -1,5 +1,6 @@
 import { i18n, MODULE_ID } from "../../midi-qol.js";
 import { insideWhom } from "../services/genericActions/carried.js";
+import { playerControlsInvisibleTokens } from "../settings.js";
 
 /*
  * How a creature inside another (swallowed, engulfed: services/genericActions/carried.ts) is drawn. Only how the token
@@ -23,6 +24,8 @@ const carrierOf = (token: TokenObject) => token.document ? insideWhom(token.docu
 
 function isVisibleWrapper(this: TokenObject, wrapped: () => boolean): boolean {
   const visible = wrapped();
+  // The deprecated Players control invisible tokens: an owner sees its own
+  if (playerControlsInvisibleTokens && game.user && !game.user.isGM && this.actor?.testUserPermission(game.user, "OWNER")) return true;
   if (!visible || this.isPreview || game.user?.isGM || this.document?.isOwner) return visible;
   return !carrierOf(this);
 }

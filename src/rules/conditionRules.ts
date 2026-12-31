@@ -87,22 +87,19 @@ function addConditionChanges(effect: ActiveEffect.Implementation, data: ActiveEf
 
 // dnd5e lists attack disadvantage among its condition effects (poisoned, 2014 exhaustion 3, heavily encumbered) but
 // only sets the check and save modes from them. Done after its ability preparation, as it does for those.
-function prepareAbilities(this: { parent: unknown, abilities?: Record<string, unknown> }, wrapped: (...args: unknown[]) => unknown, ...args: unknown[]) {
-  const result = wrapped(...args);
-  if (!ruleOn("conditionRules")) return result;
-  const actor = this.parent;
-  if (!(actor instanceof Actor)) return result;
+export function conditionAttackModes(actor: Actor.Implementation) {
+  if (!ruleOn("conditionRules")) return;
   // @ts-expect-error no dnd5e-types
   const all = actor.hasConditionEffect("attackDisadvantage");
   // @ts-expect-error no dnd5e-types
-  if (!all && !actor.hasConditionEffect("physicalAttackDisadvantage")) return result;
-  for (const id of Object.keys(this.abilities ?? {})) {
+  if (!all && !actor.hasConditionEffect("physicalAttackDisadvantage")) return;
+  const system = actor.system as { abilities?: Record<string, unknown> };
+  for (const id of Object.keys(system.abilities ?? {})) {
     // @ts-expect-error no dnd5e-types
     if (all || CONFIG.DND5E.abilities[id]?.type === "physical")
       // @ts-expect-error no dnd5e-types
-      dnd5e.dataModels.fields.AdvantageModeField.setMode(this, `abilities.${id}.attack.roll.mode`, -1);
+      dnd5e.dataModels.fields.AdvantageModeField.setMode(system, `abilities.${id}.attack.roll.mode`, -1);
   }
-  return result;
 }
 
 const MODE_CONDITION_EFFECTS: Record<"attack" | "check" | "save", { key: string, mode: 1 | -1, abilities?: (id: string) => boolean }[]> = {
@@ -164,5 +161,4 @@ export function initConditionRules() {
     settings: () => ({conditionRules: new foundry.data.fields.BooleanField({ label: "midi-qol.ConditionRules.Name", hint: "midi-qol.ConditionRules.Hint", initial: false })}) });
   for (const [status, rule] of Object.entries(midiConditionRules)) registerConditionRule(status, rule);
   Hooks.on("preCreateActiveEffect", addConditionChanges);
-  globalThis.libWrapper.register(MODULE_ID, "dnd5e.dataModels.actor.CommonTemplate.prototype.prepareAbilities", prepareAbilities, "WRAPPER");
 }
