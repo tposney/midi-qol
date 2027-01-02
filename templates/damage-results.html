@@ -8,28 +8,7 @@
   {{#each damageList as |damage iid|}}
   <div class="midi-qol-tooltip midi-qol-dmg-row" data-hp-applied="{{#if ../damageWasApplied}}true{{else}}false{{/if}}" data-actor-uuid="{{damage.displayUuid}}" {{#if damage.tooltip}}data-tooltip='{{damage.tooltip}}'{{/if}}>
     <img src="{{damage.tokenImg}}" {{#if damage.tokenVideoSrc}}data-midi-video-src="{{damage.tokenVideoSrc}}" {{/if}}data-token-id="{{damage.tokenId}}" class="midi-qol-target-name" height="22">
-    {{!-- Total damage/healing applied at start of line --}}
-    <span class="midi-qol-dmg-total{{#if damage.noChange}} midi-qol-dmg-hidden{{/if}}{{#if damage.isHealing}} midi-qol-dmg-healing{{/if}}" data-hp-total="{{damage.totalDamage}}"><span class="dmg-total-sign">{{#if damage.isHealing}}+{{else}}-{{/if}}</span><span class="dmg-total-value">{{#if damage.totalDamage}}{{damage.totalDamage}}{{else}}0{{/if}}</span></span>
-    {{!-- Direct vitality damage/healing (not overflow) --}}
-    {{#if damage.absVitalityDamage}}<span class="midi-qol-dmg-vitality-total{{#if damage.vitalityDamageIsHealing}} midi-qol-dmg-healing{{/if}}" data-vit-amount="{{damage.absVitalityDamage}}"><i class="fas fa-heart-crack"></i><span class="dmg-vit-sign">{{#if damage.vitalityDamageIsHealing}}+{{else}}-{{/if}}</span><span class="dmg-vit-value">{{damage.absVitalityDamage}}</span></span>{{/if}}
-    {{!-- Temp HP: blue symbol --}}
-    <span class="midi-qol-dmg-temp{{#unless damage.tempHpChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.tempHpIncrease}} midi-qol-dmg-healing{{/if}}" title="Temp HP">
-      <i class="fas fa-shield-alt"></i><span class="dmg-temp-old">{{damage.damageItem.oldTempHP}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-temp-new">{{damage.damageItem.newTempHP}}</span>
-    </span>
-    {{!-- HP: red symbol --}}
-    <span class="midi-qol-dmg-hp{{#unless damage.hpChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.isHealing}} midi-qol-dmg-healing{{/if}}">
-      <i class="fas fa-heart"></i><span class="dmg-hp-old">{{damage.damageItem.oldHP}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-hp-new">{{damage.damageItem.newHP}}</span>
-    </span>
-    {{!-- Vitality: black symbol --}}
-    <span class="midi-qol-dmg-vitality{{#unless damage.vitalityChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.vitalityIncrease}} midi-qol-dmg-healing{{/if}}">
-      <i class="fas fa-heart-crack"></i><span class="dmg-vit-old">{{damage.oldVitality}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-vit-new">{{damage.newVitality}}</span>
-    </span>
-    {{!-- Max HP: skull icon --}}
-    <span class="midi-qol-dmg-tempmax{{#unless damage.tempMaxChanged}} midi-qol-dmg-hidden{{/unless}}">
-      <i class="fas fa-skull"></i><span class="dmg-tempmax-old">{{damage.damageItem.oldTempMax}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-tempmax-new">{{damage.damageItem.newTempMax}}</span>
-    </span>
-    {{!-- No change: show (0) --}}
-    <span class="midi-qol-dmg-nochange{{#unless damage.noChange}} midi-qol-dmg-hidden{{/unless}}">(0)</span>
+    {{> "modules/midi-qol/templates/damage-amounts.html" damage=damage arrowIcon=true}}
     <span class="midi-qol-dmg-controls">
       <select class="midi-qol-dmg-multiplier">
         <option value="calc" selected>=</option>

@@ -3,6 +3,7 @@ export async function preloadTemplates() {
     "modules/midi-qol/templates/chat/usage-card.hbs",
     "modules/midi-qol/templates/attack-roll.html",
     "modules/midi-qol/templates/bonus-damage-roll.html",
+    "modules/midi-qol/templates/damage-amounts.html",
     "modules/midi-qol/templates/damage-results.html",
     "modules/midi-qol/templates/damage-results-player.html",
     "modules/midi-qol/templates/damage-roll.html",

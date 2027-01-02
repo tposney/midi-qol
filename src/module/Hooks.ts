@@ -15,6 +15,7 @@ import { warn, error, debug, i18n, debugEnabled, log, GameSystemConfig, MODULE_I
 import { excludeRegionSourceEffect, moveRegionsOnTurnChange } from "./regionBehaviors/MidiRegionActivityBehaviorType.js";
 import { colorChatMessageHandler, nsaMessageHandler, hideStuffHandler, hideRollUpdate, hideRollRender, checkOverTimeSaves } from "./chatMessageHandling.js";
 import { preferredActiveGM, processUndoDamageCard, unTimedExecuteAsGM, whisperRollToPlayer } from "./GMAction.js";
+import { DAMAGE_MESSAGE_TYPE } from "./ChatClasses/DamageCardMessage.js";
 import { registerOrphanAnimations } from "./lib/orphanAnimations.js";
 import { addViewAsPlayerOption } from "./ChatClasses/DamageCardMessage.js";
 import { damageActiveHas, untargetDeadTokens, untargetAllTokens, midiCustomEffect, expireRollEffect, setupOptionalBonusResets, dropCardChanges, expireEffects, processConcentrationRequestMessage, doConcentrationCheck, completeActivityUse, isAutoFastForward, areMidiKeysPressed, throttledScrollBottom, getVitalityItem, resolveItemMacro, resolveActivityMacro, doSyncRoll, getAppliedEffects, getTokenPerimeterPolygon, closestPointOnPerimeter, measurePointDistance, toggleStatus, videoThumbnail, storedMacroMayRun, isFunctionMacroPath, vitalityUses, wholeHP } from "./utils.js";
@@ -474,7 +475,8 @@ export function initHooks() {
 
   Hooks.on("renderChatMessageHTML", (message, html, data) => {
     if (debugEnabled > 1) debug("render message hook ", message.id, message, html, data);
-    processUndoDamageCard(message, html, data);
+    // A damage card message wires its own buttons once its body is filled (DamageCardMessage#_onRender): older cards here
+    if (message.type !== DAMAGE_MESSAGE_TYPE) processUndoDamageCard(message, html, data);
     resolveTokenThumbnails(html);
     colorChatMessageHandler(message, html, data);
     hideRollRender(message, html, data);
