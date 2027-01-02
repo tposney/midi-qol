@@ -29,16 +29,14 @@ import { conditionRulesApi } from "./rules/conditionRules.js";
 import { registerNearbyFoeRule } from "./rules/nearbyFoe.js";
 import { registerInvisAdvantageRule } from "./rules/invisAdvantage.js";
 import { registerHiddenAdvantageRule } from "./rules/hiddenAdvantage.js";
-import { registerKnowledgeHover } from "./module/apps/hub/knowledgeHover.js";
 import { answerForm, askOwner, registerOwnerForm, registerOwnerForms } from "./module/lib/askOwner.js";
 import { defineCombatRecordService } from "./module/services/combatRecord/service.js";
 import { registerCombatRecorder } from "./plugins/combatRecorder.js";
 import { registerCreatureKnowledge } from "./module/lib/creatureKnowledge.js";
 import { registerAutoAnimationsPresenter } from "./plugins/autoAnimations.js";
-import { registerLayoutSettings, setupTrackerPopout } from "./module/apps/hub/layout.js";
+import { registerTrackerPopout } from "./module/lib/trackerPopout.js";
 import { registerArrowKeysSetting } from "./module/lib/arrowKeys.js";
 import { setupOriginCleanup } from "./module/lib/originCleanup.js";
-import { registerRemindersSetting } from "./module/apps/hub/reminders.js";
 import { useOptionsApi } from "./module/services/useOptions/registry.js";
 import { diceControlHTML, wireDicePickers } from "./module/lib/dicePicker.js";
 import { definePromptControlsService } from "./module/services/promptControls/service.js";
@@ -65,7 +63,6 @@ import { deferredApi, registerDeferredUses } from "./module/lib/deferred.js";
 import { defineDeferredTriggersService, offerRelease, readierOf, registerDeferredTriggers, watchesTriggers, whoMatches } from "./module/lib/deferredTriggers.js";
 import { checklistApi, setupChecklist } from "./module/lib/checklist.js";
 import { ChecklistPanel, registerChecklistSetting, setupChecklistPanel } from "./module/apps/ChecklistPanel.js";
-import { hubApi, setupHub } from "./module/apps/hub/setup.js";
 import { setupUserSettings } from "./module/lib/userSettings.js";
 import { setupGenericActionsHUD } from "./module/services/genericActions/hud.js";
 import { registerDefaultGenericActions } from "./module/services/genericActions/defaults.js";
@@ -188,7 +185,6 @@ import { TargetConfirmationConfig } from './module/apps/TargetConfirmationConfig
 import { setupActivityTypes } from './module/activities/types.js';
 import { RollModifierTracker } from './module/lib/RollModifierTracker.js';
 import { TokenDocumentSet, setupTokenSetMode, tokenSetDocumentMode } from './module/lib/tokenDocumentSet.js';
-import { injectMidiCompletions } from './module/lib/midiCompletions.js';
 import { convertOvertimeAsked } from './module/apps/entriesPart.js';
 import { editGivenRules } from './module/apps/givenRulesEditor.js';
 import { rulesFromOnUse } from './module/lib/entries/onUseConvert.js';
@@ -206,13 +202,11 @@ import { MidiRegionLightBehaviorType } from './module/regionBehaviors/MidiRegion
 import { registerMovementCostActivityBehavior } from './module/regionBehaviors/movementCostActivityBehavior.js';
 import { MidiRegionBarrierBehaviorType } from './module/regionBehaviors/MidiRegionBarrierBehaviorType.js';
 import { MidiRegionBehaviorConfig } from './module/apps/MidiRegionBehaviorConfig.js';
-import { registerHubKeys } from "./module/apps/hub/MidiHub.js";
 import { itemDropApi, registerItemDrop } from "./module/services/itemDrop.js";
 import { choiceKinds, choiceSources, registerChoiceKind, registerChoiceSource } from "./module/lib/choices.js";
 
 // Register macro-autocomplete hook handler at module load time so it's
 // ready before macro-autocomplete fires "macro-autocomplete.ready" in its ready hook.
-injectMidiCompletions();
 
 export function getCanvas(): foundry.canvas.Canvas | undefined {
   if (!canvas || !canvas.scene) {
@@ -613,7 +607,6 @@ export const midiLoadApi = {
   multiattack: multiattackApi,
   /** The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel */
   holds: { ...holdsApi, open: () => HoldPanel.open() },
-  hub: hubApi,
   /** Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them */
   deferred: {
     ...deferredApi,
@@ -865,7 +858,6 @@ Hooks.once('init', async function () {
   setupChecklist();
   setupChecklistPanel();
   // midi's hub (a HUD provider; its sections)
-  setupHub();
   registerTokenVisualProviders();
   setupTokenVisuals();
   setupMovementActions();
@@ -968,12 +960,9 @@ Hooks.once('init', async function () {
   registerSettings();
   registerHudSetting();
   registerClickToAttackSetting();
-  registerRemindersSetting();
-  registerLayoutSettings();
   registerArrowKeysSetting();
   setupOriginCleanup();
-  registerKnowledgeHover();
-  setupTrackerPopout();
+  registerTrackerPopout();
   registerOverlayPackSetting();
   registerVocabularySetting();
   setupUserSettings();
@@ -1008,7 +997,6 @@ Hooks.once('init', async function () {
   globalThis.MidiKeyManager = new MidiKeyManager();
   globalThis.MidiKeyManager.initKeyMappings();
   registerHandsKeys();
-  registerHubKeys();
   Hooks.on("error", (...args) => {
     let [message, err] = args;
     TroubleShooter.recordError(err, message);
@@ -1453,9 +1441,6 @@ Hooks.once('ready', function () {
   checkModules();
   readyHooks();
   readyPatching();
-  // injectMidiCompletions() moved to module load time (top-level) so the
-  // Hooks.on("macro-autocomplete.ready") handler is registered before
-  // macro-autocomplete fires it during its own ready hook.
 
   // @ts-expect-error no types for CE
   ceInterface = game.modules.get("dfreds-convenient-effects")?.api;

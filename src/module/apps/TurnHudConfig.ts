@@ -1,10 +1,8 @@
 import { i18n } from "../../midi-qol.js";
 import { setUserSetting, userSettingValue } from "../lib/userSettings.js";
-import { KNOWN_HOVER_SETTING } from "./hub/knowledgeHover.js";
 import { ARROW_KEYS_SETTING } from "../lib/arrowKeys.js";
-import { AROUND_SETTING, INBOX_PULSE_SETTING, INBOX_SETTING, KEYS_SETTING, LAYOUT_SETTING, SCALE_SETTING, TRACKER_POPOUT_SETTING, TURN_CARD_SETTING } from "./hub/layout.js";
+import { TRACKER_POPOUT_SETTING } from "../lib/trackerPopout.js";
 import { CLICK_TO_ATTACK_SETTING, clickToAttackAllowed } from "../services/clickToAttack/service.js";
-import { REMINDERS_SETTING } from "./hub/reminders.js";
 import {
   HUD_ROLES, PLAYER_ROLES, cycleHud, hudApi, hudChoice, hudChoices, hudProvider, playerChoice, setHudChoice, tableChoice,
   type HudProvider, type HudRole, type HudSettings, type HudTool
@@ -12,8 +10,8 @@ import {
 
 /*
  * The Player settings window (MidiQOL.hud.openSettings()): midi's per-player settings and the HUDs. A GM also edits
- * any player's. The hub's settings show only while the hub is that player's combat HUD, the turn checklist's only
- * while it is not (the hub shows the turn itself).
+ * any player's. The turn checklist's settings show only while midi's hub is not that player's combat HUD (the hub
+ * shows the turn itself).
  *
  * The combat HUD is per player ("Table default" follows the GM's); the party and turn order HUDs are the table's.
  * Then each HUD in use's registered settings (world settings only for the GM; a module's tabs once), tools and
@@ -76,13 +74,13 @@ function inUse(userId: string): { provider: HudProvider, roles: HudRole[] }[] {
 }
 
 const HUB = "midi-qol.hub";
-/** The groups' settings, in order; `hub`: only while midi's hub is the player's combat HUD, `notHub`: only while it is not */
-const GROUPS: readonly { id: string, keys: readonly string[], hub?: boolean }[] = [
+/** The groups' settings, in order */
+const GROUPS: readonly { id: string, keys: readonly string[] }[] = [
   { id: "presentation", keys: ["PresentationVolume", "PresentationVisuals", "PresentationReducedMotion"] },
   { id: "targeting", keys: ["TargetConfirmation", "AutoRemoveTargets", "ConfirmSelfAttack", CLICK_TO_ATTACK_SETTING, "DragDropTarget"] },
-  { id: "turn", keys: [TRACKER_POPOUT_SETTING, ARROW_KEYS_SETTING] },
-  { id: "hub", keys: [LAYOUT_SETTING, SCALE_SETTING, KEYS_SETTING, INBOX_SETTING, INBOX_PULSE_SETTING, TURN_CARD_SETTING, REMINDERS_SETTING, AROUND_SETTING, KNOWN_HOVER_SETTING], hub: true }
+  { id: "turn", keys: [TRACKER_POPOUT_SETTING, ARROW_KEYS_SETTING] }
 ];
+/** Shown only while midi's hub (Midi QOL Hub) is not the player's combat HUD: the hub shows the turn itself */
 const NOT_HUB = ["turnChecklist"];
 /** Set by its own control here (the combat HUD), or not a preference to show */
 const ELSEWHERE = new Set(["turnHud", "turnOrderHud", "PresenterOrder"]);
@@ -217,7 +215,7 @@ export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
       return { label, hint: i18n(mine ? `midi-qol.Hud.RoleHint.${role}` : isGM ? "midi-qol.Hud.TableRoleHint" : "midi-qol.Hud.SetByGM"),
         note: shown.some(missingFor) ? i18n("midi-qol.Hud.Missing") : "", cells };
     });
-    const groups = GROUPS.map(g => ({ id: g.id, label: i18n(`midi-qol.PlayerSettings.Group.${g.id}`), rows: g.keys.flatMap(key => rowOf(key, g.hub ? hubFor : undefined)) }));
+    const groups = GROUPS.map(g => ({ id: g.id, label: i18n(`midi-qol.PlayerSettings.Group.${g.id}`), rows: g.keys.flatMap(key => rowOf(key)) }));
     // Your turn: the HUDs first, then the turn checklist (for whoever's HUD doesn't show the turn), then the GM's Skip Defeated
     const turn = groups.find(g => g.id === "turn");
     if (turn) {

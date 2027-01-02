@@ -40,6 +40,42 @@ import { configSettings, onUseMacroOptions } from "../settings.js";
 import { knowledgeStore } from "../lib/creatureKnowledge.js";
 import { applyingActivity, effectSourceActor, effectSourceItem } from "../lib/effectSource.js";
 
+// What the Midi QOL Hub module is built on
+import * as hands from "../services/hands.js";
+import { activeHud, hudApi, hudChanged, registerHud } from "../services/turnModel/hud.js";
+import { turnModelApi } from "../services/turnModel/model.js";
+import { OFFER_DIALOG, setOfferCloser, setOfferPresenter } from "../services/multiattack/legendary.js";
+import { isMultiattackItem } from "../services/multiattack/plans.js";
+import { heldRequests, incomingRequests, registerRequestPresenter } from "../lib/requests.js";
+import { getDistance } from "../services/distance/service.js";
+import { possibleReactors } from "../services/economy/opportunity.js";
+import { budget } from "../services/economy/ledger.js";
+import { coverFor } from "../services/cover/service.js";
+import { isFlanking } from "../services/flanking/service.js";
+import { combatOfToken, tokenFor } from "../lib/tokenResolver.js";
+import { usableNow } from "../lib/usableNow.js";
+import { checkActivityRange, checkIncapacitated, configLabel, displayTokenName, getTokenPlayerName, spellSlots } from "../utils.js";
+import { creatureKnowledge } from "../lib/creatureKnowledge.js";
+import { preview } from "../lib/preview.js";
+import { useOrPrime } from "../services/clickToAttack/service.js";
+import { reveals } from "../services/revealPolicy/service.js";
+import { unTimedExecuteAsGM } from "../GMAction.js";
+import { listToggles, setToggle } from "../lib/entries/offers.js";
+import { bonusActionHint, isCastingOption } from "../lib/entries/castingOffers.js";
+import { setStandingChoice, STANDING_CHOICES, storedStandings } from "../services/rollBonuses/standing.js";
+import { autoChoices, forgetChoice } from "../lib/rememberedChoices.js";
+import { runGenericAction } from "../services/genericActions/registry.js";
+import { genericActionTarget } from "../services/genericActions/objectSurface.js";
+import { deferredUses, dropDeferred, releaseDeferred } from "../lib/deferred.js";
+import { heldUses } from "../lib/holds.js";
+import { HoldPanel } from "../apps/HoldPanel.js";
+import { MidiActivityChoiceDialog } from "../apps/MidiActivityChoiceDialog.js";
+import { computeSkillAdvantage } from "../patching.js";
+import { skillBonusSources } from "../lib/rollParts.js";
+import { recordEvents } from "../services/combatRecord/service.js";
+import { activityTargetFilter } from "../lib/targetFilter.js";
+import { fieldFor } from "../apps/TurnHudConfig.js";
+
 /** Raised when a name here is removed or changes what it means: a module built on another number says so and doesn't load */
 export const INTERNALS_VERSION = 1;
 
@@ -143,7 +179,63 @@ export const internals = {
   get triggersFor() { return triggersFor; },
   get unusedRuleFor() { return unusedRuleFor; },
   get workingItem() { return workingItem; },
-  get writeOverlayFrom() { return writeOverlayFrom; }
+  get writeOverlayFrom() { return writeOverlayFrom; },
+  // The hub's (Midi QOL Hub): the weapon sets (services/hands.ts), then the rest by name
+  get hands() { return hands; },
+  get activeHud() { return activeHud; },
+  get hudApi() { return hudApi; },
+  get hudChanged() { return hudChanged; },
+  get registerHud() { return registerHud; },
+  get turnModelApi() { return turnModelApi; },
+  get OFFER_DIALOG() { return OFFER_DIALOG; },
+  get setOfferCloser() { return setOfferCloser; },
+  get setOfferPresenter() { return setOfferPresenter; },
+  get isMultiattackItem() { return isMultiattackItem; },
+  get heldRequests() { return heldRequests; },
+  get incomingRequests() { return incomingRequests; },
+  get registerRequestPresenter() { return registerRequestPresenter; },
+  get getDistance() { return getDistance; },
+  get possibleReactors() { return possibleReactors; },
+  get budget() { return budget; },
+  get coverFor() { return coverFor; },
+  get isFlanking() { return isFlanking; },
+  get combatOfToken() { return combatOfToken; },
+  get tokenFor() { return tokenFor; },
+  get usableNow() { return usableNow; },
+  get checkActivityRange() { return checkActivityRange; },
+  get checkIncapacitated() { return checkIncapacitated; },
+  get configLabel() { return configLabel; },
+  get displayTokenName() { return displayTokenName; },
+  get getTokenPlayerName() { return getTokenPlayerName; },
+  get spellSlots() { return spellSlots; },
+  get creatureKnowledge() { return creatureKnowledge; },
+  get preview() { return preview; },
+  get useOrPrime() { return useOrPrime; },
+  get reveals() { return reveals; },
+  get unTimedExecuteAsGM() { return unTimedExecuteAsGM; },
+  get listToggles() { return listToggles; },
+  get setToggle() { return setToggle; },
+  get bonusActionHint() { return bonusActionHint; },
+  get isCastingOption() { return isCastingOption; },
+  get setStandingChoice() { return setStandingChoice; },
+  get STANDING_CHOICES() { return STANDING_CHOICES; },
+  get storedStandings() { return storedStandings; },
+  get autoChoices() { return autoChoices; },
+  get forgetChoice() { return forgetChoice; },
+  get runGenericAction() { return runGenericAction; },
+  get genericActionTarget() { return genericActionTarget; },
+  get deferredUses() { return deferredUses; },
+  get dropDeferred() { return dropDeferred; },
+  get releaseDeferred() { return releaseDeferred; },
+  get heldUses() { return heldUses; },
+  get HoldPanel() { return HoldPanel; },
+  get MidiActivityChoiceDialog() { return MidiActivityChoiceDialog; },
+  get computeSkillAdvantage() { return computeSkillAdvantage; },
+  get skillBonusSources() { return skillBonusSources; },
+  get recordEvents() { return recordEvents; },
+  get activityTargetFilter() { return activityTargetFilter; },
+  /** A form field for a registered setting, as core's SettingsConfig builds one */
+  get fieldFor() { return fieldFor; }
 };
 export type MidiInternals = typeof internals;
 
@@ -156,3 +248,10 @@ export type { OverlayMode, OverlaySummary } from "../lib/entries/overlays.js";
 export type { RulesGroup } from "../lib/entries/rulesSummary.js";
 export type { EntryCheck } from "../lib/entries/engine.js";
 export type { Entry, EntryAction, EntryHome, EntryWho } from "../lib/entries/types.js";
+export type { Activity } from "../../globals.js";
+export type { ActivityCell, TurnModel } from "../services/turnModel/model.js";
+export type { StandingChoice } from "../services/rollBonuses/standing.js";
+export type { IncomingRequest, InlineChoice } from "../lib/requests.js";
+export type { RecordEvent } from "../services/combatRecord/service.js";
+export type { Knowledge } from "../lib/creatureKnowledge.js";
+export type { SettingConfig } from "../apps/TurnHudConfig.js";

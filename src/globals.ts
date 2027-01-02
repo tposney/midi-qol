@@ -49,9 +49,7 @@ declare module "fvtt-types/configuration" {
       "dnd5e.postBuildRollConfig": (process: { midiOptions?: { inboxMode?: string } }, config: { options?: { advantageMode?: number } }, index: number) => void;
       /** dnd5e's activity usage dialog drawn */
       "renderActivityUsageDialog": (app: Parameters<typeof import("./module/services/useOptions/registry.js").renderUseOptions>[0], html: HTMLElement) => void;
-      /** midi's hub (apps/hub/MidiHub.ts) drawn, closed; its bonus prompt drawn */
-      "renderMidiHub": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
-      "closeMidiHub": (app: foundry.applications.api.ApplicationV2) => void;
+      /** midi's bonus prompt drawn */
       "renderBonusPromptApp": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
       /** Flash Rolls 5e: a roll it asked for is made (services/rollRequests/modules.ts) */
       "flash-rolls-5e.rollComplete": (data: { actorUuid: string, roll: Roll.Any, total: number }) => void;
@@ -844,12 +842,6 @@ declare module "fvtt-types/configuration" {
     }
     User: {
       "midi-qol"?: {
-        /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots); `hidden`: the
-         * active group's items the user took off the bar; `chosen`: the activity a click on an item's button uses (one per
-         * item, picked from its right-click menu) */
-        hubBars?: { actor: string, entries?: string[], hidden?: string[], chosen?: string[] }[];
-        /** The hub popped out as a window (else docked at the bottom) */
-        hubWindow?: boolean;
         /** The player's Show animations off, mirrored where the client running a use can read it */
         visualsOff?: boolean;
         /** The player's Reduced motion, mirrored the same way (animations that can't be reduced leave them out) */
