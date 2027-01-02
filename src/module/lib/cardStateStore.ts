@@ -37,11 +37,11 @@ export interface DamageContribution { key: string, role: string, rolls: Roll[] }
  */
 export class CardStateStore {
   #cache = new Map<string, unknown>();
-  #write: (updates: Record<string, unknown>) => void;
+  #write: (updates: Record<string, unknown>, quiet?: boolean) => void;
   #persistRolls: () => void;
 
   /** `write`: updates by path, queued with the card's next update; `persistRolls`: the card's rolls */
-  constructor(write: (updates: Record<string, unknown>) => void, persistRolls: () => void) {
+  constructor(write: (updates: Record<string, unknown>, quiet?: boolean) => void, persistRolls: () => void) {
     this.#write = write;
     this.#persistRolls = persistRolls;
   }
@@ -211,10 +211,10 @@ export class CardStateStore {
   }
 
   /** Written when it changes */
-  setPlace(key: "workflowClass" | "step", value: string | undefined): void {
+  setPlace(key: "workflowClass" | "step", value: string | undefined, quiet = false): void {
     if (!value || this.#cache.get(key) === value) return;
     this.#cache.set(key, value);
-    this.#write({ [`system.midi.state.${key}`]: value });
+    this.#write({ [`system.midi.state.${key}`]: value }, quiet);
   }
 
   /** Each token's save facts as last written to its record (its save row): the workflow's only copy of them */

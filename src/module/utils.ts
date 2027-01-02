@@ -7812,13 +7812,11 @@ function rollsMatch(current: readonly unknown[] | undefined, incoming: readonly 
 }
 
 /*
- * A card's changes are written behind: merged as they are made, and sent together once they stop coming for WRITE_MS
- * (at most WRITE_MAX_MS after the first), or at once where a person or another client must see the card
- * (writeCardNow). One write per card at a time: what changes while one is in flight goes in the next. Core's diff (the
+ * A card's changes are merged as they are made and written together where a person or another client must see the
+ * card (writeCardNow): a use's result shown, a wait on a person, the end of its run; outside a run, at once. No timer
+ * writes them. One write per card at a time: what changes while one is in flight goes in the next. Core's diff (the
  * dry run Document#update makes) decides whether anything is left to send.
  */
-const WRITE_MS = 20;
-const WRITE_MAX_MS = 100;
 
 class CardWriter {
   /** Changed since the last write took its changes */
@@ -7830,33 +7828,30 @@ class CardWriter {
   /** Run as a write takes its changes (a workflow's changes made in place, which no setter sees) */
   prepare?: () => void;
   #one = new foundry.utils.Semaphore(1);
-  #soon = foundry.utils.debounce(() => void this.now(), WRITE_MS);
-  #first: number | undefined;
+  /** Something other than quiet changes is pending */
+  #asked = false;
 
   constructor(readonly uuid: string) { }
 
-  change(changes: Record<string, any>): void {
+  /** `quiet`: the changes go with a write other changes need, and are not written alone (a step's name) */
+  change(changes: Record<string, any>, quiet = false): void {
     // A copy: a caller's object changed later must not change what is waiting
     changes = foundry.utils.deepClone(foundry.utils.expandObject(changes));
     if (typeof changes.content === "string") changes.content = compactCardContent(changes.content);
     foundry.utils.mergeObject(this.pending, changes, { inplace: true });
     this.version++;
-    this.#first ??= Date.now();
-    if (Date.now() - this.#first >= WRITE_MAX_MS) void this.now();
-    else this.#soon();
+    if (!quiet) this.#asked = true;
   }
 
   /** Everything changed so far, written: resolves when it is on the card */
   now(): Promise<void> {
-    this.#soon.cancel();
     return this.#one.add(() => this.#send());
   }
 
   /** Nothing pending is written (the card is going) */
   drop(): void {
-    this.#soon.cancel();
     this.pending = {};
-    this.#first = undefined;
+    this.#asked = false;
     this.version++;
   }
 
@@ -7865,12 +7860,11 @@ class CardWriter {
 
   async #send(): Promise<void> {
     this.prepare?.();
-    this.#soon.cancel();
-    this.#first = undefined;
     const card = fromUuidSync(this.uuid) as ChatMessage.Stored | null;
-    if (!card || isDeleting(this.uuid) || foundry.utils.isEmpty(this.pending)) return;
+    if (!card || isDeleting(this.uuid) || foundry.utils.isEmpty(this.pending) || !this.#asked) return;
     const changes = this.sending = this.pending;
     this.pending = {};
+    this.#asked = false;
     try {
       // The card stores rolls as strings: a roll rebuilt from data serialises differently, so they are compared here
       if (Array.isArray(changes.rolls) && rollsMatch(card.rolls, changes.rolls)) delete changes.rolls;
@@ -7897,17 +7891,18 @@ class CardWriter {
 const writers = new Map<string, CardWriter>();
 
 /**
- * Changes for a card's next write, made a moment after changes stop coming; nothing waits for it
+ * Changes for a card's next write (writeCardNow); nothing here makes it
  * @param uuid the card's uuid (none: nothing)
  * @param changes the card's changes (dotted or nested)
  * @param prepare run as the write takes its changes
+ * @param quiet the changes go with a write other changes need, never alone
  */
-export function changeCard(uuid: string | null | undefined, changes: Record<string, any>, prepare?: () => void): void {
+export function changeCard(uuid: string | null | undefined, changes: Record<string, any>, prepare?: () => void, quiet = false): void {
   if (!uuid) return;
   let writer = writers.get(uuid);
   if (!writer) writers.set(uuid, writer = new CardWriter(uuid));
   if (prepare) writer.prepare = prepare;
-  writer.change(changes);
+  writer.change(changes, quiet);
 }
 
 /** A card's changes so far written now (a person or another client is about to look at it); resolves when they are on it */

@@ -746,14 +746,14 @@ export class Workflow {
   static #unrestorable = new Map<string, number>();
 
   /**
-   * A change to a card; `workflow.chatCard` includes it at once. During a run it is written a moment after changes stop
-   * coming (utils changeCard), and the run's end writes what is left; outside one (a card button, the hub's answer)
-   * nothing else will, so it is written now and waited for.
+   * A change to a card; `workflow.chatCard` includes it at once. During a run the use's card (its own, or the one it
+   * adds to) is written where a result is shown, a person is waited on and as the run ends; outside one (a card button,
+   * the hub's answer), or for another card, nothing else will, so it is written now and waited for.
    */
   async performThrottledUpdate(chatCard: ChatMessage.Implementation, updates: ChatMessage.UpdateData) {
     if (this.readOnly || !chatCard?.uuid) return;
     changeCard(chatCard.uuid, updates as Record<string, any>, chatCard.uuid === this.itemCardUuid ? this.#prepareCardWrite : undefined);
-    if (!this.executingStates) await writeCardNow(chatCard.uuid);
+    if (!this.executingStates || chatCard.uuid !== this.itemCardUuid) await writeCardNow(chatCard.uuid);
   }
 
   /** As the card's write takes its changes: what the workflow changed in place, which no setter sees */
@@ -773,8 +773,9 @@ export class Workflow {
 
   /** The card's changes so far written now: a person or another client is about to look at it */
   async flushCardWrites(): Promise<void> {
-    if (this.readOnly || !this.ownsCard) return;
-    this.#prepareCardWrite();
+    if (this.readOnly) return;
+    // A workflow adding to another use's card writes what it added; that card's state is the other use's
+    if (this.ownsCard) this.#prepareCardWrite();
     await writeCardNow(this.itemCardUuid);
   }
 
@@ -815,8 +816,8 @@ export class Workflow {
   #unstored: Record<string, unknown> = {};
 
   /** By path; queued in the card's update cache: written with its next (throttled) update, never on its own */
-  #persistFields(updates: Record<string, unknown>): void {
-    if (this.ownsCard) this.#cacheCardUpdates(updates);
+  #persistFields(updates: Record<string, unknown>, quiet = false): void {
+    if (this.ownsCard) this.#cacheCardUpdates(updates, quiet);
     else Object.assign(this.#unstored, updates);
   }
 
@@ -842,12 +843,22 @@ export class Workflow {
     this.#cacheCardUpdates({ rolls: [...this.chatRolls, ...added] });
   }
 
+  #writeAsked = false;
   /** Queued for the card's next write; a read-only copy queues nothing (the queue is the card's, not the workflow's) */
-  #cacheCardUpdates(updates: Record<string, unknown>) {
-    if (!this.readOnly) changeCard(this.id, updates, this.#prepareCardWrite);
+  #cacheCardUpdates(updates: Record<string, unknown>, quiet = false) {
+    if (this.readOnly) return;
+    changeCard(this.id, updates, this.#prepareCardWrite, quiet);
+    // Outside a run nothing else writes them: once, after the changes made together. A new use's go with its first run
+    const starting = () => this.stateTransitionCount === undefined && !this.#fromCard;
+    if (this.executingStates || quiet || this.#writeAsked || starting()) return;
+    this.#writeAsked = true;
+    queueMicrotask(() => {
+      this.#writeAsked = false;
+      if (!this.executingStates && !starting()) void this.flushCardWrites();
+    });
   }
 
-  #persisted = new CardStateStore(updates => this.#persistFields(updates), () => this.#persistRolls());
+  #persisted = new CardStateStore((updates, quiet) => this.#persistFields(updates, quiet), () => this.#persistRolls());
 
   /** The targets roll a defence instead of the attack being checked against AC (ActiveDefenceWorkflow) */
   get useActiveDefence() { return false; }
@@ -1210,8 +1221,10 @@ export class Workflow {
       this.#usesSaveOf ??= this.saveActivity?.uuid ?? "";
     }
     this.#persisted.setPlace("workflowClass", this.constructor.name);
-    // A rebuilt workflow still works out where it waits from its card (cardResumePoint)
-    this.#persisted.setPlace("step", this.#currentStep);
+    // A rebuilt workflow works out where it waits from its card (cardResumePoint) and reads the step only for one a
+    // module inserted: midi's own goes with the card's next write, the last one as the use ends
+    const own = !!getStep(this.#currentStep ?? "")?.method && this.#currentStep !== "midi-qol.Completed" && this.#currentStep !== "midi-qol.Abort";
+    this.#persisted.setPlace("step", this.#currentStep, own);
   }
 
   /**
@@ -6893,6 +6906,10 @@ export class Workflow {
         flags: { [MODULE_ID]: { damage: { role, key } } }
       });
     }
+    // The card is redrawn as its damage messages arrive, and dnd5e's tray keeps the mode it is first drawn with
+    // (selected tokens when the card records no targets): targets still to be written go first
+    const recorded: unknown = foundry.utils.getProperty(game.messages?.get(card.id) ?? {}, "system.targets");
+    if (creates.length && owns && targets.length && !(Array.isArray(recorded) && recorded.length)) await this.flushCardWrites();
     if (creates.length) await ChatMessage.implementation.createDocuments(creates as ChatMessage.CreateData[]);
     // The card doesn't hold the damage its messages do
     if (owns) {
