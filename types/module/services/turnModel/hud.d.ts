@@ -15,6 +15,8 @@ export interface HudProvider {
     openSettings?(): void;
     /** Credit shown in midi's window (HTML), e.g. the work it is built from */
     credit?: string;
+    /** It shows the turn itself (what is left to do): midi's turn checklist isn't shown with it */
+    showsTurn?: boolean;
 }
 /** A HUD's settings, by tab: registered settings ("namespace.key"; world ones shown only to the GM) and tool buttons. A
  * tab with roles is shown only while one of them has this module's HUD */
@@ -50,6 +52,8 @@ export declare const ROLE_DEFAULT_KEY: Record<HudRole, "hudDefaultCombat" | "hud
 export declare function hudChoices(role: HudRole, { withDefault }?: {
     withDefault?: boolean;
 }): Record<string, string>;
+/** The HUD chosen for a role shows the turn itself (the turn checklist isn't shown with it): only a registered one can */
+export declare function hudShowsTurn(role?: HudRole, userId?: string): boolean;
 export declare function registerHud(id: string, provider: HudProvider): () => void;
 /** A registered HUD's provider */
 export declare function hudProvider(id: string): HudProvider | undefined;

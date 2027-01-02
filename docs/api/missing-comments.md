@@ -633,10 +633,10 @@
 | `MidiQOL.facts.placedOn` | place, payload | module/lib/worldFacts.ts:129 |
 | `MidiQOL.genericActions.providers.list` | actionId | module/services/genericActions/registry.ts:169 |
 | `MidiQOL.hiding.lightLevelAt` | point | module/lib/hidingSpot.ts:20 |
-| `MidiQOL.hud.switcher` | role | module/services/turnModel/hud.ts:230 |
+| `MidiQOL.hud.switcher` | role | module/services/turnModel/hud.ts:248 |
 | `MidiQOL.internals.fieldFor` | setting | module/api/internals.ts:238 |
 | `MidiQOL.internals.formatRuleText` | value, options | module/api/internals.ts:108 |
-| `MidiQOL.internals.hudApi.switcher` | role | module/services/turnModel/hud.ts:230 |
+| `MidiQOL.internals.hudApi.switcher` | role | module/services/turnModel/hud.ts:248 |
 | `MidiQOL.internals.knowledgeStore.ownTrait` | actor, trait, type | module/lib/creatureKnowledge.ts:186 |
 | `MidiQOL.items.drop` | items, holder | module/services/itemDrop.ts:52 |
 | `MidiQOL.items.letGo` | items, options | module/services/itemDrop.ts:44 |
@@ -699,14 +699,14 @@
 | `MidiQOL.hiding.passivePerception` | actor | module/lib/hiding.ts:99 |
 | `MidiQOL.holds.setActor` | actor, value | module/lib/holds.ts:227 |
 | `MidiQOL.holds.setWorld` | value | module/lib/holds.ts:226 |
-| `MidiQOL.hud.active` | role | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.hud.choice` | role, userId | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.hud.choose` | id, role, userId | module/services/turnModel/hud.ts:224 |
-| `MidiQOL.hud.chooseForTable` | id, role | module/services/turnModel/hud.ts:224 |
-| `MidiQOL.hud.list` | role | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.hud.playerChoice` | role, userId | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.hud.register` | id, provider | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.hud.tableChoice` | role | module/services/turnModel/hud.ts:224 |
+| `MidiQOL.hud.active` | role | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.hud.choice` | role, userId | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.hud.choose` | id, role, userId | module/services/turnModel/hud.ts:242 |
+| `MidiQOL.hud.chooseForTable` | id, role | module/services/turnModel/hud.ts:242 |
+| `MidiQOL.hud.list` | role | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.hud.playerChoice` | role, userId | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.hud.register` | id, provider | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.hud.tableChoice` | role | module/services/turnModel/hud.ts:242 |
 | `MidiQOL.internals.actionFields` | type | module/api/internals.ts:95 |
 | `MidiQOL.internals.actionLabel` | key | module/api/internals.ts:93 |
 | `MidiQOL.internals.actionModel` | key | module/api/internals.ts:94 |
@@ -758,14 +758,14 @@
 | `MidiQOL.internals.genericActionTarget` | subject | module/api/internals.ts:226 |
 | `MidiQOL.internals.getDistance` | t1, t2, options | module/api/internals.ts:197 |
 | `MidiQOL.internals.getTokenPlayerName` | token, checkGM | module/api/internals.ts:209 |
-| `MidiQOL.internals.hudApi.active` | role | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.internals.hudApi.choice` | role, userId | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.internals.hudApi.choose` | id, role, userId | module/services/turnModel/hud.ts:224 |
-| `MidiQOL.internals.hudApi.chooseForTable` | id, role | module/services/turnModel/hud.ts:224 |
-| `MidiQOL.internals.hudApi.list` | role | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.internals.hudApi.playerChoice` | role, userId | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.internals.hudApi.register` | id, provider | module/services/turnModel/hud.ts:223 |
-| `MidiQOL.internals.hudApi.tableChoice` | role | module/services/turnModel/hud.ts:224 |
+| `MidiQOL.internals.hudApi.active` | role | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.internals.hudApi.choice` | role, userId | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.internals.hudApi.choose` | id, role, userId | module/services/turnModel/hud.ts:242 |
+| `MidiQOL.internals.hudApi.chooseForTable` | id, role | module/services/turnModel/hud.ts:242 |
+| `MidiQOL.internals.hudApi.list` | role | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.internals.hudApi.playerChoice` | role, userId | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.internals.hudApi.register` | id, provider | module/services/turnModel/hud.ts:241 |
+| `MidiQOL.internals.hudApi.tableChoice` | role | module/services/turnModel/hud.ts:242 |
 | `MidiQOL.internals.i18n` | key | module/api/internals.ts:138 |
 | `MidiQOL.internals.isActivity` | document | module/api/internals.ts:139 |
 | `MidiQOL.internals.isCastingOption` | item | module/api/internals.ts:219 |
