@@ -72,7 +72,7 @@ export function setupChecklistPanel() {
     if (open && open.actor !== actor) void open.close();
     if (!actor || game.user?.isGM || !actor.isOwner) return;
     // midi's hub shows the turn itself
-    if (activeHud("combat")?.id === "midi-qol.hub") return;
+    if (activeHud("combat")?.provider.showsTurn) return;
     if (game.settings?.get("midi-qol", SETTING) === false) return;
     ChecklistPanel.open(actor);
   });

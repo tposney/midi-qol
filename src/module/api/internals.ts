@@ -40,7 +40,7 @@ import { configSettings, onUseMacroOptions } from "../settings.js";
 import { knowledgeStore } from "../lib/creatureKnowledge.js";
 import { applyingActivity, effectSourceActor, effectSourceItem } from "../lib/effectSource.js";
 
-// What the Midi QOL Hub module is built on
+// What the Midi QOL HUD module (midi-qol-hud: midi's hub) is built on
 import * as hands from "../services/hands.js";
 import { activeHud, hudApi, hudChanged, registerHud } from "../services/turnModel/hud.js";
 import { turnModelApi } from "../services/turnModel/model.js";
@@ -180,7 +180,7 @@ export const internals = {
   get unusedRuleFor() { return unusedRuleFor; },
   get workingItem() { return workingItem; },
   get writeOverlayFrom() { return writeOverlayFrom; },
-  // The hub's (Midi QOL Hub): the weapon sets (services/hands.ts), then the rest by name
+  // The hub's (Midi QOL HUD): the weapon sets (services/hands.ts), then the rest by name
   get hands() { return hands; },
   get activeHud() { return activeHud; },
   get hudApi() { return hudApi; },

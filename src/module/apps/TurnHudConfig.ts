@@ -4,7 +4,7 @@ import { ARROW_KEYS_SETTING } from "../lib/arrowKeys.js";
 import { TRACKER_POPOUT_SETTING } from "../lib/trackerPopout.js";
 import { CLICK_TO_ATTACK_SETTING, clickToAttackAllowed } from "../services/clickToAttack/service.js";
 import {
-  HUD_ROLES, PLAYER_ROLES, cycleHud, hudApi, hudChoice, hudChoices, hudProvider, playerChoice, setHudChoice, tableChoice,
+  HUD_ROLES, PLAYER_ROLES, cycleHud, hudApi, hudChoice, hudChoices, hudProvider, hudShowsTurn, playerChoice, setHudChoice, tableChoice,
   type HudProvider, type HudRole, type HudSettings, type HudTool
 } from "../services/turnModel/hud.js";
 
@@ -73,14 +73,13 @@ function inUse(userId: string): { provider: HudProvider, roles: HudRole[] }[] {
   return found;
 }
 
-const HUB = "midi-qol.hub";
 /** The groups' settings, in order */
 const GROUPS: readonly { id: string, keys: readonly string[] }[] = [
   { id: "presentation", keys: ["PresentationVolume", "PresentationVisuals", "PresentationReducedMotion"] },
   { id: "targeting", keys: ["TargetConfirmation", "AutoRemoveTargets", "ConfirmSelfAttack", CLICK_TO_ATTACK_SETTING, "DragDropTarget"] },
   { id: "turn", keys: [TRACKER_POPOUT_SETTING, ARROW_KEYS_SETTING] }
 ];
-/** Shown only while midi's hub (Midi QOL Hub) is not the player's combat HUD: the hub shows the turn itself */
+/** Shown only while the player's combat HUD doesn't show the turn itself (midi's hub does: Midi QOL HUD) */
 const NOT_HUB = ["turnChecklist"];
 /** Set by its own control here (the combat HUD), or not a preference to show */
 const ELSEWHERE = new Set(["turnHud", "turnOrderHud", "PresenterOrder"]);
@@ -182,7 +181,7 @@ export class TurnHudConfig extends HandlebarsApplicationMixin(ApplicationV2) {
     const skipDead = isGM && skipField ? { field: skipField, value: !!(game.settings?.get("core", SKIP_DEAD_CONFIG as never) as Record<string, unknown> | undefined)?.[SKIP_DEAD] } : undefined;
     type Cell = Record<string, unknown>;
     const blank: Cell = { blank: true };
-    const hubFor = (id: string) => hudChoice("combat", id) === HUB;
+    const hubFor = (id: string) => hudShowsTurn("combat", id);
     // A setting as a row: its label and hint once, then a cell per user shown (a table's setting: the GM's own cell only)
     const rowOf = (key: string, applies: (id: string) => boolean = () => true): Record<string, unknown>[] => {
       const setting = settingConfig(`midi-qol.${key}`);

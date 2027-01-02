@@ -38,6 +38,8 @@ export interface HudProvider {
   openSettings?(): void;
   /** Credit shown in midi's window (HTML), e.g. the work it is built from */
   credit?: string;
+  /** It shows the turn itself (what is left to do): midi's turn checklist isn't shown with it */
+  showsTurn?: boolean;
 }
 
 /** A HUD's settings, by tab: registered settings ("namespace.key"; world ones shown only to the GM) and tool buttons. A
@@ -75,10 +77,24 @@ export function hudChoices(role: HudRole, { withDefault = false }: { withDefault
   }
   if (role === "combat") choices[FOUNDRY_HUD] = i18n("midi-qol.Hud.foundry");
   for (const entry of huds.list()) if (roleOf(entry.value) === role) choices[entry.id] = i18n(entry.value.label);
+  // A choice stored for a HUD that isn't registered (its module off or gone): listed as what it is, not a blank
+  // (the player's own once its setting is registered: the choices are first built before it is)
+  const own = playerSettingsRegistered ? playerChoice(role) : DEFAULT_HUD;
+  for (const id of [tableChoice(role), own]) if (![DEFAULT_HUD, FOUNDRY_HUD, NO_HUD].includes(id) && !huds.get(id)) choices[id] = unavailableLabel(id);
   choices[NO_HUD] = i18n(role === "combat" ? "midi-qol.Hud.none" : role === "party" ? "midi-qol.Hud.noParty" : "midi-qol.Hud.noTurnOrder");
   return choices;
 }
 
+/** A HUD that isn't registered, by its module (a HUD's id starts with its module's): the module off, or not installed */
+function unavailableLabel(id: string): string {
+  const module = game.modules?.get(id.split(".")[0]);
+  return module ? `${module.title} (${i18n("midi-qol.Services.NotActive")})` : `${id} (${i18n("midi-qol.ModuleReview.NotInstalled").toLowerCase()})`;
+}
+/** The HUD chosen for a role shows the turn itself (the turn checklist isn't shown with it): only a registered one can */
+export function hudShowsTurn(role: HudRole = "combat", userId: string = game.userId ?? ""): boolean {
+  return hudProvider(hudChoice(role, userId))?.showsTurn === true;
+}
+let playerSettingsRegistered = false;
 function updateChoices() {
   for (const role of PLAYER_ROLES) {
     const choices = playerChoices[role]!;
@@ -196,6 +212,8 @@ export function registerHudSetting() {
       onChange: () => void hudChanged()
     } as never);
   }
+  playerSettingsRegistered = true;
+  updateChoices();
 }
 
 export function setupHuds() {
