@@ -5824,10 +5824,11 @@ function lazyValue(object: object, key: string, make: () => unknown): void {
 
 /**
  * A creature as a condition names it, with how it stands to `self` (the creature whose condition it is), worked out
- * when read: isSelf, isAlly (the same disposition), isSeen (self sees it), seesYou (it sees self), distance (feet).
+ * when read: isSelf, isAlly (the same disposition), isSeen (self sees it), seesYou (it sees self), distance (feet);
+ * isOrigin: it is the creature whose use applied the effect the condition is on.
  */
 function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Implementation | undefined, creature: Actor.Implementation | undefined,
-  self: { doc?: TokenDocument.Implementation, actor?: Actor.Implementation }, rule = false): Record<string, unknown> {
+  self: { doc?: TokenDocument.Implementation, actor?: Actor.Implementation, origin?: () => Actor.Implementation | undefined }, rule = false): Record<string, unknown> {
   const define = (key: string, get: () => unknown) => { if (!(key in view)) lazyValue(view, key, get); };
   const isSelf = (!!doc && doc === self.doc) || (!!creature && creature === self.actor);
   define("actor", () => creature);
@@ -5844,6 +5845,7 @@ function conditionCreature(view: Record<string, unknown>, doc: TokenDocument.Imp
   define("sizeRank", () => sizeRankOf(creature));
   define("isCombatTurn", () => !!doc && !!game.combat?.started && game.combat.combatant?.tokenId === doc.id);
   define("isSelf", () => isSelf);
+  define("isOrigin", () => !!creature && creature.uuid === self.origin?.()?.uuid);
   define("isAlly", () => isSelf || (!!doc && !!self.doc && doc.disposition === self.doc.disposition));
   const sees = (viewer: TokenDocument.Implementation | undefined, seen: TokenDocument.Implementation | undefined) => {
     if (isSelf) return true;
@@ -5877,7 +5879,8 @@ function addConditionCreatures(rollData: Record<string, unknown>, data: Paramete
   const sourceActor = given ? (given instanceof Actor ? given : sourceDoc?.actor ?? undefined) as Actor.Implementation | undefined : data.workflow ? actor : undefined;
   const selfDoc = data.self ? docOf(data.self) : userDoc;
   const selfActor = (data.self instanceof Actor ? data.self : selfDoc?.actor) ?? (data.self ? undefined : actor);
-  const self = { ...(selfDoc ? { doc: selfDoc } : {}), ...(selfActor ? { actor: selfActor as Actor.Implementation } : {}) };
+  const origin = () => data.origin ?? (data.effect ? effectSourceActor(data.effect as ActiveEffect.Implementation) ?? undefined : undefined);
+  const self = { ...(selfDoc ? { doc: selfDoc } : {}), ...(selfActor ? { actor: selfActor as Actor.Implementation } : {}), origin };
   const creature = (doc: TokenDocument.Implementation | undefined, of: Actor.Implementation | undefined) =>
     conditionCreature({ actor: of, ...(of?.getRollData() ?? {}) }, doc, of, self, data.rule);
   // Made when first read: most conditions read none of them

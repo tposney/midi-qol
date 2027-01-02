@@ -99,7 +99,7 @@ the wiki's [Rules](https://github.com/tposney/midi-qol/wiki/midi-next-Rules) pag
 |---|---|
 | at `postDamageRoll`, added 3d6 when the target is a dragon | `{ id: "slayer", on: "use.target.hit", if: "isA(target, 'dragon')", do: [{ type: "damage", formula: "3d6", to: "target" }] }` |
 | at `postActiveEffects`, applied Prone to targets that failed the save | `{ id: "prone", on: "use.target.saveFailed", do: [{ type: "effect", mode: "apply", what: "prone", to: "target" }] }` |
-| at `isHit` on the target's effect, added the caster's 1d6 (Hex) | on the effect: `{ id: "hex", on: "hit", if: "source.actor?.uuid === origin.actor?.uuid", do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }] }` |
+| at `isHit` on the target's effect, added the caster's 1d6 (Hex) | on the effect: `{ id: "hex", on: "hit", if: "source.isOrigin", do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }] }` |
 | once a turn, extra damage on a hit (a flag tracked by hand) | add `limit: { per: "turn" }` to the rule |
 | at `preambleComplete`, swapped radiant for necrotic for an evil caster | `{ id: "evil", on: "use.configure", if: "/evil/i.test(self.details.alignment ?? '')", do: [{ type: "change", retype: { from: ["radiant"], to: "necrotic" } }] }` |
 | an OverTime change: a save at turn end, ending the effect | on the effect: `{ id: "escape", on: "turnEnd", do: [{ type: "save", ability: ["con"], dc: "15", ifSaved: [{ type: "end" }] }] }` |

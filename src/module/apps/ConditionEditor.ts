@@ -289,7 +289,7 @@ export function entryCompletions(): Record<string, Completion> {
     if (rest.length) tags[group].children![rest.join(".")] = prop(definition?.kind ?? "tag", definition?.label ?? name);
   }
   const creature = { token: prop("TokenDocument", "Its token"), actor: prop("Actor", "Its actor"), uuid: prop("string", "Its token's uuid") };
-  const relations = (_it: string) => ({ ...creature, isSelf: prop("boolean", "It is the creature whose condition this is"), isAlly: prop("boolean", "Same disposition as you"),
+  const relations = (_it: string) => ({ ...creature, isSelf: prop("boolean", "It is the creature whose condition this is"), isOrigin: prop("boolean", "It is the creature whose use applied this effect"), isAlly: prop("boolean", "Same disposition as you"),
     isSeen: prop("boolean", "You can see it"), seesYou: prop("boolean", "It can see you"), distance: prop("number", "Feet from you"),
     raceOrType: prop("string", "Its race (a character) or creature type"), typeOrRace: prop("string", "Its creature type, else race"),
     kinds: prop("Set", "Its type, subtypes and species (isA reads them)"), sizeRank: prop("number", "Its size, tiny 0 to gargantuan 5"),

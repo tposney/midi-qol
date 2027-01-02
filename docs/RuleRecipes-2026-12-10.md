@@ -222,7 +222,7 @@ activity conditions and target filters are not rules: bare names there are the u
   Example (Protection from Evil and Good, on its *Protected* effect):
   ```js
   { id: "warded", on: "targeted",
-    if: "!!tags.use.attack && isA(source, ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'])",
+    if: "tags.use.attack && isA(source, ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'])",
     do: [{ type: "modifier", mode: "disadvantage", rolls: "attack", to: "source" }] }
   ```
   (`isA` tests a creature's type, subtypes and species. Not `source.raceOrType`: it gives a species name ahead of the
@@ -246,7 +246,7 @@ activity conditions and target filters are not rules: bare names there are the u
   ```
   Contrast, a bonus that depends on where the roller is (Pass without Trace, on *Concealed*: +10 Stealth only within
   30 feet of the caster, the caster included by targeting themselves):
-  `{ on: "roll.preResult", if: "event.kind === 'skill' && event.skill === 'ste' && (self.actor?.uuid === origin?.actor?.uuid || nearby({ within: 30 }).some(a => a.uuid === origin?.actor?.uuid))", do: [{ type: "bonus", kind: "add", formula: "10", rolls: "skill" }] }`.
+  `{ on: "roll.preResult", if: "event.kind === 'skill' && event.skill === 'ste' && (self.isOrigin || nearby({ within: 30 }).some(a => a.uuid === origin?.actor?.uuid))", do: [{ type: "bonus", kind: "add", formula: "10", rolls: "skill" }] }`.
 
 - **Advantage on saves against a kind of effect**: `on: "roll.preRoll"` (or `roll.preResult`, `roll.postResult`) with
   `event.against`, the effect a save or check is for (a rule's save, an effect's turn save, an old OverTime save): its
@@ -385,7 +385,7 @@ activity conditions and target filters are not rules: bare names there are the u
 - **A reaction that answers being hit, or gaining a condition from someone**: an item rule `on: "hit"` (or
   `"gainsCondition"`) with `offer: "reaction"` and the rule's `activity` (its activation and uses are the cost: the
   Reaction, one use). At `hit` the offer is in the reaction prompt; at `gainsCondition`, outside any use, it is asked in
-  its own prompt and still spends the Reaction. `source` and `self` are tokens there (`source.uuid !== self.uuid`: made
+  its own prompt and still spends the Reaction. `source` and `self` are tokens there (`!source.isSelf`: made
   by another creature); `event.effect` is the effect that brought the condition. Damage dealt back may be a formula
   or `formula: "activity"` (the rule's activity's own damage parts, dealt at once to `to: "source"` or `to: "self"`).
   Conditions can't call `String()`.
@@ -400,7 +400,7 @@ activity conditions and target filters are not rules: bare names there are the u
       { type: "damage", formula: "3d4", damageType: "force", to: "source" },
       { type: "move", push: 5, from: "source", to: "self" }] }
   { id: "pufferfish-grappled", on: "gainsCondition", offer: "reaction", activity: "gsbReefPuffer000",
-    if: "event.status === 'grappled' && !!source && source.uuid !== self.uuid", do: [
+    if: "event.status === 'grappled' && !!source && !source.isSelf", do: [
       { type: "damage", formula: "3d4", damageType: "force", to: "source" },
       { type: "effect", mode: "remove", what: "event.effect" },
       { type: "move", push: 5, from: "source", to: "self" }] }
@@ -555,13 +555,13 @@ activity conditions and target filters are not rules: bare names there are the u
     if: "event.skill === 'prf'", do: [{ type: "bonus", kind: "add", formula: "(@scaling.value)d6", rolls: ["skill"] }] }
   // Damage on a hit: the activity's own damage added, its dice scaled by its damage part's scaling (no formula)
   { id: "shock", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "chargeDamage0000",
-    if: "event.kind === 'damage' && !!tags.result.hit", do: [{ type: "bonus", kind: "activity", rolls: "damage" }] }
+    if: "event.kind === 'damage' && tags.result.hit", do: [{ type: "bonus", kind: "activity", rolls: "damage" }] }
   ```
 
   Example (Searing Smite, item rule; `M4KS57lcf4K6fUMU` is the spell's *Damage* activity):
   ```js
   { id: "smite", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "M4KS57lcf4K6fUMU",
-    if: "tags.use.attack === 'mwak' && !!tags.result.hit",
+    if: "tags.use.attack === 'mwak' && tags.result.hit",
     do: [{ type: "bonus", kind: "activity", rolls: "damage" }] }
   ```
 
@@ -629,7 +629,7 @@ activity conditions and target filters are not rules: bare names there are the u
   `spellDamage00000` stands for the spell's activity id):
   ```js
   { id: "radiant", on: "roll.postResult", who: { is: "self" }, offer: "ask", activity: "spellDamage00000",
-    if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
+    if: "event.kind === 'damage' && tags.use.attack === 'mwak' && tags.result.hit",
     do: [{ type: "bonus", kind: "add", formula: "(@scaling.increase + 2)d8", damageType: "radiant", rolls: "damage" }] }
   ```
 

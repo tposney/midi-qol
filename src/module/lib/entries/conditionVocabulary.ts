@@ -106,7 +106,7 @@ const rows = (): Row[] => [
   // Lists midi leaves empty (typed in); an editing module fills them from the edited item's rules (entryOptions with its parent)
   ["Picked", "event", "choices['{id}'] === '{value}'", [select("id", "ruleChoices"), select("value", "ruleChoiceValues")]],
   ["Chose", "event", "choices['{id}']", [select("id", "ruleChoices")]],
-  ["SourceIsOrigin", "who", "source.actor.uuid === origin.actor.uuid"]
+  ["SourceIsOrigin", "who", "source.isOrigin"]
 ];
 
 let midiDefs: ConditionPhraseDef[] | undefined;

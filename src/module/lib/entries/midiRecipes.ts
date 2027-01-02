@@ -7,11 +7,11 @@ const SPELL = "tags.use.kind === 'spell'";
 export const MIDI_RECIPES: readonly Recipe[] = [
   {
     id: "extraDamage", homes: ["item", "activity", "effect"],
-    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: { is: "self" as const } } : home === "effect" ? { who: { is: "self" as const } } : {}), if: "!!tags.use.attack", do: [{ type: "damage", formula: "1d6", to: "targets" }] })
+    entry: home => ({ on: "use.hit", ...(home === "item" ? { who: { is: "self" as const } } : home === "effect" ? { who: { is: "self" as const } } : {}), if: "tags.use.attack", do: [{ type: "damage", formula: "1d6", to: "targets" }] })
   },
   {
     id: "damageWhenHit", homes: ["effect"],
-    entry: () => ({ on: "hit", if: "source.actor?.uuid === origin.actor?.uuid", do: [{ type: "damage", formula: "1d6", to: "target" }] })
+    entry: () => ({ on: "hit", if: "source.isOrigin", do: [{ type: "damage", formula: "1d6", to: "target" }] })
   },
   {
     id: "rollBonus", homes: ["item", "activity"],

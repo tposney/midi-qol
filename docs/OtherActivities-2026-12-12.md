@@ -112,7 +112,7 @@ on them. Only the item's own Other Activity and the ammunition's activity are de
   offer: "ask",
   limit: { per: "turn" },
   activity: "<the smite's activity>",
-  if: "event.kind === 'damage' && tags.use.attack === 'mwak' && !!tags.result.hit",
+  if: "event.kind === 'damage' && tags.use.attack === 'mwak' && tags.result.hit",
   do: [{ type: "bonus", kind: "activity", rolls: "damage" }]
 }
 ```

@@ -30,7 +30,7 @@ export const RULE_HELPERS: readonly string[] = Object.freeze(["nearby", "bearing
 export const ENTRY_NAMES: readonly string[] = Object.freeze(["id", "self", "home", "counts", "item"]);
 
 /** What a creature's view has beside its roll data; `target` the use's results for it, `origin` the applying use, `self` its economy */
-export const VIEW_NAMES: readonly string[] = Object.freeze(["actor", "token", "uuid", "name", "system", "items", "equippedItems", "identifiedItems", "effects", "isSelf", "isAlly",
+export const VIEW_NAMES: readonly string[] = Object.freeze(["actor", "token", "uuid", "name", "system", "items", "equippedItems", "identifiedItems", "effects", "isSelf", "isOrigin", "isAlly",
   "isSeen", "seesYou", "distance", "sizeRank", "kinds", "raceOrType", "typeOrRace", "isCombatTurn", "saved", "failedSave", "superSaver", "semiSuperSaver", "isHit", "isHitEC",
   "canSee", "canSense", "dc", "spellLevel", "item", "activity", "economy"]);
 

@@ -124,6 +124,8 @@ export function cardStateSchema() {
       templateUuids: new ArrayField(new StringField(), unset),
       workflowOptions: new ObjectField(unset),
       saveMults: new ObjectField(unset),
+      // The cast's choices that go with it (choose.keep), by rule id
+      castChoices: new ObjectField(unset),
       // The damage tray's matches have been worked out (the records say which tokens): absent, they apply to every target
       otherDamageMatched: bool(), ammunitionDamageMatched: bool(),
       // A damage roll on its own (Workflow#damageOnly)
@@ -266,6 +268,8 @@ export interface CardState {
   workflowOptions?: Record<string, unknown>;
   /** What a successful save does to each damage type, for the damage tray */
   saveMults?: Record<string, unknown>;
+  /** The choices of the cast this use is part of that go with it (choose.keep), by rule id */
+  castChoices?: Record<string, unknown>;
   /** The damage tray's matches were worked out (the records' otherDamage/ammunitionDamage say which tokens) */
   otherDamageMatched?: boolean; ammunitionDamageMatched?: boolean;
   damageOnly?: boolean;
