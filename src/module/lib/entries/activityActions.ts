@@ -591,7 +591,20 @@ async function updateAction(run: ActionRun): Promise<void> {
   }
 }
 
+/**
+ * `{ type: "take", rule }`: the bearer takes its effect's action rule `rule` (an `action` rule's id) as that rule is
+ * taken from its feature: its limit and condition checked, the action spent. At the bearer's turn's end, asked
+ * (`offer: "ask"`), the action save it has not used its action for. A success when the rule was taken.
+ */
+async function takeRuleAction(run: ActionRun): Promise<ActionResult> {
+  const effect = run.found.document;
+  const rule = run.action.rule;
+  if (!(effect instanceof ActiveEffect) || typeof rule !== "string" || !rule) return { success: false };
+  return { success: await takeAction(effect, rule, holderOf(run)) };
+}
+
 export function registerActivityActions() {
+  registerAction("take", takeRuleAction);
   registerAction("show", showAction);
   registerAction("dismiss", dismissAction);
   registerAction("update", updateAction);

@@ -1,7 +1,7 @@
 import { MODULE_ID } from "../../../midi-qol.js";
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
-import { addDependent, expireEffects, type OvertimeDetails } from "../../utils.js";
+import { expireEffects, type OvertimeDetails } from "../../utils.js";
 import { actorEffectEntries, conditionDataFor } from "./engine.js";
 import type { FoundEntry } from "./types.js";
 import { dcOf, takeAction } from "./activityActions.js";
@@ -85,7 +85,8 @@ async function addFeature(effect: ActiveEffect.Implementation) {
       description: { value: `<p>${names.map(n => foundry.utils.escapeHTML(n)).join(", ")}</p>` },
       activities: Object.fromEntries(activities.map(a => [a._id, a]))
     },
-    flags: { [MODULE_ID]: { [FLAG]: { effect: effect.uuid } } }
+    // Its effect's dependent from creation: an effect ending before a later update landed left its feature behind
+    flags: { [MODULE_ID]: { [FLAG]: { effect: effect.uuid } }, dnd5e: { dependentOn: effect.uuid } }
   }] as never) as Item.Implementation[];
   if (!item) return;
   // The effect ended while its feature was being made
@@ -93,7 +94,6 @@ async function addFeature(effect: ActiveEffect.Implementation) {
     if (item.id && actor.items.has(item.id)) await actor.deleteEmbeddedDocuments("Item", [item.id]).catch(() => undefined);
     return;
   }
-  await addDependent(effect, item);
   const favorites = (actor.system as unknown as { favorites?: { type: string, id: string, sort: number }[] }).favorites;
   if ((actor.type as string) === "character" && favorites) {
     const sort = Math.max(0, ...favorites.map(f => f.sort ?? 0)) + CONST.SORT_INTEGER_DENSITY;
@@ -108,23 +108,7 @@ async function removeFeature(effect: ActiveEffect.Implementation) {
   if (id) await actor.deleteEmbeddedDocuments("Item", [id]);
 }
 
-/**
- * Features whose effect is gone (dnd5e's dependent clean-up missed them: seen on unlinked tokens' actors), removed after
- * any effect of the actor is deleted. Later than dnd5e's own deletion of the dependent, so the two don't both delete one.
- */
-async function removeOrphanFeatures(actor: Actor.Implementation) {
-  await new Promise(resolve => setTimeout(resolve, 250));
-  const orphans = actor.items.filter(item => {
-    const uuid = effectOf(item);
-    return !!uuid && !fromUuidSync(uuid, { strict: false });
-  }).map(item => item.id!);
-  if (orphans.length) await actor.deleteEmbeddedDocuments("Item", orphans).catch(() => undefined);
-}
-
 export function registerActionFeatures() {
-  Hooks.on("deleteActiveEffect", effect => {
-    if (game.users?.activeGM?.isSelf && effect.parent instanceof Actor) void removeOrphanFeatures(effect.parent as Actor.Implementation);
-  });
   Hooks.on("createActiveEffect", effect => {
     if (game.users?.activeGM?.isSelf) void addFeature(effect);
   });

@@ -1,6 +1,6 @@
 /*
  * An OverTime change's spec (`turn=start, damageRoll=2d6, saveAbility=con, saveDC=15`) as the rules that say the same,
- * in the entries' own actions (save / check / damage, count, end) rather than the parsed spec midi runs an unconverted
+ * in the entries' own actions (save / check / damage, count, end, take) rather than the parsed spec midi runs an unconverted
  * change with (overtime.ts). Pure: the split fields in (utils splitOvertimeSpec), entries and what couldn't be said out.
  *
  * A spec reads the bearer's roll data bare; a rule names every creature. Its conditions (applyCondition, condition,
@@ -38,7 +38,7 @@ export function inRuleNames(text: string, condition: boolean, names: OvertimeNam
 export interface OvertimeCount { count: number, mode: "remove" | "permanent", consecutive: boolean, effectSpec?: string }
 
 type Action = Record<string, unknown>;
-export interface ConvertedEntry { id: string, on: string, label?: string, if?: string, do: Action[] }
+export interface ConvertedEntry { id: string, on: string, label?: string, offer?: string, if?: string, do: Action[] }
 export interface OvertimeConversion { entries: ConvertedEntry[], problems: string[] }
 
 const truthy = (value: string | undefined, fallback: boolean) => value === undefined ? fallback : value === "true" || value === "1";
@@ -124,6 +124,9 @@ export function overtimeAsEntries(given: Record<string, string>, counts: { save?
   } else if (actionSave) {
     // The bearer's own action: a feature on it rolls the save, a success ends the effect; the damage stays the turn's
     entries.push(entry("-action", "action", [{ ...roll(), [passed]: [{ type: "end" }] }]));
+    // Its action not used by its turn's end: asked whether to take it then, before the turn's damage
+    const unspent = "self.economy.left.action";
+    entries.push({ ...entry("-ask", "turnEnd", [{ type: "take", rule: `${id}-action` }]), offer: "ask", if: condition ? `(${condition}) && ${unspent}` : unspent });
     if (fields.damageRoll || removal.length) entries.push(entry("", turn, [...(fields.damageRoll ? [damageAction()] : []), ...removal]));
     if (counts.save || counts.fail) problems.push("saveCount / failCount with an action save: the first success ends it");
   } else {

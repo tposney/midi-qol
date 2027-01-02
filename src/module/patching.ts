@@ -23,6 +23,7 @@ import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectBonusCandidates, type BonusRollKind, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { coverTheSave } from "./lib/saveCover.js";
 import { offerRollBonuses } from "./services/rollBonuses/offer.js";
+import { bonusCostsReaction, bonusesLeft } from "./services/responses/bonusOffers.js";
 import { initHiding } from "./lib/hiding.js";
 import { initObscuringAreas } from "./lib/obscuringAreas.js";
 import { log, i18n, error, i18nFormat, warn, debugEnabled, GameSystemConfig, MODULE_ID, getStaticID, MIDI_IMPLYING_STATUSES } from "../midi-qol.js";
@@ -657,7 +658,9 @@ export const defaultRollOptions: Options = {
 
 export async function bonusCheck(actor: Actor.Implementation, result: Roll, category: string, detail = "", messageData: any = {},
   prompt: { request?: IncomingRequest, withinRequest?: IncomingRequest, alsoFail?: boolean, responses?: PromptResponses,
-    rollConfig?: { config: object, dialog: object, message: object } } = {}): Promise<Roll> {
+    rollConfig?: { config: object, dialog: object, message: object },
+    /** A failed save's bonuses asked with its reactions: what the asking client dropped; `applied.reaction` is set when one costing the reaction was applied */
+    told?: { droppedBonuses?: unknown, reactionSpent?: unknown }, applied?: { reaction?: boolean } } = {}): Promise<Roll> {
   detail ||= dnd5eRollType(messageData) ?? ""; // death saves -> "death", tool checks -> "tool"
   // Before the result, or after a failure ("fail.<subject>")
   const failure = detail.startsWith("fail");
@@ -677,7 +680,9 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
     const failCandidates = await collectBonusCandidates(bonusQuery, "postResult", result, { success: false });
     candidates = [...candidates, ...failCandidates.filter(f => !candidates.some(c => c.id === f.id))];
   }
+  if (prompt.told) candidates = bonusesLeft(candidates, "bonus", prompt.told);
   if (candidates.length > 0) {
+    const taken: string[] = [];
     let title: string | undefined;
     if (GameSystemConfig.abilities[detail]?.label || GameSystemConfig.skills[detail]?.label) {
       if (detail.startsWith("fail")) title = "Failed Save Check";
@@ -700,7 +705,8 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
     result = await offerRollBonuses(result, { query: bonusQuery, phase: bonusPhase, candidates, title: `${actor.name} - ${title}`, rollType: "roll",
       // A save or check rolled for a use card is linked to it; the bonus is shown there
       messageData, card: game.messages?.get(messageData?.system?.origin?.id ?? messageData?.system?.origin ?? ""), anchor: "saves",
-      request: prompt.request, withinRequest: prompt.withinRequest, responses: prompt.responses });
+      request: prompt.request, withinRequest: prompt.withinRequest, responses: prompt.responses, taken });
+    if (prompt.applied && candidates.some(c => taken.includes(c.id) && bonusCostsReaction(c))) prompt.applied.reaction = true;
   }
 
   return result;

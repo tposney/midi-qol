@@ -54,6 +54,7 @@ import { AttributionEntry, AttributionMap, AttributionType, AugmentedEvent, Dumm
 import { ACTIVITY_OVERTIME_REQUEST, rollActionSave as rollActionSaveHere, preferredActiveGM, prepareDamageListToJSON, requestReverseDamageCard, rollAbility, unTimedExecuteAsGM } from "./GMAction.js";
 import { askUser, type IncomingRequest } from "./lib/requests.js";
 import { collectResponses, type ResponseOffer, type ResponseQuery } from "./services/responses/service.js";
+import { bonusCostsReaction, bonusesAsked, bonusesLeft } from "./services/responses/bonusOffers.js";
 import { setStandingChoice, standingKey, reactionStanding, standingChoiceOptions, wireStandingSelects, ASK_ONLY_CHOICES, REACTION_CHOICES, type StandingChoice } from "./services/rollBonuses/standing.js";
 import { ENTRIES_KEY } from "./lib/entries/givenEntries.js";
 import { hasEventEntries, eventOfTrigger, targetEvent } from "./lib/entries/responseEvents.js";
@@ -1592,10 +1593,8 @@ export async function localActivityOverTimeEffect(actor: Actor.Implementation, e
   const spellLevel = effect.flags?.[MODULE_ID]?.castData?.baseLevel ?? 0;
   for (let change of changes) {
     const activity = await getOvertimeActivity(actor, effect, change, startTurn);
-    if (!activity) {
-      console.warn(`midi-qol | localActivityOverTime | for actor ${actor} activity ${change.value} not found or not overTime`);
-      continue;
-    }
+    // None: not this turn boundary's, or missing (reported there)
+    if (!activity) continue;
     const rollAsChoice = activity.overTimeProperties?.rollAs ?? "target";
     let rollActor = actor; // default: target actor (the actor bearing the effect)
     if (rollAsChoice === "source") {
@@ -2143,6 +2142,7 @@ const OVERTIME_KEYS = new Set(["actionSave", "allowIncapacitated", "applyConditi
   "chatFlavor", "condition", "damageBeforeSave", "damageRoll", "damageType", "failCount", "fastForwardAttack",
   "fastForwardDamage", "itemName", "killAnim", "label", "macro", "name", "removeCondition", "rollMode", "rollType",
   "saveAbility", "saveCount", "saveDamage", "saveDC", "saveMagic", "turn"]);
+const REMOVED_OVERTIME_KEYS: Record<string, string> = { saveRemove: "saveCount", failRemove: "failCount" };
 const warnedOvertimeSpecs = new Set<string>();
 
 /**
@@ -2180,6 +2180,19 @@ export function splitOvertimeSpec(spec: string): Record<string, string> {
 
 const unquote = (value: string | undefined) => value && /^(["'`]).*\1$/s.test(value) ? value.slice(1, -1) : value;
 
+/** A spec's save and fail counts: saveCount / failCount, else the removed saveRemove / failRemove read as them */
+export function overtimeCounts(fields: Record<string, unknown>): { save?: CountAction, fail?: CountAction } {
+  const text = (key: string) => fields[key] === undefined ? undefined : `${fields[key]}`.trim();
+  const saveRemove = text("saveRemove");
+  // saveRemove true: one save removes it; false: a save never does; else a count
+  const save = text("saveCount") !== undefined ? parseCountAction(text("saveCount")!, "remove")
+    : saveRemove === undefined ? undefined
+    : ["true", "1"].includes(saveRemove) ? { count: 1, mode: "remove" as const, consecutive: false }
+    : ["false", "0"].includes(saveRemove) ? { count: 0, mode: "permanent" as const, consecutive: false } : parseCountAction(saveRemove, "remove");
+  const failText = text("failCount") ?? text("failRemove");
+  return { save, fail: failText === undefined ? undefined : parseCountAction(failText, "permanent") };
+}
+
 /** An OverTime spec string parsed into OvertimeDetails */
 export function parseOvertimeDetails(specString: string, rollData: Record<string, any>, effectName: string): OvertimeDetails | null {
   // A spec that is one @reference may hold several fields, so it is substituted before splitting.
@@ -2189,7 +2202,9 @@ export function parseOvertimeDetails(specString: string, rollData: Record<string
   for (const [key, value] of Object.entries(fields)) {
     if (!OVERTIME_KEYS.has(key) && !warnedOvertimeSpecs.has(specString)) {
       warnedOvertimeSpecs.add(specString);
-      console.warn(`midi-qol | OverTime effect "${effectName}": unknown key "${key}" in ${specString}`);
+      // Removed keys still read as their replacements, reported as an error
+      if (key in REMOVED_OVERTIME_KEYS) console.error(`midi-qol | OverTime effect "${effectName}": "${key}" is no longer supported, use ${REMOVED_OVERTIME_KEYS[key]} (${key}=${value}) in ${specString}`);
+      else console.warn(`midi-qol | OverTime effect "${effectName}": unknown key "${key}" in ${specString}`);
     }
     raw[key] = replaceAtFields(value, rollData, { blankValue: 0, maxIterations: 3 });
   }
@@ -2215,26 +2230,17 @@ export function parseOvertimeDetails(specString: string, rollData: Record<string
   }
 
   let actionSave: "dialog" | "roll" | undefined = undefined;
-  if (raw.actionSave) {
+  // 0 / false: no action save
+  if (raw.actionSave && !["0", "false"].includes(raw.actionSave)) {
     if (["dialog", "roll"].includes(raw.actionSave)) {
       actionSave = raw.actionSave as "dialog" | "roll";
     } else {
       console.warn(`midi-qol | parseOvertimeDetails | invalid actionSave: ${raw.actionSave}`);
-      if (!["0", "false"].includes(raw.actionSave)) {
-        actionSave = "roll";
-      }
+      actionSave = "roll";
     }
   }
 
-  let saveCount: CountAction | undefined;
-  let failCount: CountAction | undefined;
-
-  if (raw.saveCount !== undefined) {
-    saveCount = parseCountAction(raw.saveCount, "remove");
-  }
-  if (raw.failCount !== undefined) {
-    failCount = parseCountAction(raw.failCount, "permanent");
-  }
+  let { save: saveCount, fail: failCount } = overtimeCounts(raw);
 
   // With neither count and a valid saveDC, one successful save removes the effect
   if (saveCount === undefined && failCount === undefined && saveDC > -1) {
@@ -4459,11 +4465,11 @@ export function reactionTriggerLabelFor(triggerType: string): string {
 }
 
 /** The optional AC bonus key a reaction phase offers */
-const optionalACKey = (triggerType: string): "acOnAttack" | "acOnHit" | undefined =>
+export const optionalACKey = (triggerType: string): "acOnAttack" | "acOnHit" | undefined =>
   triggerType === "reactionattacked" ? "acOnAttack" : triggerType === "reaction" ? "acOnHit" : undefined;
 
 /** rollBonuses contributors' AC bonuses for a defender: acOnAttack before the attack's result, acOnHit after a hit. */
-async function acBonusCandidates(actor: Actor.Implementation, tokenUuid: string | undefined, triggerTokenUuid: string | null | undefined,
+export async function acBonusCandidates(actor: Actor.Implementation, tokenUuid: string | undefined, triggerTokenUuid: string | null | undefined,
   triggerType: string, acRoll: Roll, options: any = {}): Promise<{ query: RollBonusQuery, phase: BonusPhase, candidates: OfferedBonus[] } | undefined> {
   const acKey = optionalACKey(triggerType);
   if (!acKey) return undefined;
@@ -4476,7 +4482,7 @@ async function acBonusCandidates(actor: Actor.Implementation, tokenUuid: string 
   return { query, phase, candidates: await collectBonusCandidates(query, phase, acRoll) };
 }
 
-export async function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<{ name?: string, uuid?: string, ac?: number, itemName?: string }> {
+export async function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options: any = {}): Promise<ReactionResult> {
   trace("reaction.ask", triggerType);
   const triggerTokenUuid = triggerTokenRef ?? undefined;
   const target = tokenOf(tokenFor(targetRef));
@@ -4502,6 +4508,8 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     let reactionCount = 0;
     let reactionActivityList: ReactionItemReference[] = [];
     const reactionOffers = new Map<string, ResponseOffer>();
+    // The roll bonuses the service kept (bonusOffers.ts): applied by the reacting client, by key
+    const keptBonuses = new Set<string>();
     let reactionQuery: ResponseQuery | undefined;
     try {
       // The reactions service's contributors, each candidate once, only those that could change the result
@@ -4511,7 +4519,8 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       for (const { contributor, candidate } of found) {
         // An offer (not a whole activity) is shown in the same prompt and taken here
         if (candidate.offer) {
-          reactionOffers.set(`${contributor}:${candidate.offer.key}`, candidate.offer);
+          if (candidate.offer.client) keptBonuses.add(candidate.offer.key);
+          else reactionOffers.set(`${contributor}:${candidate.offer.key}`, candidate.offer);
           continue;
         }
         const activity = fromUuidSync(candidate.activityUuid, { strict: false }) as unknown as Activity | null;
@@ -4532,23 +4541,11 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       console.warn("midi-qol | Reaction processing cancelled by Hook");
       return { name: "Filter", ac: 0, uuid: undefined };
     }
-    reactionCount = (reactionActivityList?.length ?? 0) + reactionOffers.size;
-    if (!usedReaction && !aboutOther) {
-      const midiFlags = target.actor.flags[MODULE_ID];
-      reactionCount = reactionCount + Object.keys(midiFlags?.optional ?? [])
-        .filter(flag => {
-          const acKey = optionalACKey(triggerType);
-          if (!(acKey && midiFlags?.optional?.[flag][acKey])) return false;
-          if (!midiFlags?.optional[flag].count) return true;
-          return Number(getOptionalCountRemainingShortFlag(target.actor!, flag)) > 0;
-        }).length;
-      const acNow = await new Roll(`${target.actor.system.attributes.ac.value}`).roll();
-      reactionCount += (await acBonusCandidates(target.actor, tokenFor(target)?.uuid ?? undefined, triggerTokenRef, triggerType, acNow, options))?.candidates.length ?? 0;
-    }
-
-    // A failed save's bonuses are asked with its reactions, so the request goes with no reaction on offer
-    if (options.failedSaveBonus) reactionCount += 1;
-    if (reactionCount <= 0) return noResult;
+    // The roll bonuses asked in the same prompt: those still offered, the forced ones (applied there with no prompt)
+    const bonuses = reactionQuery ? await bonusesAsked(reactionQuery, keptBonuses) : { offered: 0, forced: 0, dropped: [] };
+    reactionCount = (reactionActivityList?.length ?? 0) + reactionOffers.size + bonuses.offered + bonuses.forced;
+    // Nothing to ask; a failed save whose bonuses were all dropped stands, and isn't asked again
+    if (reactionCount <= 0) return options.failedSaveBonus ? { ...noResult, saveRoll: options.failedSaveBonus.result, saveSucceeded: false } : noResult;
     // The reacting player sees the card as it is now
     await workflow?.flushCardWrites();
 
@@ -4602,7 +4599,9 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       const cost = offerCostBadges(offer.cost);
       return { key, label: offer.label, img: offer.img, description: offer.description, badges: cost.badges, reaction: cost.reaction, ...(offer.standingKey ? { standingKey: offer.standingKey } : {}), ...(offer.canMatter === false ? { canMatter: false } : {}) };
     });
-    const data = { ...reactionRequestData(target, triggerTokenUuid, content ?? "", triggerType, reactionActivityList, options), reactionOffers: offerChoices };
+    // What the reacting client is told of its bonuses: those dropped, the reaction spent, none at another creature's trigger
+    const told = { ...options, ...(bonuses.dropped.length ? { droppedBonuses: bonuses.dropped } : {}), ...(usedReaction ? { reactionSpent: true } : {}), ...(aboutOther ? { noBonuses: true } : {}) };
+    const data = { ...reactionRequestData(target, triggerTokenUuid, content ?? "", triggerType, reactionActivityList, told), reactionOffers: offerChoices };
     const single = () => askReactionUser(reactingUser, data, { owner: options.workflow, actorUuid: target.actor?.uuid ?? undefined, tokenUuid: target.document.uuid ?? undefined, label: content ?? "", what: `${triggerType} for ${target.name}` });
     // A save's reactions are batched per event (one request per user, a section per creature)
     const ticket: ReactionTicket | undefined = options.reactionTicket;
@@ -4614,6 +4613,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     // A save its bonuses turned into a success: the saveFailed offers chosen with them are dropped (nothing spent)
     const offerKeys: string[] = result?.saveSucceeded ? [] : result?.offerKeys ?? (result?.offerKey ? [result.offerKey] : []);
     const savePart = result?.saveRoll ? { saveRoll: result.saveRoll, saveSucceeded: result.saveSucceeded } : {};
+    const bonusReaction = !!result?.reactionTaken;
     if (offerKeys.length && reactionQuery) {
       const { offerKey: _key, offerKeys: _keys, ...answered } = result ?? {};
       let combined: any = answered?.name && answered.name !== "None" ? answered : {};
@@ -4623,7 +4623,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
         const offer = reactionOffers.get(key);
         if (!offer) continue;
         try {
-          const taken: any = (await offer.take(reactionQuery)) ?? {};
+          const taken: any = (await offer.take?.(reactionQuery)) ?? {};
           const ac = taken.ac === undefined ? combined.ac : (combined.ac ?? baseAC) + (taken.ac - baseAC);
           combined = { ...combined, ...taken, name: combined.name ?? taken.name ?? offer.label, ...(ac === undefined ? {} : { ac }) };
         } catch (err) {
@@ -4634,7 +4634,7 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
     }
     // A reaction taken (an activity with a reaction's cost, or an offer costing one) counts for the rest of this use
     const usedActivity = result?.uuid ? fromUuidSync(result.uuid, { strict: false }) as unknown as Activity | null : null;
-    if ((usedActivity?.activation?.type?.includes("reaction") && (usedActivity.activation?.value ?? 1) > 0)
+    if ((usedActivity?.activation?.type?.includes("reaction") && (usedActivity.activation?.value ?? 1) > 0) || bonusReaction
       || offerKeys.some(key => reactionOffers.get(key)?.cost?.actions?.reaction)) workflow?.reactedThisUse.add(target.actor.uuid ?? "");
     if (result?.name) {
       let count = 100;
@@ -4699,7 +4699,9 @@ export function askReactionGroup(user: User.Implementation, sections: object[], 
 
 export type ReactionResult = { name?: string, uuid?: string, ac?: number, itemName?: string, itemUuid?: string, offerKey?: string, offerKeys?: string[], saveRoll?: string, saveSucceeded?: boolean,
   /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
-  imposeDisadvantage?: boolean };
+  imposeDisadvantage?: boolean,
+  /** A bonus costing the reaction was applied with the answer */
+  reactionTaken?: boolean };
 
 /** A response offer as the reacting client sees it: chosen, its key goes back to the asking client */
 export type ResponseOfferChoice = { key: string, label: string, img?: string, description?: string, badges?: string[], reaction?: boolean, standingKey?: string, canMatter?: boolean };
@@ -4791,9 +4793,10 @@ export async function promptReactions(
     // The AC bonuses (optional flags with acOnAttack/acOnHit, rollBonuses' ac candidates) are choices in the same prompt
     const acKey = optionalACKey(triggerType);
     const acNow = await new Roll(`${actor.system.attributes.ac.value}`).roll();
-    const acBonuses = !usedReaction && acKey ? await acBonusCandidates(actor, tokenUuid, triggerTokenUuid, triggerType, acNow, options) : undefined;
+    const acBonuses = acKey && !options.noBonuses ? await acBonusCandidates(actor, tokenUuid, triggerTokenUuid, triggerType, acNow, options) : undefined;
+    if (acBonuses) acBonuses.candidates = bonusesLeft(acBonuses.candidates, "ac", options);
     const acChoices: ResponseOfferChoice[] = (acBonuses?.candidates ?? []).filter(c => c.optional).map(c => ({ key: `ac:${c.id}`, label: `${i18n("DND5E.AC")}: ${c.label}`,
-      description: c.description, img: c.img, reaction: true, standingKey: standingKey(c) }));
+      description: c.description, img: c.img, reaction: bonusCostsReaction(c), standingKey: standingKey(c) }));
     const chosenAC: string[] = [];
     let activityResult: any;
     // Offers chosen with an activity or AC bonus: their keys go back to the asking client
@@ -4823,15 +4826,16 @@ export async function promptReactions(
     }
     const offersPart = otherOffers.length ? { offerKey: otherOffers[0], offerKeys: otherOffers } : {};
     const nothingElse = () => activityResult ?? { name: "None", ...offersPart };
-    if (usedReaction) return nothingElse();
     // The chosen AC bonus, and the forced (automatic) ones, applied by the bonus engine with no prompt of its own
     if (acBonuses?.candidates.length) {
-      const newAC = await offerRollBonuses(acNow, { query: acBonuses.query, phase: acBonuses.phase, candidates: acBonuses.candidates,
+      const taken: string[] = [];
+      const newAC = await offerRollBonuses(acNow, { query: acBonuses.query, phase: acBonuses.phase, candidates: acBonuses.candidates, taken,
         title: `${actor.name} - ${i18n("DND5E.AC")} ${actor.system.attributes.ac.value}`, rollType: "roll", card: options.itemCardUuid, anchor: "hits", preChosen: chosenAC });
       if (debugEnabled > 0) warn("promptReactions | returned via bonus prompt ", Date.now() - startTime);
       // Only return the AC result if the user actually used an optional bonus (AC changed)
-      if (foundry.utils.getProperty(newAC, `options.${MODULE_ID}.imposeDisadvantage`)) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), imposeDisadvantage: true, ...offersPart };
-      if (newAC.total !== acNow.total) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), ac: newAC.total, ...offersPart };
+      const reactionPart = acBonuses.candidates.some(c => taken.includes(c.id) && bonusCostsReaction(c)) ? { reactionTaken: true } : {};
+      if (foundry.utils.getProperty(newAC, `options.${MODULE_ID}.imposeDisadvantage`)) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), imposeDisadvantage: true, ...offersPart, ...reactionPart };
+      if (newAC.total !== acNow.total) return { name: actor.name, uuid: actor.uuid, ...(activityResult ?? {}), ac: newAC.total, ...offersPart, ...reactionPart };
       return nothingElse();
     }
     const endTime = Date.now();

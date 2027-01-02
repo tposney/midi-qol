@@ -50,7 +50,9 @@ export type ResponseAnswer = {
   /** A failed save's roll after the bonuses taken in the same prompt (Roll JSON), and whether it now succeeds */
   saveRoll?: string, saveSucceeded?: boolean,
   /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
-  imposeDisadvantage?: boolean
+  imposeDisadvantage?: boolean,
+  /** A bonus costing the reaction was applied with the answer */
+  reactionTaken?: boolean
 };
 
 /**
@@ -77,7 +79,9 @@ export interface ResponseOffer {
    * resistance, an opportunity attack or a readied use released are the same kind of offer.
    */
   cost?: { actions?: Partial<Record<"reaction" | "bonus" | "action", number>> };
-  take(query: ResponseQuery): Promise<ResponseAnswer | void> | ResponseAnswer | void;
+  /** Applied by the reacting player's client, which finds it by `key` (a roll bonus: bonusOffers.ts); it has no `take` */
+  client?: true;
+  take?(query: ResponseQuery): Promise<ResponseAnswer | void> | ResponseAnswer | void;
 }
 
 export type ResponseCandidate = {

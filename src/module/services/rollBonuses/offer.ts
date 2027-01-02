@@ -40,6 +40,8 @@ export interface OfferRollBonusesOptions {
   responses?: PromptResponses;
   /** Chosen already (the reaction prompt's AC bonuses): applied with no prompt; [] the automatic ones only */
   preChosen?: string[];
+  /** Filled with the ids of the bonuses applied */
+  taken?: string[];
   timeout?: number;
   rollMode?: string;
 }
@@ -103,6 +105,7 @@ export async function offerRollBonuses(roll: Roll, options: OfferRollBonusesOpti
     spent = addCosts(spent, candidate.cost);
     session.spent = spent;
     usedLabels.push(candidate.flagLabel ?? candidate.label);
+    options.taken?.push(candidate.id);
     toNote.push(candidate);
   };
   const stillOffered = () => { optional = optional.filter(c => canAfford(c.cost, spent)); };

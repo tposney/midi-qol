@@ -47,9 +47,11 @@ describe("an OverTime spec as rules", () => {
   });
   it("an action save: the bearer's action, the damage still each turn", () => {
     const { entries } = overtimeAsEntries({ actionSave: "roll", saveAbility: "str", saveDC: "13", damageRoll: "1d6", damageType: "piercing", label: "Ensnared" }, {}, "ot2");
-    expect(entries.map(e => [e.id, e.on])).toEqual([["ot2-action", "action"], ["ot2", "turnStart"]]);
+    expect(entries.map(e => [e.id, e.on])).toEqual([["ot2-action", "action"], ["ot2-ask", "turnEnd"], ["ot2", "turnStart"]]);
     expect(entries[0].do).toEqual([{ type: "save", ability: "str", dc: 13, label: "Ensnared", ifSaved: [{ type: "end" }] }]);
-    expect(entries[1].do).toEqual([{ type: "damage", formula: "1d6", damageType: "piercing", perStack: true, label: "Ensnared" }]);
+    // The action not taken by the turn's end: asked then
+    expect(entries[1]).toMatchObject({ offer: "ask", if: "self.economy.left.action", do: [{ type: "take", rule: "ot2-action" }] });
+    expect(entries[2].do).toEqual([{ type: "damage", formula: "1d6", damageType: "piercing", perStack: true, label: "Ensnared" }]);
   });
   it("what it can't say is reported", () => {
     expect(overtimeAsEntries({ saveAbility: "con", damageRoll: "1d4" }).problems).toEqual(["a save or check needs saveAbility and saveDC: only its damage is kept"]);

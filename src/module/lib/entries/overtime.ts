@@ -3,7 +3,7 @@ import { areaUseAction, isAreaEvent } from "./areaEvents.js";
 import { GameSystemConfig, MODULE_ID, i18n } from "../../../midi-qol.js";
 import { applyReplacementEffect } from "../../Hooks.js";
 import { TroubleShooter } from "../../apps/TroubleShooter.js";
-import { buildOvertimeItemData, completeItemUse, createConditionData, doActivityOverTimeEffect, evalCondition, expireEffects, getEffectStackCount, handleActionSaveDialog, handleActionSaveRollRequest, handleActionSaveRollResponse, overTimeRemoveConditionMet, parseOvertimeDetails, replaceAtFields, parseCountAction, splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails, answererFor } from "../../utils.js";
+import { buildOvertimeItemData, completeItemUse, createConditionData, doActivityOverTimeEffect, evalCondition, expireEffects, getEffectStackCount, handleActionSaveDialog, handleActionSaveRollRequest, handleActionSaveRollResponse, overTimeRemoveConditionMet, parseOvertimeDetails, replaceAtFields, overtimeCounts, splitOvertimeSpec, type ActionSaveContext, type CountAction, type OvertimeDetails, answererFor } from "../../utils.js";
 import { overtimeAsEntries, type ConvertedEntry } from "./overtimeConvert.js";
 import type { Workflow } from "../../Workflow.js";
 import { dealNow, isUseEvent, useDamageAction } from "./useEvents.js";
@@ -96,13 +96,10 @@ export function overtimeConversion(effect: ActiveEffect.Implementation): { entri
     if (/^\s*@[\w.-]+\s*$/.test(spec)) { problems.push(`${spec}: a spec read from data when it runs can't be converted`); return; }
     const fields = splitOvertimeSpec(spec);
     let id = "overtime";
-    for (let n = 2; taken.has(id) || taken.has(`${id}-action`); n++) id = `overtime-${n}`;
+    for (let n = 2; taken.has(id) || taken.has(`${id}-action`) || taken.has(`${id}-ask`); n++) id = `overtime-${n}`;
     // An item's effect a use applies: DAE fills its `@name` from the caster as it is applied. Any other (a transfer
     // effect, one already on a creature) reads what is left at each tick, from its bearer
-    const result = overtimeAsEntries(fields, {
-      save: fields.saveCount !== undefined ? parseCountAction(fields.saveCount, "remove") : undefined,
-      fail: fields.failCount !== undefined ? parseCountAction(fields.failCount, "permanent") : undefined
-    }, id, { caster: effect.parent instanceof Item && !effect.transfer ? "origin" : "self" });
+    const result = overtimeAsEntries(fields, overtimeCounts(fields), id, { caster: effect.parent instanceof Item && !effect.transfer ? "origin" : "self" });
     for (const entry of result.entries) { taken.add(entry.id); entries.push(entry); }
     problems.push(...result.problems);
   });

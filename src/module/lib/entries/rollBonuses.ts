@@ -18,7 +18,8 @@ import { hasUsedReaction, setReactionUsed } from "../../utils.js";
  * `roll.postResult`) with a `bonus` action is a rollBonuses candidate, so it has the bonus engine's session, costs,
  * prompt and approval: `offer: "ask"` is optional, "always" automatic; its `activity` is its cost (the activity's
  * uses, else the item's: Lucky's Luck Points); its `limit` is checked when it is offered and spent when it is chosen.
- * `bonus.rolls` names the roll kinds it is for (all when absent). Its `if` is evaluated when the roll's bonuses are
+ * `bonus.rolls` names the roll kinds it is for (all of the holder's own rolls when absent; never "ac", a target
+ * event's). Its `if` is evaluated when the roll's bonuses are
  * collected, with `event.kind` the roll's kind (not yet the roll itself).
  * A bonus of kind `activity` adds the entry's activity (or the action's own `activity`) to the use whose damage roll
  * it is offered on (lib/addedActivities.ts): a smite's damage, save and effects on the weapon's card.
@@ -28,6 +29,8 @@ import { hasUsedReaction, setReactionUsed } from "../../utils.js";
 
 const PHASE_OF: Record<string, BonusPhase> = { "roll.preRoll": "preRoll", "roll.preResult": "preResult", "roll.postResult": "postResult" };
 const ROLL_EVENTS = Object.keys(PHASE_OF);
+/** A creature's own rolls: not "ac" (an attack against it is the attacker's roll; its AC rules are target rules, `attacked`) */
+const OWN_ROLLS: BonusRollKind[] = ["attack", "damage", "save", "check", "skill", "tool", "death", "concentration"];
 
 type Activityish = NonNullable<ReturnType<typeof entryActivity>>;
 
@@ -221,5 +224,5 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
 
 /** Entries' roll bonuses as a rollBonuses contributor (after the service is defined) */
 export function registerEntryRollBonuses() {
-  register("rollBonuses", "midi-qol.entries", { for: entryCandidates }, { label: "midi-qol.Services.Member.rules" });
+  register("rollBonuses", "midi-qol.entries", { kinds: OWN_ROLLS, for: entryCandidates }, { label: "midi-qol.Services.Member.rules" });
 }

@@ -135,6 +135,7 @@ import { registerUseChanges } from "./module/lib/entries/useChanges.js";
 import { registerEntryOffers } from "./module/lib/entries/offers.js";
 import { registerCastingOffers } from "./module/lib/entries/castingOffers.js";
 import { registerResponseEvents } from "./module/lib/entries/responseEvents.js";
+import { registerBonusOffers } from "./module/services/responses/bonusOffers.js";
 import { registerReactionOffers } from "./module/lib/entries/reactionOffers.js";
 import { outcomes } from "./module/lib/outcomes.js";
 import { registerTag, registerMidiTags, tagValue, tagNames, tagDefinition, replacedTags, tagsView } from "./module/lib/tags.js";
@@ -830,6 +831,7 @@ Hooks.once('init', async function () {
   registerEntryOffers();
   registerCastingOffers();
   registerResponseEvents();
+  registerBonusOffers();
   registerReactionOffers();
   defineEntryServices();
   registerObjectSettings();

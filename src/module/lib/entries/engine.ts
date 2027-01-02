@@ -1666,8 +1666,10 @@ export interface JudgedEvent { run(): Promise<EntryRunResult[]>, discard(): void
  */
 export async function judgeEvent(eventId: string, context: EventContext): Promise<JudgedEvent> {
   trace("rules", eventId);
-  type Candidate = { found: FoundEntry, conditionData: Record<string, unknown>, entry: Entry, ask: boolean, kept?: { value: unknown }, prepaid?: boolean };
+  type Candidate = { found: FoundEntry, conditionData: Record<string, unknown>, entry: Entry, ask: boolean, live: boolean, kept?: { value: unknown }, prepaid?: boolean };
   const candidates: Candidate[] = [];
+  // An effect's rule: its effect still on its creature and not disabled
+  const live = ({ document }: FoundEntry) => !(document instanceof ActiveEffect) || (!document.disabled && !!document.id && !!document.collection?.has(document.id));
   // Nothing is held for a judged event: giving it up is not running it
   const discard = () => undefined;
   try {
@@ -1693,7 +1695,7 @@ export async function judgeEvent(eventId: string, context: EventContext): Promis
     const conditionData = conditionDataFor(f, context);
     const refused = await refusal(f, context, conditionData, !!kept || prepaid);
     if (refused) { noteCheck(eventId, f, refused, undefined, refused === "condition" ? conditionData : undefined); continue; }
-    candidates.push({ found: f, conditionData, entry: f.entry, ask, ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
+    candidates.push({ found: f, conditionData, entry: f.entry, ask, live: live(f), ...(kept ? { kept } : {}), ...(prepaid ? { prepaid } : {}) });
   }
   } catch (err) { discard(); throw err; }
   return { discard, run: async () => {
@@ -1709,7 +1711,8 @@ export async function judgeEvent(eventId: string, context: EventContext): Promis
   for (const c of automatic) if (grouped(c)) taken.set(c.entry.group!, (taken.get(c.entry.group!) ?? 0) + 1);
   const left = (group: string) => room(group) - (taken.get(group) ?? 0);
   const asked = await chooseAsked(eventId, open.filter(c => c.ask && (!grouped(c) || left(c.entry.group!) > 0)), context);
-  const chosen = [...paidFor, ...automatic, ...selectGroups(asked, left)];
+  // Run in the order found (the rules as written), asked or not
+  const chosen = [...paidFor, ...automatic, ...selectGroups(asked, left)].sort((a, b) => candidates.indexOf(a) - candidates.indexOf(b));
   for (const candidate of open) if (candidate.ask && !chosen.includes(candidate)) noteCheck(eventId, candidate.found, "declined");
   // The entries' own choices, in one form when several are taken here
   if (context.workflow) {
@@ -1718,7 +1721,9 @@ export async function judgeEvent(eventId: string, context: EventContext): Promis
       if (f.entry.choose && !kept && await holds(f.entry.choose.if as string | undefined, conditionData)) choosing.push(entryChoiceDeclaration(f, conditionData));
     await askEntryChoicesTogether(choosing, context.workflow, choiceSubjects(context));
   }
-  for (const { found: f, conditionData, kept, prepaid } of chosen) {
+  for (const { found: f, conditionData, kept, prepaid, live: wasLive } of chosen) {
+    // Its effect ended by a rule before it here (a save made at the turn's end, before the turn's damage)
+    if (wasLive && !live(f)) continue;
     const result = await takeEntry(eventId, f, context, conditionData, kept, prepaid);
     noteCheck(eventId, f, "ran", result.actions, conditionData);
     results.push(result);

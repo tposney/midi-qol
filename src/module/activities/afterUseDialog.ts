@@ -34,6 +34,7 @@ export function installAfterUseDialog() {
   onActivityTypeAdopted(type => {
     if (activityPolicy(type).useRestart === false) return;
     // dnd5e's use awaits consume right after the dialog and scaling, on the use's item copy; false ends the use
+    // (MIXED: a refused use never reaches dnd5e's consume)
     globalThis.libWrapper.register(MODULE_ID, `CONFIG.DND5E.activityTypes.${type}.documentClass.prototype.consume`,
       async function (this: MidiActivity, wrapped: (...args: unknown[]) => Promise<unknown>, usageConfig: AfterDialogConfig, messageConfig: RollMessageConfig) {
         // Once, for the use's own call: a type that inherits another's method is wrapped twice, and the other calls
@@ -45,7 +46,7 @@ export function installAfterUseDialog() {
           return false;
         }
         return wrapped(usageConfig, messageConfig);
-      }, "WRAPPER");
+      }, "MIXED");
   });
   Hooks.on("renderActivityUsageDialog", (app: Parameters<typeof renderUseOptions>[0]) => renderUseOptions(app));
 }

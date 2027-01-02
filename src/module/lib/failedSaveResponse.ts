@@ -25,7 +25,7 @@ function rowFor(standing: ReactionStandingRow | undefined, row: Omit<PromptRow, 
 }
 
 export async function promptFailedSave(tokenUuid: string, refs: ReactionItemReference[], triggerTokenUuid: string | undefined, flavor: string,
-  triggerType: string, options: { failedSaveBonus?: FailedSaveBonusSpec, incoming?: IncomingRequest, reactionOffers?: ResponseOfferChoice[], [key: string]: unknown }): Promise<ReactionResult | undefined> {
+  triggerType: string, options: { failedSaveBonus?: FailedSaveBonusSpec, incoming?: IncomingRequest, reactionOffers?: ResponseOfferChoice[], droppedBonuses?: unknown, reactionSpent?: unknown, [key: string]: unknown }): Promise<ReactionResult | undefined> {
   const { failedSaveBonus: spec, ...rest } = options;
   const actor = (fromUuidSync(tokenUuid) as TokenDocument.Implementation | null)?.actor;
   if (!actor || !spec) return promptReactions(tokenUuid, refs, triggerTokenUuid, flavor, triggerType, rest);
@@ -58,10 +58,11 @@ export async function promptFailedSave(tokenUuid: string, refs: ReactionItemRefe
     ]
   };
 
-  const roll = await bonusCheck(actor, Roll.fromJSON(spec.result) as Roll, spec.rollType, spec.selector, {}, { request: incoming, responses });
+  const applied: { reaction?: boolean } = {};
+  const roll = await bonusCheck(actor, Roll.fromJSON(spec.result) as Roll, spec.rollType, spec.selector, {}, { request: incoming, responses, told: options, applied });
   // Answered for the player meanwhile (the time-out, the GM): nothing from here is used
   if (incoming?.settledHow) return undefined;
-  const savePart = { saveRoll: JSON.stringify(roll.toJSON()), saveSucceeded: (roll.total ?? 0) >= spec.dc };
+  const savePart = { saveRoll: JSON.stringify(roll.toJSON()), saveSucceeded: (roll.total ?? 0) >= spec.dc, ...(applied.reaction ? { reactionTaken: true } : {}) };
   if (savePart.saveSucceeded || responses.shown) {
     if (incoming && !(await incoming.claim())) return undefined;
     if (savePart.saveSucceeded) return { name: "None", ...savePart };

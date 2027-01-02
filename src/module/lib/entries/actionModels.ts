@@ -145,6 +145,7 @@ export function registerMidiActionModels(): void {
   model("opportunityAttack", () => ({}));
   model("reactionOffers", () => ({ replace: bool(F("offersReplace")), keep: str(F("offersKeep")), remove: str(F("offersRemove")), add: str(F("offersAdd")) }), {}, "replace?,keep?,remove?");
   model("end", () => ({}));
+  model("take", () => ({ rule: str(F("takeRule")), label: label() }), { rule: "" });
   model("restore", () => ({ what: select(F("restoreWhat"), words("restore", "what", ["slots", "uses"])), to: to("restore", ["self", "target", "source"]),
     level: formula(F("slotLevel")), total: formula(F("slotTotal")), maxLevel: num(F("slotMaxLevel")),
     item: str(F("restoreItem")), activity: str(F("restoreActivity")), amount: formula(F("restoreAmount")), label: label() }), { what: "slots", total: "1" }, "what=uses,level?,maxLevel?");

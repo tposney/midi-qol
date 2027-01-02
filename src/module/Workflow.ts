@@ -54,6 +54,7 @@ import { getTokenPlayerName, BONUS_REQUEST, healingAdjustedRollTotal, createDama
 import { usageConfigFor, consumptionErrors } from "./lib/usableNow.js";
 import { onUseTable, type OnUseTable } from "./lib/onUseTable.js";
 import { bonusCheck, defaultRollOptions, buildPreComputedAdvantageMap, checkActivityAbilities } from "./patching.js";
+import { failBonusCandidates } from "./services/responses/bonusOffers.js";
 import { collectRollModifiers } from "./services/rollModifiers/service.js";
 import { collectDamageContributions, type DamageContribution as ServiceDamageContribution } from "./services/damageContributions/service.js";
 import { reveals } from "./services/revealPolicy/service.js";
@@ -6101,10 +6102,7 @@ export class Workflow {
 
   /** Whether a failed save or check has bonuses on offer after the failure (fail flags, rollBonuses contributors) */
   async #failBonusesOffered(actor: Actor.Implementation, result: Roll, rollType: string, rollAbility: string): Promise<boolean> {
-    const kind = rollType.startsWith("save") ? "save" : rollType.startsWith("skill") ? "skill" : "check";
-    const id = rollAbility || undefined;
-    const query: RollBonusQuery = { kind, actor, ...(kind === "skill" ? { skill: id } : { ability: id }) };
-    return (await collectBonusCandidates(query, "postResult", result, { success: false })).length > 0;
+    return (await failBonusCandidates(actor, result, rollType, rollAbility)).length > 0;
   }
 
   /**
