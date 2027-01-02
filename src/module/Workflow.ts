@@ -4293,7 +4293,6 @@ export class Workflow {
     if (["mwak", "rwak"].includes(actType)) {
       // @ts-expect-error no dnd5e-types
       attackAbility = this.item?.abilityMod ?? "";
-      // @ts-expect-error no dnd5e-types
       if (!attackAbility) attackAbility = this.activity.item?.system.properties?.has("fin") ? "dex" : "str";
     }
 
@@ -5231,13 +5230,11 @@ export class Workflow {
   async displayHitTargets(whisper = false) {
     this.hitDisplayData = {};
     this.needsHitTargetsDisplayed = false;
-    // @ts-expect-error no dnd5e-types
     if (this.item.type === "feat" && ["ench", "class", undefined].includes(this.activity.actionType)) return;
     for (let target of this.targets.documents) {
       if (!target?.uuid) continue;
       const img = await tokenPortrait(target);
       const tokenUuid = target.uuid;
-      // @ts-expect-error no dnd5e-types
       const baseAc = target.actor?.system?.attributes?.ac?.value ?? 10;
       this.hitDisplayData[tokenUuid] = {
         targetClass: (target.actor as Actor)?.hasPlayerOwner ? "midi-qol-player-target" : "midi-qol-npc-target",
@@ -5413,7 +5410,6 @@ export class Workflow {
         img: t.actor?.img as string,
         actor: t.actor?.uuid ?? "",
         token: t.uuid,
-        //@ts-expect-error no dnd5e-types
         ac: recorded ? recorded.ac : (hasCoverTotal(t.actor, this.token, this.activity) ? null : t?.actor?.system.attributes.ac.value as number),
         saved: !!t.uuid && saves.has(t.uuid),
         semiSuperSaver: !!t.uuid && semiSuperSavers.has(t.uuid),
@@ -5531,7 +5527,6 @@ export class Workflow {
     const attributionTooltip = await renderAttributionTooltip(advMode?.attribution ?? {}, title);
 
     // The cover the save was rolled with: the use's (lib/saveCover.ts), else the cover status dnd5e put in it
-    //@ts-expect-error no dnd5e-types
     const statusSaveCover: number = target.actor?.system?.attributes?.ac?.cover ?? 0;
     const useCover = foundry.utils.getProperty(saveRoll, `options.${MODULE_ID}.saveCover`);
     const totalSaveCover = totalCover ? TOTAL_COVER : typeof useCover === "number" ? useCover : statusSaveCover;
@@ -5612,7 +5607,6 @@ export class Workflow {
     }
 
     const targetActor = target.actor;
-    //@ts-expect-error no dnd5e-types
     let statusCoverBonus: number = targetActor?.system?.attributes?.ac?.cover ?? 0;
     if (hasCoverTotal(targetActor, this.token, this.activity)) statusCoverBonus = TOTAL_COVER;
 
@@ -5705,9 +5699,7 @@ export class Workflow {
       rollAction = CONFIG.Actor.documentClass.prototype.rollSavingThrow;
     } else if (this.saveActivity?.check) {
       const associatedArray = Array.from(this.saveActivity.check.associated);
-      // @ts-expect-error no dnd5e-types
       if (associatedArray.length === 0 && this.item.type === "tool") {
-        // @ts-expect-error no dnd5e-types
         const baseItem = this.item.system.type.baseItem;
         if (baseItem) associatedArray.push(baseItem);
       }
@@ -6353,7 +6345,6 @@ export class Workflow {
       // What it adds to, or takes from, the cover status dnd5e puts in the save
       const bonus = await this.calculateCoverSaveBonus(target, "dex", origin);
       if (!bonus) continue;
-      //@ts-expect-error no dnd5e-types
       const status: number = target.actor.system?.attributes?.ac?.cover ?? 0;
       const effective = bonus === TOTAL_COVER ? TOTAL_COVER : Math.max(0, status + bonus);
       bonuses[document.uuid] = effective;
@@ -6423,7 +6414,6 @@ export class Workflow {
       let actorDisposition: number;
       if (this.token && this.token.document?.disposition !== undefined) actorDisposition = this.token.document.disposition;
       else { // no token: a guess
-        // @ts-expect-error no dnd5e-types
         actorDisposition = this.actor.type === "npc" ? -1 : 1;
       }
 
@@ -7187,9 +7177,8 @@ export class Workflow {
     };
     const target = this.targets.count === 1 ? this.targets.documents[0]! : undefined;
     // The AC captured at roll time, as checkHits compares (computeTargetAC); live ac.value without a descriptor
-    // @ts-expect-error no dnd5e-types
     const targetAC = target ? getTargetDescriptor(target.actor?.uuid ?? "", this.targetDescriptors)?.ac ?? target.actor?.system.attributes.ac.value : undefined;
-    const missed = () => this.isFumble || (this.attackRoll!.total ?? 0) < targetAC;
+    const missed = () => this.isFumble || (targetAC !== undefined && (this.attackRoll!.total ?? 0) < targetAC);
     const afterHit = async () => (await collectBonusCandidates(query, "postResult", this.attackRoll!, { success: true, isCritical: this.isCritical }))
       .filter(candidate => candidate.when === "success" || candidate.when === "any");
     // One after-roll ask: when this user sees hit or miss at once, the before-result bonuses and the after-result
@@ -7302,7 +7291,6 @@ export class Workflow {
 
       let vehicleACOverride: number | undefined;
       const wjVehicle = installedModules.get("wjmais") ? foundry.utils.getProperty(targetActor, "flags.wjmais.crew.min") != null : false;
-      // @ts-expect-error no dnd5e-types
       if (targetActor.type === "vehicle" && !wjVehicle) {
         const inMotion = midiFlagOn(targetActor, "inMotion", createConditionData({ workflow: this, target: targetToken, actor: targetActor }));
         // @ts-expect-error no dnd5e-types
@@ -7318,9 +7306,7 @@ export class Workflow {
 
       let hitResultNumeric: string | undefined;
 
-      // @ts-expect-error no dnd5e-types
       let targetEC = (targetActor.system.attributes.ac.EC ?? 0) + targetACMod;
-      // @ts-expect-error no dnd5e-types
       let targetAR = (targetActor.system.attributes.ac.AR ?? 0) + targetACMod;
 
       isHit = false;
@@ -7346,7 +7332,6 @@ export class Workflow {
       // Shield changed the actor's AC without returning it). The reaction's part is shown apart from the base AC
       const takeReactionAC = (result: ReactionResult | undefined) => {
         if (result?.ac) {
-          //@ts-expect-error no dnd5e-types
           const preReactionRawAC: number = targetToken.actor?.system.attributes.ac?.value ?? 10;
           reactionACDelta = result.ac - preReactionRawAC;
           reactionItemName = result.name;
@@ -7479,7 +7464,6 @@ export class Workflow {
       }
 
       let hitScale = 1;
-      // @ts-expect-error no dnd5e-types
       if (glancingHitsScale() && !this.isCritical) hitScale = glancingScale(this.attackTotal, targetEC, targetActor?.system.attributes.ac.AR ?? 0);
       if (!this.challengeModeScale) this.challengeModeScale = {};
       // By the target's document, as the damage reads it
@@ -7588,7 +7572,6 @@ export class Workflow {
         ac: effectiveAC,
         acDisplay,
         acTooltip,
-        //@ts-expect-error no dnd5e-types
         baseAc: targetToken.actor?.system.attributes.ac?.value ?? 10,
         hitClass: ["hit", "critical", "hitEC"].includes(isHitResult) ? "success" : "failure",
         acClass: (targetToken.actor as Actor).hasPlayerOwner ? "" : "midi-qol-npc-ac",

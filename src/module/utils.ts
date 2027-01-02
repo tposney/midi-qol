@@ -139,7 +139,6 @@ export function modifyDamageBy({
   damageItem.calculatedDamages.push(damageModification);
   if (reason) damageItem.details.push(reason);
   // hpDamage and the rest follow the detail, as midi will apply it (isDamaged/isHealed and later macros read them).
-  // @ts-expect-error no dnd5e-types
   const hp = fromActorUuid(damageItem.actorUuid)?.system.attributes.hp;
   if (hp) {
     const { totalDamage, deltaHP, deltaTemp, newTempHP } = hpChangeFromDetail(damageItem.calculatedDamages, hp);
@@ -222,14 +221,10 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
     let magicalDamage = itemMagicAvailable(item);
     // @ts-expect-error no dnd5e-types
     magicalDamage ||= (configSettings.requireMagical === "off" && (item?.system.magicalBonus > 0 || item?.system.attackBonus > 0));
-    // @ts-expect-error no dnd5e-types
     magicalDamage ||= (configSettings.requireMagical === "off" && item?.type !== "weapon");
-    // @ts-expect-error no dnd5e-types
     magicalDamage ||= (configSettings.requireMagical === "nonspell" && item?.type === "spell");
     magicalDamage ||= damageProperties.includes("mgc");
-    // @ts-expect-error no dnd5e-types
     const silverDamage = item?.system.properties.has("sil") || magicalDamage || damageProperties.includes("sil");
-    // @ts-expect-error no dnd5e-types
     const adamantineDamage = item?.system.properties?.has("ada") || damageProperties.includes("ada");
     const physicalDamage = physicalDamageTypes.includes(dmgTypeString);
 
@@ -239,20 +234,14 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
       { type: "dv", mult: configSettings.damageVulnerabilityMultiplier }];
 
     for (let { type, mult } of traitList) {
-      // @ts-expect-error no dnd5e-types
       if (!actor.system.traits) continue;
-      // @ts-expect-error no dnd5e-types
       const trait = new Set<string>(actor.system.traits[type].value);
       let customs: string[] = [];
-      // @ts-expect-error no dnd5e-types
       if (actor.system.traits[type].custom?.length > 0) {
-        // @ts-expect-error no dnd5e-types
         customs = actor.system.traits[type].custom.split(";").map(s => s.trim())
       }
 
-      // @ts-expect-error no dnd5e-types
       const bypasses = actor.system.traits[type].bypasses ?? new Set();
-      // @ts-expect-error no dnd5e-types
       const itemProperties = item?.system.properties ?? new Set()
       let bypassTrait = itemProperties.intersection(bypasses).size > 0;
       if (physicalDamage && bypassTrait) continue;
@@ -272,7 +261,6 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
           continue;
         }
 
-        // @ts-expect-error no dnd5e-types
         else if (item?.type === "spell" && trait.has("spell")) {
           totalMult = totalMult * mult;
           continue;
@@ -287,7 +275,6 @@ export let getTraitMult = (actor: Actor.Implementation, dmgTypeString: string, i
           } else if (magicalDamage && (customs.includes("magic") || customs.includes(GameSystemConfig.customDamageResistanceTypes?.magical))) {
             totalMult = totalMult * mult;
             continue;
-            // @ts-expect-error no dnd5e-types
           } else if (item?.type === "spell" && (customs.includes("spell") || customs.includes(GameSystemConfig.customDamageResistanceTypes.spell))) {
             totalMult = totalMult * mult;
             continue;
@@ -555,7 +542,6 @@ export function hpChangeFromDetail(damageDetail: DamageDescription[], hp: { valu
 }
 
 export function setupDamageDetails(actorDamage: PreSetupDamageListEntry, actor: Actor.Implementation): DamageListEntry | undefined {
-  // @ts-expect-error no dnd5e-types
   const hp = actor?.system?.attributes?.hp;
   if (!hp) return;
   const { totalDamage, deltaHP, newTempHP } = hpChangeFromDetail(actorDamage.calculatedDamages, hp);
@@ -820,7 +806,6 @@ function targetCalcDamageOptions(actor: Actor.Implementation, facts: TargetDamag
     }
     // Downgrade immunity to resistance, only for types the target is immune to: dnd5e ignores the resistance of a
     // downgraded type with no immunity.
-    // @ts-expect-error no dnd5e-types
     const immunities: Set<string> = actor.system.traits?.di?.value ?? new Set();
     const downgradeTypes = (ignoreTraits.has(DOWNGRADE_IMMUNITY_KEY) || ignoreTraits.has(`${DOWNGRADE_IMMUNITY_KEY}.${ALL_DAMAGE_KEY}`))
       ? new Set(immunities)
@@ -1036,7 +1021,6 @@ export function getSaveMultiplierForActivity(activity: Activity) {
   if (activity?.damage?.onSave === undefined) return 1;
 
   let damageOnSave = activity.damage?.onSave;
-  // @ts-expect-error no dnd5e-types
   if (activity.item.type === "spell" && activity.item.system.level === 0 && damageOnSave === "none") {
     if (midiFlagOn(activity.actor, "potentCantrip")) return configSettings.defaultSaveMult;
   }
@@ -1065,7 +1049,6 @@ export function itemMagicAvailable(item: Item.Implementation | null | undefined)
 
 /** The dnd5e item fields midi reads for magic: the one place they are read untyped */
 function dnd5eItem(item: Item.Implementation | null | undefined): { type?: string, system?: { isPhysical?: boolean, magicAvailable?: boolean, properties?: Set<string> } } | undefined {
-  // @ts-expect-error no dnd5e-types
   return item ?? undefined;
 }
 
@@ -1118,7 +1101,6 @@ export function isActivityType(activity: Activity | null | undefined, type: stri
 // With no activity to ask: cantrips none (half with Potent Cantrip), anything else the default
 function itemSaveMultiplier(item?: Item.Implementation | null): number {
   if (!item) return 1;
-  // @ts-expect-error no dnd5e-types
   if (item.actor && item.type === "spell" && item.system.level === 0) { // cantrip
     if (midiFlagOn(item.actor, "potentCantrip")) return configSettings.defaultSaveMult;
     return 0;
@@ -1176,14 +1158,12 @@ export function buildRollChoices(
   const skillToolTotal = (entry: { total?: number, ability?: string } | undefined, ability: string | undefined): number => {
     const total = entry?.total ?? 0;
     if (!ability || !entry?.ability || ability === entry.ability) return total;
-    //@ts-expect-error no dnd5e-types
     const abilities = actor.system.abilities;
     return total - (abilities?.[entry.ability]?.mod ?? 0) + (abilities?.[ability]?.mod ?? 0);
   };
   if (rollType === "skill") {
     return ids.map(skillId => {
       const label = GameSystemConfig.skills[skillId]?.label ?? skillId;
-      //@ts-expect-error no dnd5e-types
       const total = skillToolTotal(actor.system.skills?.[skillId], abilityFor?.(skillId));
       const modifier = total >= 0 ? `+${total}` : `${total}`;
       return { value: skillId, label, modifier };
@@ -1201,7 +1181,6 @@ export function buildRollChoices(
   return ids.map(abilityId => {
     const label = GameSystemConfig.abilities[abilityId]?.label ?? abilityId;
     let total: number;
-    //@ts-expect-error no dnd5e-types
     const abilityData = actor.system.abilities?.[abilityId];
     if (rollType === "save") {
       total = abilityData?.save?.value ?? abilityData?.mod ?? 0;
@@ -2792,7 +2771,6 @@ export function checkIncapacitated(actorRef?: Actor.Implementation | TokenOrDocu
   const actor: Actor | null | undefined = getActor(actorRef);
   if (!actor) return false;
   let status: string | false = false;
-  // @ts-expect-error no dnd5e-types
   if (actor.system.traits?.ci?.value?.has("incapacitated")) return false;
 
   // Out of hit points (or vitality): the lifeState service
@@ -3518,9 +3496,7 @@ export function computeTargetAC(
   const { targetACMod = 0, entryCover } = options;
   let { ignoreCover = false } = options;
 
-  //@ts-expect-error no dnd5e-types
   const acValue: number = targetActor?.system?.attributes?.ac?.value ?? 10;
-  //@ts-expect-error no dnd5e-types
   const acCover: number = targetActor?.system?.attributes?.ac?.cover ?? 0;
   let statusCoverBonus = acCover;
   const baseAC = acValue - acCover;
@@ -3538,7 +3514,6 @@ export function computeTargetAC(
   let effectiveCoverBonus = Math.max(statusCoverBonus, moduleCoverBonus);
 
   if (activity?.midiProperties?.ignoreFullCover) {
-    //@ts-expect-error item.type includes dnd5e subtypes
     if (item?.type === "spell") {
       // Spells with ignoreFullCover: ignore all cover
       effectiveCoverBonus = 0;
@@ -3921,9 +3896,7 @@ export function hasCondition(
 ): 0 | 1 {
   let actor = getActor(actorRef);
   if (!actor) return 0;
-  // @ts-expect-error no dnd5e-types
   if (!actor.system.traits || !actor.statuses) return 0;
-  // @ts-expect-error no dnd5e-types
   if (actor.system.traits.ci?.value?.has(condition)) return 0;
   if (actor.statuses.has(condition)) return 1;
   const specials = CONFIG.specialStatusEffects;
@@ -4053,7 +4026,6 @@ export async function expireMyEffects(this: Workflow, effectsToExpire: string[])
       (expireReaction && specialDuration.includes("Reaction") && this.activity.activation.type === "reaction") ||
       (expireTurnAction && specialDuration.includes("Turn Action") && this.activity.activation.type === "action") ||
       (expireAttack && this.activity?.hasAttack && specialDuration.includes("1Attack")) ||
-      // @ts-expect-error no dnd5e-types
       (expireSpell && this.item?.type === "spell" && specialDuration.includes("1Spell")) ||
       (expireAttack && this.activity?.hasAttack && specialDuration.includes(`1Attack:${this.activity?.actionType}`)) ||
       (expireHit && this.activity?.hasAttack && specialDuration.includes("1Hit") && this.hitTargets.count > 0) ||
@@ -4244,7 +4216,9 @@ export function getOptionalCountRemainingShortFlag(actor: Actor.Implementation, 
   return countRemaining;
 }
 
-function getOptionalItemUsesItemMatch(actor: Actor.Implementation, countValue: string, returnItem = false) {
+function getOptionalItemUsesItemMatch(actor: Actor.Implementation, countValue: string, returnItem: true): Item.Implementation | undefined;
+function getOptionalItemUsesItemMatch(actor: Actor.Implementation, countValue: string, returnItem?: false): number | undefined;
+function getOptionalItemUsesItemMatch(actor: Actor.Implementation, countValue: string, returnItem = false): Item.Implementation | number | undefined {
   let itemNames = countValue.split(".");
   let itemName: string;
   let item: Item.Implementation;
@@ -4275,8 +4249,7 @@ function getOptionalItemUsesItemMatch(actor: Actor.Implementation, countValue: s
       return item;
     }
   } else {
-    // @ts-expect-error no dnd5e-types
-    return item?.system.uses.value;
+    return item?.system.uses?.value;
   }
 }
 
@@ -4429,7 +4402,7 @@ export async function removeEffectGranting(actor: Actor.Implementation, changeKe
 }
 
 export function hasEffectGranting(actor: Actor.Implementation, key: string, selector: string, owner?: any) {
-  if (getOptionalCountRemainingShortFlag(actor, key, owner) <= 0) return false;
+  if (Number(getOptionalCountRemainingShortFlag(actor, key, owner)) <= 0) return false;
   const source = owner ?? actor;
   let changeKey = `${key}.${selector}`;
   let hasKey = foundry.utils.getProperty(source ?? {}, changeKey);
@@ -4567,9 +4540,8 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
           const acKey = optionalACKey(triggerType);
           if (!(acKey && midiFlags?.optional?.[flag][acKey])) return false;
           if (!midiFlags?.optional[flag].count) return true;
-          return getOptionalCountRemainingShortFlag(target.actor!, flag) > 0;
+          return Number(getOptionalCountRemainingShortFlag(target.actor!, flag)) > 0;
         }).length;
-      // @ts-expect-error no dnd5e-types
       const acNow = await new Roll(`${target.actor.system.attributes.ac.value}`).roll();
       reactionCount += (await acBonusCandidates(target.actor, tokenFor(target)?.uuid ?? undefined, triggerTokenRef, triggerType, acNow, options))?.candidates.length ?? 0;
     }
@@ -4646,7 +4618,6 @@ export async function doReactions(targetRef: TokenOrDocument | string, triggerTo
       const { offerKey: _key, offerKeys: _keys, ...answered } = result ?? {};
       let combined: any = answered?.name && answered.name !== "None" ? answered : {};
       // Each offer's new AC is the creature's AC with its own change: several add up
-      // @ts-expect-error no dnd5e-types
       const baseAC = Number(target.actor.system.attributes.ac?.value ?? 10);
       for (const key of offerKeys) {
         const offer = reactionOffers.get(key);
@@ -4819,7 +4790,6 @@ export async function promptReactions(
     const reactionOffers: ResponseOfferChoice[] = offersThatMatter(Array.isArray(options.reactionOffers) ? options.reactionOffers : []);
     // The AC bonuses (optional flags with acOnAttack/acOnHit, rollBonuses' ac candidates) are choices in the same prompt
     const acKey = optionalACKey(triggerType);
-    // @ts-expect-error no dnd5e-types
     const acNow = await new Roll(`${actor.system.attributes.ac.value}`).roll();
     const acBonuses = !usedReaction && acKey ? await acBonusCandidates(actor, tokenUuid, triggerTokenUuid, triggerType, acNow, options) : undefined;
     const acChoices: ResponseOfferChoice[] = (acBonuses?.candidates ?? []).filter(c => c.optional).map(c => ({ key: `ac:${c.id}`, label: `${i18n("DND5E.AC")}: ${c.label}`,
@@ -4857,7 +4827,6 @@ export async function promptReactions(
     // The chosen AC bonus, and the forced (automatic) ones, applied by the bonus engine with no prompt of its own
     if (acBonuses?.candidates.length) {
       const newAC = await offerRollBonuses(acNow, { query: acBonuses.query, phase: acBonuses.phase, candidates: acBonuses.candidates,
-        // @ts-expect-error no dnd5e-types
         title: `${actor.name} - ${i18n("DND5E.AC")} ${actor.system.attributes.ac.value}`, rollType: "roll", card: options.itemCardUuid, anchor: "hits", preChosen: chosenAC });
       if (debugEnabled > 0) warn("promptReactions | returned via bonus prompt ", Date.now() - startTime);
       // Only return the AC result if the user actually used an optional bonus (AC changed)
@@ -5549,7 +5518,6 @@ export function typeOrRace(entity: TokenOrDocument | Actor | string): string {
   const actor = getActor(entity);
   const systemData = actor?.system;
   if (!systemData) return "";
-  // @ts-expect-error no dnd5e-types
   if (systemData.details?.type?.value) return systemData.details?.type?.value?.toLocaleLowerCase() ?? "";
   // cater to dnd5e 2.4+ where race can be a string or an Item
   // @ts-expect-error no dnd5e-types
@@ -5558,7 +5526,6 @@ export function typeOrRace(entity: TokenOrDocument | Actor | string): string {
 
 /** An actor's size as dnd5e's actorSizes `numerical` (undefined: none known) */
 export function sizeRankOf(actor: Actor | null | undefined): number | undefined {
-  // @ts-expect-error no dnd5e-types
   const size: unknown = actor?.system?.traits?.size;
   return typeof size === "string" ? sizeNumeric(size) : undefined;
 }
@@ -5590,7 +5557,6 @@ export function raceOrType(entity: TokenOrDocument | Actor | string): string {
   if (!systemData) return "";
   // @ts-expect-error no dnd5e-types
   if (systemData.details?.race) return (systemData.details?.race?.name ?? systemData.details?.race)?.toLocaleLowerCase() ?? "";
-  // @ts-expect-error no dnd5e-types
   return systemData.details?.type?.value?.toLocaleLowerCase() ?? "";
 }
 
@@ -5602,13 +5568,13 @@ export function raceOrType(entity: TokenOrDocument | Actor | string): string {
 export function creatureKinds(entity: TokenOrDocument | Actor | string | null | undefined): Set<string> {
   const kinds = new Set<string>();
   const add = (value: unknown) => { for (const word of typeof value === "string" ? value.split(",") : []) if (word.trim()) kinds.add(word.trim().toLocaleLowerCase()); };
-  // @ts-expect-error no dnd5e-types
   const details = (entity ? getActor(entity) : undefined)?.system?.details;
   add(details?.type?.value);
   add(details?.type?.subtype);
   add(details?.type?.custom);
-  add(details?.race?.name ?? details?.race);
-  add(details?.race?.system?.identifier);
+  const race = details?.race;
+  add(race instanceof Item ? race.name : race);
+  add(race instanceof Item ? race.system.identifier : undefined);
   return kinds;
 }
 
@@ -6226,18 +6192,15 @@ export async function checkMagicResistanceAndVulnerability(
   const mrCustom = (i18n("midi-qol.MagicResistant") ?? "Magic Resistant").trim();
   const mvCustom = (i18n("midi-qol.MagicVulnerable") ?? "Magic Vulnerable").trim();
 
-  //@ts-expect-error no dnd5e-types
   if ((actor.system?.traits?.dr?.custom || "").includes(mrCustom)) {
     advantage = true;
   }
 
   // The Magic Resistance feature, by its SRD name
-  // @ts-expect-error no dnd5e-types
   if (actor.items?.find(a => a.type === "feat" && a.name === i18n("midi-qol.MagicResistanceFeat")?.trim())) {
     advantage = true;
   }
 
-  //@ts-expect-error no dnd5e-types
   if ((actor.system?.traits?.dv?.custom || "").includes(mvCustom)) {
     disadvantage = true;
   }
@@ -7212,7 +7175,6 @@ export async function doConcentrationCheck(actor: Actor.Implementation, saveDC: 
   const itemDisplayName = `${concentrationCheckItemDisplayName}: ${concentratingOnItemNames.join(", ")}`;
   const itemData: Item.CreateData = {
     name: itemDisplayName,
-    // @ts-expect-error no dnd5e-types
     type: "feat",
     img: "./modules/midi-qol/icons/concentrate.png",
     system: {
@@ -7569,7 +7531,6 @@ export function calcTokenCover(attacker: TokenOrDocument, target: TokenOrDocumen
 /** A token's image on midi's target lists: its actor's portrait for a character with Use Player Portrait; a video as a still */
 export async function tokenPortrait(document: TokenDocument.Implementation): Promise<string> {
   let img = document.texture.src || document.actor?.img || "";
-  // @ts-expect-error no dnd5e-types
   if (configSettings.usePlayerPortrait && document.actor?.type === "character") img = document.actor.img || document.texture.src || "";
   return foundry.helpers.media.VideoHelper.hasVideoExtension(img) ? videoThumbnail(img) : img;
 }

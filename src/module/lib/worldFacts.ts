@@ -210,7 +210,6 @@ function onUpdateActor(actor: Actor.Implementation, changes: object, options: Ac
   // @ts-expect-error no dnd5e-types: dnd5e's _preUpdate keeps the previous hp in the options
   const before = options.dnd5e?.hp as { value?: number, temp?: number } | undefined;
   if (before?.value === undefined || foundry.utils.getProperty(changes, "system.attributes.hp") === undefined) return;
-  // @ts-expect-error no dnd5e-types
   const hp = actor.system.attributes?.hp as { value: number, max: number, temp?: number, effectiveMax?: number } | undefined;
   if (!hp || !actor.uuid) return;
   const temp = { before: before.temp ?? 0, after: hp.temp ?? 0 };
@@ -367,7 +366,6 @@ function onRollDeathSave(rolls: Roll[], data: { outcome?: "death" | "stable" | "
   const actor = data?.subject;
   const roll = (rolls instanceof Roll ? [rolls] : rolls)?.[0] as (Roll & { isCritical?: boolean, isFumble?: boolean }) | undefined;
   if (!(actor instanceof Actor) || !actor.uuid || !roll || !game.user?.id) return;
-  // @ts-expect-error no dnd5e-types
   const death = actor.system.attributes?.death as { success?: number, failure?: number } | undefined;
   const after = (key: "success" | "failure") => Number((data.updates as Record<string, unknown> | undefined)?.[`system.attributes.death.${key}`] ?? death?.[key] ?? 0);
   const total = roll.total ?? 0;

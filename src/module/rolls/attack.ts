@@ -346,7 +346,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     let requiresAmmoConfirmation = false;
     // A later target of an attack per target uses the ammunition the first chose (its copy's last ammunition)
     const split = workflow.workflowOptions?.attackSplit;
-    // @ts-expect-error no dnd5e-types
     if (activity.item.system.properties?.has("amm") && !(split?.index && split.ammunition)) {
       const ammoConfirmation = activity.confirmAmmunition;
       if (ammoConfirmation.reason) ui.notifications?.warn(ammoConfirmation.reason);
@@ -366,7 +365,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
     if (suppliedAttackMode) config.attackMode = suppliedAttackMode;
 
     // A weapon with a thrown or ranged mode needs the dialog to choose the attack mode, unless forceRollDialog is "never"
-    // @ts-expect-error no dnd5e-types
     if ((activity.item?.system.properties.has("thr") || hasRangedMode(activity)) && forceRollDialog !== "never" && !suppliedAttackMode) dialog.configure = true;
 
     dialog.options ??= {};
@@ -426,7 +424,6 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
       if (ammoUpdate) {
         // dnd5e spends one; the activity's Ammunition setting may spend none (a later target, one per use) or one each
         const ammo = activity.actor?.items.get(ammoUpdate.id);
-        // @ts-expect-error no dnd5e-types
         const quantity: number = ammo?.system.quantity ?? 0;
         ammoUpdate.quantity = Math.max(0, quantity - ammunitionToSpend(activity, workflow));
         workflow.ammunitionSpent += quantity - ammoUpdate.quantity;
@@ -450,12 +447,10 @@ async function midiRollAttack(activity: AttackActivityLike, wrapped: RollAttack,
           return false;
         }
       }
-      // @ts-expect-error no dnd5e-types
       if (activity.requireAmmunition && activity.item.system.properties?.has("amm")) {
         // @ts-expect-error no dnd5e-types
         const chosenAmmunition = activity.actor.items.get(rolls?.[0]?.options?.ammunition);
         const needed = ammunitionToSpend(activity, rollConfig.workflow);
-        // @ts-expect-error no dnd5e-types
         const quantity: number = chosenAmmunition?.system.quantity ?? 0;
         const enough = quantity >= needed;
         const name = chosenAmmunition?.name ?? "Ammunition";
@@ -698,7 +693,6 @@ export async function computeAttackAdvantage(
 ): Promise<RollModifierTracker> {
   tracker ??= new RollModifierTracker();
 
-  // @ts-expect-error no dnd5e-types
   const attackSchool: string | undefined = options.item?.system?.school;
 
   const scopes = ["all", "attack.all", `attack.${actionType}`, abilityId && `attack.${abilityId}`, attackSchool && `attack.school.${attackSchool}`];

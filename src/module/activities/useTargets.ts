@@ -80,7 +80,6 @@ export async function setupTargets(activity: MidiActivity, config: ActivityUseCo
     workflow.workflowOptions.ignoreUserTargets = true;
   } else {
     let selfTarget = activityTargetsSelf(activity);
-    // @ts-expect-error no dnd5e-types
     if (activity.item.type === "tool" && !activity.target?.affects.type)
       selfTarget = true;
     if (!selfTarget) {

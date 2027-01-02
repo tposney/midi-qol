@@ -111,7 +111,6 @@ function healedBy(options: DamageApplicationOptions): "spell" | "magical" | "any
 }
 
 function currentHp(actor: Actor.Implementation): number {
-  // @ts-expect-error no dnd5e-types
   return actor.system.attributes?.hp?.value ?? 0;
 }
 

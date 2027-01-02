@@ -43,6 +43,7 @@ const rows = (): Row[] => [
   ["SpellLevel", "use", "tags.use.spellLevel >= {level}", [number("level", 1)]],
   ["School", "use", "tags.use.school === '{school}'", [select("school", "spellSchools")]],
   ["Class", "use", "tags.use.class === '{name}'", [{ name: "name", type: "text" }]],
+  ["UseItem", "use", "tags.use.identifier === '{identifier}'", [{ name: "identifier", type: "text" }]],
   ["Components", "use", "[{components}].some(c => tags.use.properties.has(c))", [{ name: "components", type: "multiselect", options: options("Component", ["vocal", "somatic", "material"]) }]],
   ["ItemComponents", "use", "[...(item.properties ?? [])].some(p => [{components}].includes(p))", [{ name: "components", type: "multiselect", options: options("Component", ["vocal", "somatic", "material"]) }]],
   ["Activation", "use", "tags.use.activation === '{activation}'", [select("activation", "activationTypes")]],

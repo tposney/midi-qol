@@ -56,7 +56,6 @@ export function activityPick(activity: Activity, options: TargetConfirmationOpti
   const requiresTargets = configSettings.requiresTargets === "always"
     || (configSettings.requiresTargets === "tokens" && (canvas?.scene?.tokens.size ?? 0) > 0)
     || (configSettings.requiresTargets === "combat" && inCombat);
-  // @ts-expect-error no dnd5e-types
   if (activity.item.type === "weapon" && requiresTargets && shouldEnforceSingleTarget(activity)) max = 1;
   const token = tokenOf(tokenFor(activity.actor));
   const filter = activityTargetFilter(activity);

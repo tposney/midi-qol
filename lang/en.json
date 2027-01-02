@@ -4693,6 +4693,7 @@
   "midi-qol.Sentence.Condition.AttackKind.rsak": "a ranged spell attack",
   "midi-qol.Sentence.Condition.SpellLevel": "the spell {is|is not} cast at level {level} or higher",
   "midi-qol.Sentence.Condition.School": "the spell's school {is|is not} {school}",
+  "midi-qol.Sentence.Condition.UseItem": "the item used {is|is not} {identifier}",
   "midi-qol.Sentence.Condition.SchoolNot": "the spell's school is not {school}",
   "midi-qol.Sentence.Condition.Components": "the spell {has|doesn't have} a {components} component",
   "midi-qol.Sentence.Condition.ComponentsNot": "the spell has no {components} component",

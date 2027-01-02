@@ -48,7 +48,6 @@ async function onDeathSaveRolled({ actorUuid, outcome }: Readonly<DeathSaveRolle
 function noDeathSaves(context: DeathSavePoint) {
   const actor = context.actor;
   // Above 0 hit points dnd5e says the save is unnecessary
-  // @ts-expect-error no dnd5e-types
   if (!actor.flags?.[MODULE_ID]?.noDeathSaves || actor.system.attributes?.hp?.value > 0) return;
   ui.notifications?.info(game.i18n?.format("midi-qol.NoDeathSaves", { name: actor.name ?? "" }) ?? "");
   context.cancel();

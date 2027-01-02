@@ -103,7 +103,6 @@ function attackSheetContext(app: ActivitySheetApp, context: AnyMutableObject) {
   const item = app.item;
   // @ts-expect-error no dnd5e-types
   context.attackModeOptions = item.system.attackModes;
-  // @ts-expect-error no dnd5e-types
   context.hasAmmunition = item.system.properties?.has("amm");
   // @ts-expect-error no dnd5e-types
   const ammunitionOptions: { value: string, selected?: boolean }[] = item.system.ammunitionOptions ?? [];

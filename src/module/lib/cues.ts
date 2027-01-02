@@ -163,7 +163,6 @@ export function cueFor(workflow: Workflow, cue: string): Cue {
       damageTypes: damageTypes instanceof Set ? [...damageTypes] as string[] : [], spellLevel: tag("use.spellLevel") as number | undefined,
       actionType: workflow.activity?.actionType, defaultDamageType: workflow.defaultDamageType
     },
-    // @ts-expect-error no dnd5e-types
     sound: { actorType: item?.parent?.type, itemType: item?.type, subtype: subtypeOf(item), baseItem: item?.system?.type?.baseItem ?? "" },
     templates: [...(workflow.templateUuids ?? [])],
     critical: !!workflow.isCritical,

@@ -149,7 +149,7 @@ async function entryCandidates(query: RollBonusQuery): Promise<BonusCandidate[]>
     // A spell's activity added to a use its own casting started (True Strike's weapon attack) is part of that casting, not a cast of its own
     const startedBy = (query.workflow?.workflowOptions as { triggeringActivityUuid?: string } | undefined)?.triggeringActivityUuid;
     const ownCasting = !!item && !!startedBy?.startsWith(`${item.uuid}.`);
-    const spellLevel = (item?.type as string) === "spell" && !ownCasting ? Number((item?.system as { level?: number }).level) || 0 : undefined;
+    const spellLevel = (item?.type as string) === "spell" && !ownCasting ? Number((item as Item.Implementation | undefined)?.system.level) || 0 : undefined;
     for (const [index, action] of f.entry.do.entries()) {
       let bonus = bonusEffectOf(action);
       if (!bonus) continue;

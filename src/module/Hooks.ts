@@ -121,9 +121,7 @@ export let readyHooks = async () => {
 
     const hpUpdate = relevantHpChange?.value;
     const tempHpUpdate = relevantHpChange?.temp;
-    //@ts-expect-error no dnd5e-types
     const hpDamage = (hpUpdate !== undefined) ? actor.system.attributes.hp.value - hpUpdate : 0;
-    //@ts-expect-error no dnd5e-types
     const tempHPDamage = (tempHpUpdate !== undefined) ? actor.system.attributes.hp.temp - tempHpUpdate : 0;
     const totalDamage = tempHPDamage + hpDamage;
     if (hpDamage <= 0 && !configSettings.tempHPDamageConcentrationCheck) {
@@ -863,7 +861,6 @@ function computeSourceIgnores({ sourceActor, damages, options }: DamageCalcParam
   if (!sourceActor || options.midiIgnoreComputed || options.ignore === true) return;
 
   for (const [traitCode, category] of Object.entries(SOURCE_TRAIT_CONFIG)) {
-    //@ts-expect-error no dnd5e types
     const trait = sourceActor.system?.traits?.[traitCode];
     if (!trait?.value?.size) continue;
     if (options.ignore?.[category] === true) continue;
@@ -935,7 +932,6 @@ function applyUncannyDodge({ actor, damages, options }: DamageCalcParams): void 
   const mo = options.midi;
   if (!mo?.uncannyDodge || options.ignore === true) return;
 
-  //@ts-expect-error no dnd5e types
   const actorTraits = actor.system?.traits ?? {};
 
   for (const damage of damages) {
@@ -952,7 +948,6 @@ function applyDamageReduction({ actor, damages, options }: DamageCalcParams): bo
   if (options.ignore === true) return true;
   if (options.ignore?.DR?.has("none") || options.ignore?.DR?.has("all")) return true;
 
-  //@ts-expect-error no dnd5e types
   const actorTraits = actor.system?.traits ?? {};
   const specials = Object.keys(actorTraits?.dm?.midi ?? {});
   if (!specials.length) return true;
@@ -977,7 +972,7 @@ function applyDamageReduction({ actor, damages, options }: DamageCalcParams): bo
     if (options.ignore?.modification?.has?.(special)) continue;
 
     const bypasses = actorTraits.dm?.bypasses ?? new Set();
-    const dmRoll = new Roll(`${actorTraits.dm.midi[special]}`, actor.getRollData() as any);
+    const dmRoll = new Roll(`${actorTraits.dm?.midi?.[special]}`, actor.getRollData() as any);
     const dm = doSyncRoll(dmRoll, `traits.dm.midi.${special}`)?.total ?? 0;
 
     if (!dm) continue;
@@ -1079,7 +1074,7 @@ function applyDamageReductionInline(
     if (options.ignore === true) return 0;
     if (options.ignore?.modification === true) return 0;
     if (options.ignore?.modification?.has?.(special)) return 0;
-    const dmRoll = new Roll(`${actorTraits.dm.midi[special]}`, actor.getRollData() as any);
+    const dmRoll = new Roll(`${actorTraits.dm?.midi?.[special]}`, actor.getRollData() as any);
     return doSyncRoll(dmRoll, `traits.dm.midi.${special}`)?.total ?? 0;
   }
 
@@ -1201,7 +1196,6 @@ function isAbsorbed(actorTraits: AbsorptionTraits, damage: DamageDescription, op
  * reductions must not shrink it. Noted before dnd5e's calculation and restored after it, see restoreAbsorbedDamage.
  */
 function noteAbsorbedDamage({ actor, damages, options }: DamageCalcParams): void {
-  //@ts-expect-error no dnd5e types
   const actorTraits = actor.system?.traits ?? {};
   for (const damage of damages) {
     if (isAbsorbed(actorTraits, damage, options)) damage.midiAbsorbed = { value: damage.value, active: foundry.utils.deepClone(damage.active ?? {}) };
@@ -1223,7 +1217,6 @@ function restoreAbsorbedDamage({ damages, options }: DamageCalcParams): void {
 function applyTraitMultipliers({ actor, damages, options }: DamageCalcParams): void {
   if (options.midi?.noCalc) return;
 
-  //@ts-expect-error no dnd5e types
   const actorTraits = actor.system?.traits ?? {};
 
   for (const damage of damages) {
@@ -1260,7 +1253,6 @@ function applyCustomResistances({ actor, damages, options }: DamageCalcParams): 
     dv: configSettings.damageVulnerabilityMultiplier,
   };
 
-  //@ts-expect-error no dnd5e types
   const actorTraits = actor.system?.traits ?? {};
 
   for (const trait of ["da", "dv", "di", "dr"] as const) {
@@ -1365,7 +1357,6 @@ function calculateTotalDamage({ damages, options }: DamageCalcParams): number {
 
 /** Entries a damageModifiers change may touch: damage, not healing, temp HP, display-only or absorbed entries. */
 function countsAsDamage(actor: Actor.Implementation, options: DamageApplicationOptions) {
-  // @ts-expect-error no dnd5e-types
   const traits: AbsorptionTraits = actor.system?.traits ?? {};
   return (damage: DamageDescription) => !isDRType(damage.type) && !damage.active?.inlined && !GameSystemConfig.healingTypes[damage.type]
     && !["temphp", "maximum", "vitality"].includes(damage.type) && !isAbsorbed(traits, damage, options);
@@ -1450,9 +1441,7 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
   // Vitality overflow for damage midi didn't already overflow (actor.applyDamage() calls)
   const vitalityItem = getVitalityItem(actor);
   if (amount > 0 && vitalityItem && !options.midiVitalityHandled) {
-    // @ts-expect-error no dnd5e-types
     const currentHP = actor.system.attributes.hp.value ?? 0;
-    // @ts-expect-error no dnd5e-types
     const currentTempHP = actor.system.attributes.hp.temp ?? 0;
     const totalHP = currentTempHP + currentHP;
 

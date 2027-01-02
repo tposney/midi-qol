@@ -235,17 +235,13 @@ export function registerMidiTags(): void {
   const use = (label: string, compute: TagDefinition["compute"]): TagDefinition => ({ group: "use", label, kind: "derived", compute });
   const result = (label: string, compute: TagDefinition["compute"]): TagDefinition => ({ group: "result", label, kind: "derived", perTarget: true, compute });
 
-  // @ts-expect-error no dnd5e-types
   const hp = (actor: Actor.Implementation | undefined) => actor?.system.attributes?.hp;
   registerTag("target.type", ofTarget("Creature type", actor => {
-    // @ts-expect-error no dnd5e-types
     const type = actor?.system.details?.type?.value;
     return typeof type === "string" && type ? type : undefined;
   }));
-  // @ts-expect-error no dnd5e-types
   registerTag("target.size", ofTarget("Size", actor => actor?.system.traits?.size));
   registerTag("target.sizeRank", ofTarget("Size rank (tiny 0 to gargantuan 5)", actor => {
-    // @ts-expect-error no dnd5e-types
     const rank = SIZE_ORDER.indexOf(actor?.system.traits?.size ?? "");
     return rank < 0 ? undefined : rank;
   }));
@@ -266,11 +262,9 @@ export function registerMidiTags(): void {
   }));
   registerTag("target.armor", ofTarget("Armour worn", actor => {
     if (!actor) return undefined;
-    // @ts-expect-error no dnd5e-types
     const armor = actor.system.attributes?.ac?.equippedArmor;
     return armor?.system?.type?.value ?? "none";
   }));
-  // @ts-expect-error no dnd5e-types
   registerTag("target.shield", ofTarget("Shield", actor => actor ? !!actor.system.attributes?.ac?.equippedShield : undefined));
   registerTag("target.concentrating", ofTarget("Concentrating", actor => actor ? actor.statuses.has("concentrating") : undefined));
 
@@ -282,22 +276,17 @@ export function registerMidiTags(): void {
     const type = workflow.activity?.actionType;
     return typeof type === "string" && ATTACK_TYPES.has(type) ? type : undefined;
   }));
-  // @ts-expect-error no dnd5e-types
   registerTag("use.properties", use("Item properties", context => new Set(itemOf(context)?.system.properties ?? [])));
-  // @ts-expect-error no dnd5e-types
   registerTag("use.mastery", use("Weapon mastery", context => itemOf(context)?.system.mastery || undefined));
   registerTag("use.damageTypes", use("Damage types", ({ workflow }) => rolledDamageTypes(workflow)));
   registerTag("use.hasDamage", use("Has damage (the activity's own damage, rolled or not)", ({ workflow }) => !!workflow.activity?.hasDamage));
   registerTag("use.hasSave", use("Has a save (its own, or its other activity's)", ({ workflow }) => !!workflow.hasSave));
   registerTag("use.rollsDamage", use("Its damage will be rolled (an attack that hit, a save, or no attack)", ({ workflow }) => !!workflow.shouldRollDamage));
-  // @ts-expect-error no dnd5e-types
   registerTag("use.school", use("Spell school", context => itemOf(context)?.system.school || undefined));
   registerTag("use.spellLevel", use("Spell level as cast", context => itemType(context) === "spell" ? context.workflow.spellLevel : undefined));
-  // @ts-expect-error no dnd5e-types
   registerTag("use.cantrip", use("Cantrip", context => itemType(context) === "spell" && itemOf(context)?.system.level === 0));
   registerTag("use.magical", use("Magical", context => {
     const item = itemOf(context);
-    // @ts-expect-error no dnd5e-types
     return itemType(context) === "spell" || !!item?.system.properties?.has?.("mgc");
   }));
   // dnd5e 6 keeps the class as sourceItem ("class:wizard"; sourceClass migrated): its classIdentifier, which needs the
@@ -310,7 +299,6 @@ export function registerMidiTags(): void {
   // The Magic action (2024): a magic item's property used as an action, not its attack (Antimagic Shot, Antimagic Field)
   registerTag("use.magicAction", use("The Magic action: a magic item's power used as an action (not an attack, not a spell)", context => {
     const workflow = context.workflow;
-    // @ts-expect-error no dnd5e-types
     const magicItem = itemType(context) !== "spell" && !!itemOf(context)?.system.properties?.has?.("mgc");
     return magicItem && workflow.activity?.activation?.type === "action" && workflow.activity?.type !== "attack";
   }));
@@ -322,10 +310,9 @@ export function registerMidiTags(): void {
   registerTag("use.spellSlot", use("Spell slot level spent (0: none)", context => {
     const item = itemOf(context);
     if (itemType(context) !== "spell") return 0;
-    // @ts-expect-error no dnd5e-types
     const { level, method } = item.system;
-    const spendsSlot = context.workflow.activity?.consumption?.spellSlot !== false && ["spell", "pact"].includes(method);
-    return level > 0 && spendsSlot ? context.workflow.spellLevel : 0;
+    const spendsSlot = context.workflow.activity?.consumption?.spellSlot !== false && ["spell", "pact"].includes(method ?? "");
+    return (level ?? 0) > 0 && spendsSlot ? context.workflow.spellLevel : 0;
   }));
   registerTag("use.healedOthers", use("Creatures other than the source the use restored hit points to", ({ workflow }) => {
     const own = workflow.tokenUuid;
@@ -345,6 +332,7 @@ export function registerMidiTags(): void {
     return itemType(context) === "spell" && (!!materials.consumed || Number(materials.cost) > 0);
   }));
   registerTag("use.flanking", use("The attack is flanking (the flanking rule)", ({ workflow }) => attackFlanked(workflow)));
+  registerTag("use.identifier", use("The item's identifier", context => itemIdentifier(itemOf(context))));
   registerTag("use.ammunition", use("The ammunition's identifier", ({ workflow }) => {
     return itemIdentifier(workflow.ammunition);
   }));
@@ -355,7 +343,6 @@ export function registerMidiTags(): void {
   registerTag("target.flying", ofTarget("Flying (the fly status, or a hover/fly speed while not prone)", actor => {
     if (!actor) return undefined;
     if (actor.statuses.has("fly") || actor.statuses.has("flying")) return true;
-    // @ts-expect-error no dnd5e-types
     const movement = actor.system.attributes?.movement as { fly?: number, hover?: boolean } | undefined;
     return !!movement?.hover && !!movement.fly && !actor.statuses.has("prone");
   }));
@@ -378,7 +365,6 @@ export function registerMidiTags(): void {
     } });
   registerTag("relation.sizeDifference", { group: "relation", label: "Target's size rank minus the source's", kind: "snapshot", perTarget: true,
     compute: ({ workflow, target }) => {
-      // @ts-expect-error no dnd5e-types
       const of = (actor: Actor.Implementation | null | undefined) => SIZE_ORDER.indexOf(actor?.system.traits?.size ?? "");
       const a = of(workflow.actor), t = of(target?.actor);
       return a < 0 || t < 0 ? undefined : t - a;

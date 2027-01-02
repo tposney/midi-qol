@@ -135,7 +135,6 @@ export function conditionModeSources(actor: Actor.Implementation, field: string)
   if (rollType === "attack" && !ruleOn("conditionRules")) return [];
   // @ts-expect-error no dnd5e-types
   const conditions: Record<string, number> = actor.system.conditions ?? {};
-  // @ts-expect-error no dnd5e-types
   const immunities: Set<string> = actor.system.traits?.ci?.value ?? new Set();
   const sources: { mode: 1 | -1, name: string }[] = [];
   for (const entry of MODE_CONDITION_EFFECTS[rollType as "attack" | "check" | "save"]) {

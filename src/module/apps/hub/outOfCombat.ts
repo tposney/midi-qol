@@ -34,7 +34,6 @@ const signed = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n)}`;
  * from) and its advantage or disadvantage with their sources, as the roll would get them now
  */
 export async function skillTooltip(actor: Actor.Implementation, skill: string): Promise<string> {
-  // @ts-expect-error no dnd5e-types
   const data = actor.system.skills?.[skill] as { ability?: string, mod?: number, total?: number, prof?: { multiplier?: number, flat?: number } } | undefined;
   if (!data) return "";
   const lines = [`<strong>${escape(skillLabel(skill))} ${signed(data.total ?? 0)}</strong>`];

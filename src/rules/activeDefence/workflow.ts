@@ -186,12 +186,10 @@ export class ActiveDefenceWorkflow extends Workflow {
       let isHit = this.isCritical || rollTotal < (this.activeDefenceDC ?? 0);
       // The hit or missed event and its reactions ("reaction" is reactionhit): an AC they add goes on the defence roll
       if (this.activity.attack && this.attackRoll && !this.item.flags?.[MODULE_ID]?.noProvokeReaction && !this.workflowOptions.noProvokeReaction) {
-        //@ts-expect-error no dnd5e-types
         const savedAC = target.actor.system.attributes.ac.value;
         const reaction = await targetEvent(this, tokenFor(target), isHit ? "hit" : "missed",
           { roll: this.attackRoll, defence: results[i], ...(isHit ? { critical: this.isCritical } : {}) },
           () => this.askReactionsStep(target, this.tokenUuid, this.attackRoll, isHit ? "reaction" : "reactionmissed", reactionOptionsOf(this))) ?? {};
-        //@ts-expect-error no dnd5e-types
         const acChange = target.actor.system.attributes.ac.value - savedAC;
         rollTotal += (reaction.ac ?? 0) + acChange;
         results[i] = await new BasicRoll(`${rollTotal}`, {}, { type: "activeDefence" }).evaluate();

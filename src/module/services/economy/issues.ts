@@ -128,14 +128,12 @@ function leveledSpellIssue({ actor, workflow }: IssueQuery): UseIssue | undefine
 
 /** A spell's components the caster can't provide (`flags.midi-qol.fail.spell.*`), and spells it can't cast at all */
 async function componentIssues({ activity, actor }: IssueQuery): Promise<UseIssue[]> {
-  // @ts-expect-error no dnd5e-types
   if (!activity.isSpell && activity.item?.system.type?.value !== "scroll") return [];
   const flags = actor.flags[MODULE_ID]?.fail?.spell;
   if (!flags) return [];
   const conditionData = createConditionData({ actor, activity });
   // Each effect's condition on its own: several effects setting one component combine to nothing useful on the actor
   const fails = async (key: string) => flags[key] !== undefined && !!await evalAllConditionsAsync(actor, midiFlag(`fail.spell.${key}`), conditionData);
-  // @ts-expect-error no dnd5e-types
   const properties: Set<string> = activity.item?.system.properties ?? new Set();
   const raised: UseIssue[] = [];
   const issue = (id: string, label: string): UseIssue => ({ id, label, source: "midi-qol.components", policy: "enforce" });
@@ -158,9 +156,7 @@ function incapacitatedIssue({ actor, workflow }: IssueQuery): UseIssue | undefin
 /** Check two-handed: a two-handed weapon's attack is refused with a shield equipped */
 function handsIssue({ activity, actor }: IssueQuery): UseIssue | undefined {
   if (!configSettings.checkTwoHanded || activity.type !== "attack") return undefined;
-  // @ts-expect-error no dnd5e-types
   if (!activity.item?.system.properties?.has("two")) return undefined;
-  // @ts-expect-error no dnd5e-types
   if (!(actor.system.attributes?.ac?.shield > 0)) return undefined;
   return { id: "twoHandedShield", label: i18n("midi-qol.TwoHandedShieldWarning"), source: "midi-qol.hands", policy: "enforce", actedOn: "roll" };
 }

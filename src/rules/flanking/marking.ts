@@ -118,7 +118,6 @@ export async function updateFlankingHighlight(): Promise<void> {
 
   const gridDist = canvas.dimensions.distance ?? 5;
   let tokenRange = 1;
-  // @ts-expect-error no dnd5e-types
   if (token.actor?.items.contents.some(item => item.system?.properties?.has("rch") && item.system.equipped)) {
     tokenRange = 2;
   }

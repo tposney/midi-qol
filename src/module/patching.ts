@@ -494,7 +494,6 @@ function woundedOnUpdate(actor: Actor.Implementation, changed: object, options: 
 export async function processWoundedStatus(actor: Actor.Implementation) {
   // An object's stand-in is no creature: nothing bleeds or dies (and it is deleted as its object breaks)
   if (isObjectStandIn(actor)) return;
-  // @ts-expect-error no dnd5e-types
   const attributes = actor.system.attributes;
   if (!attributes?.hp) return;
 
@@ -685,7 +684,6 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
       else if (category.startsWith("check")) title = i18nFormat("DND5E.AbilityPromptTitle", { ability: GameSystemConfig.abilities[detail].label ?? "" });
       else if (category.startsWith("save")) title = i18nFormat("DND5E.SavePromptTitle", { ability: GameSystemConfig.abilities[detail].label ?? "" });
       else if (category.startsWith("skill")) title = i18nFormat("DND5E.SkillPromptTitle", {
-        //@ts-expect-error no dnd5e types
         ability: GameSystemConfig.abilities[actor.system.skills[detail]?.ability]?.label ?? "",
         skill: GameSystemConfig.skills[detail].label ?? ""
       });
@@ -694,7 +692,6 @@ export async function bonusCheck(actor: Actor.Implementation, result: Roll, cate
       else if (category.startsWith("check")) title = i18nFormat("DND5E.AbilityPromptTitle", { ability: GameSystemConfig.abilities[detail] ?? "" });
       else if (category.startsWith("save")) title = i18nFormat("DND5E.SavePromptTitle", { ability: GameSystemConfig.abilities[detail] ?? "" });
       else if (category.startsWith("skill")) title = i18nFormat("DND5E.SkillPromptTitle", {
-        //@ts-expect-error no dnd5e types
         ability: GameSystemConfig.abilities[actor.system.skills[detail]?.ability] ?? "",
         skill: GameSystemConfig.skills[detail] ?? ""
       });
@@ -1667,7 +1664,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
   }
 
   const saveItem = rollType === "save" ? options.workflow?.saveItem : undefined;
-  // @ts-expect-error .system.school
   const saveSchool: string | undefined = saveItem?.system?.school;
   const concentration = rollKind === "concentration";
   const scopes = ["all", "ability.all", `${rollType}.all`, `${rollType}.${abilityId}`, concentration && "concentration", saveSchool && `save.school.${saveSchool}`];
@@ -1679,7 +1675,6 @@ export async function computeAbilityAdvantage(actor: Actor.Implementation, rollT
       category: rollType as "save" | "check",
       // roll.against: what a save is against, for rule conditions (dnd5e's own roll data has nothing for it)
       rollData: { ...actor.getRollData(), roll: { ability: abilityId, type: rollKind, ...(saveItem ? { against: { type: saveItem.type, school: saveSchool } } : {}),
-        // @ts-expect-error no dnd5e-types
         proficient: actor.system.abilities?.[abilityId]?.[rollType]?.prof?.multiplier >= 1 } }
     }
   };
@@ -1724,7 +1719,6 @@ function rollActivity(midiOptions: MidiOptions): Activity | undefined {
 /** The ability a skill or tool check is rolled with: the one asked for, else its default. */
 function skillToolAbility(actor: Actor.Implementation, type: "skill" | "tool", id: string, ability?: string): string {
   if (ability) return ability;
-  // @ts-expect-error no dnd5e-types
   if (type === "skill") return actor.system?.skills?.[id]?.ability ?? GameSystemConfig.skills[id]?.ability ?? "";
   // @ts-expect-error no dnd5e-types
   return actor.system?.tools?.[id]?.ability || GameSystemConfig.tools[id]?.ability || "";
@@ -1737,7 +1731,6 @@ const rollTypeHandlers: Record<string, RollTypeHandler> = {
       return result.tracker;
     },
     getModifierFlags: (_actor, id, options) => {
-      // @ts-expect-error .system.school
       const saveSchool: string | undefined = options?.workflow?.saveItem?.system?.school;
       return failSuccessFlags(["all", "ability.all", saveSchool && `save.school.${saveSchool}`], [`abilities.${id}.save.roll`, "rolls.ability.save"]);
     }
@@ -2062,7 +2055,6 @@ function getTokenBorderPoint(token: Token.Implementation, targetX: number, targe
 export function _prepareDerivedData(this: Actor.Implementation, wrapped, ...args) {
   wrapped(...args);
   try {
-    // @ts-expect-error no dnd5e-types
     if (!this.system.abilities?.dex) return;
     prepareChallengeArmor(this);
   } catch (err) {
@@ -2342,10 +2334,8 @@ export async function doItemUse(this: Item.Implementation, wrapped, config: Acti
 
 export function processTraits(actor: Actor.Implementation) {
   try {
-    // @ts-expect-error no dnd5e-types
     if (!actor.system.traits) return;
     for (let traitId of ["di", "dr", "dv", "sdi", "sdr", "sdv"]) {
-      // @ts-expect-error no dnd5e-types
       let trait = actor.system.traits[traitId];
       if (!trait) continue;
       if (!trait.value) trait.value = new Set();
@@ -2408,7 +2398,6 @@ function actorGetRollData(this: Actor.Implementation, wrapped, ...args) {
   data.cfg.actorSizes = GameSystemConfig.actorSizes;
   data.cfg.skills = GameSystemConfig.skills;
   if (data.traits) {
-    // @ts-expect-error no dnd5e types
     data.traits.sizeNumeric = GameSystemConfig.actorSizes[this.system.traits?.size]?.numerical ?? 2;
   }
   return data;

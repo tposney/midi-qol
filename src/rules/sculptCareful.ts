@@ -16,7 +16,6 @@ function carefulTargets(workflow: Workflow): TokenDocumentSet {
   const known = carefulProtected.get(workflow);
   if (known) return known;
   const chosen = workflow.preSelectedTargets.documents.filter(document => workflow.targets.has(document));
-  // @ts-expect-error no dnd5e-types
   const max = Math.max(1, Number(workflow.actor.system.abilities?.cha?.mod) || 0);
   const protectedSet = new TokenDocumentSet(chosen.slice(0, max));
   carefulProtected.set(workflow, protectedSet);
@@ -31,9 +30,7 @@ const sculptCareful: SaveOutcomeContributor = {
     if (!target || !workflow?.actor) return undefined;
     if (!(workflow.rangeTargeting || workflow.tempTargetConfirmation) || !workflow.preSelectedTargets.has(target)) return undefined;
     const conditionData = createConditionData({ workflow, target });
-    // @ts-expect-error no dnd5e-types
     const sculpted = workflow.activity.item?.system.school === "evo" && evalAllConditions(workflow.actor, `flags.${MODULE_ID}.sculptSpells`, conditionData);
-    // @ts-expect-error no dnd5e-types
     const careful = !sculpted && workflow.item?.type === "spell" && carefulTargets(workflow).has(target)
       && evalAllConditions(workflow.actor, `flags.${MODULE_ID}.carefulSpells`, conditionData);
     return sculpted || careful ? { success: true, saver: "super" } : undefined;

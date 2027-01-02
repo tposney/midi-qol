@@ -948,7 +948,6 @@ export async function rollAbility(data: {
     for (const toolId of toolsToTry) {
       if (!toolId) continue;
       toolItem = actor.items.get(itemId ?? "") as Item.Implementation | undefined;
-      // @ts-expect-error no dnd5e-types
       if (!toolItem || toolItem.type !== "tool") toolItem = actor.items.find(i => i.type === "tool" && i.system.type.baseItem === toolId) as Item.Implementation | undefined;
       if (toolItem) { foundToolId = toolId; break; }
     }
@@ -1095,9 +1094,7 @@ function withDamageOrigin<T>(options: T, undo = false): T {
  * exceeds the maximum is death (not with a vitality item, which takes the overflow).
  */
 function deathFailuresFromDamage(actor: Actor.Implementation, damage: { amount: number, deltaTemp: number, deltaHP: number, critical: boolean, vitality: boolean }): { from: number, to: number } | undefined {
-  // @ts-expect-error no dnd5e-types
   const { hp, death } = actor.system.attributes;
-  // @ts-expect-error no dnd5e-types
   const isCharacter = actor.type === "character";
   if (!configSettings.enforceDeathSaves || !isCharacter || !death || !(damage.amount > 0) || actor.statuses.has("dead")
     || midiFlagOn(actor, "noDeathSaveFailureFromDamage")) return undefined;
@@ -1246,15 +1243,12 @@ function updateDamageCardDisplay(
 
   if (showUndoMode) {
     const actor = fromActorUuid(actorUuid);
-    // @ts-expect-error no dnd5e types
     fromHP = actor?.system.attributes.hp.value ?? newHP ?? 0;
-    // @ts-expect-error no dnd5e types
     fromTempHP = actor?.system.attributes.hp.temp ?? newTempHP ?? 0;
     toHP = oldHP ?? 0;
     toTempHP = oldTempHP ?? 0;
 
     if (oldTempMax !== undefined) {
-      // @ts-expect-error no dnd5e types
       fromTempMax = actor?.system.attributes.hp.tempmax ?? newTempMax ?? 0;
       toTempMax = oldTempMax;
     }
@@ -1495,9 +1489,7 @@ async function prepareDamageListItems(
     }
     if (!showNPC && !actor.hasPlayerOwner) continue;
 
-    // @ts-expect-error no dnd5e-types
     if (!fromStoredData && actor.isOwner && (data.autoApplyDamage !== "yesCardNPC" || actor.type !== "character")) {
-      // @ts-expect-error no dnd5e-types
       const hp = actor.system.attributes.hp;
       const { change: amount, vitality: vitalityDamage, tempMax, deltaTemp, deltaHP, newTempHP, temp: tempGranted } = hpChangeFromDetail(damageItem.calculatedDamages, hp);
       const { amount: rawAmount, healing: rawHealing, vitality: rawVitality } = calculateDamageAmounts(damageItem.damages);
@@ -1621,7 +1613,6 @@ async function prepareDamageListItems(
     });
 
     let img = tokenDocument?.texture.src || actor.img as string;
-    // @ts-expect-error no dnd5e-types
     if (configSettings.usePlayerPortrait && actor.type === "character")
       img = actor.img as string;
     // An animated token: carry the video source, not createThumbnail's base64 data URI; the thumbnail is made on
@@ -1673,7 +1664,6 @@ async function prepareDamageListItems(
       tempMaxChanged: (damageItem.newTempMax ?? 0) !== (damageItem.oldTempMax ?? 0),
       noChange: newHP === oldHP && (damageItem.newTempHP ?? 0) === (damageItem.oldTempHP ?? 0) && (damageItem.newVitality ?? 0) === (damageItem.oldVitality ?? 0) && (damageItem.newTempMax ?? 0) === (damageItem.oldTempMax ?? 0),
       buttonId: actorUuid,
-      // @ts-expect-error no dnd5e-types
       iconPrefix: (data.autoApplyDamage === "yesCardNPC" && actor.type === "character") ? "*" : "",
       isHealing,
       absRawTotalDamage: Math.abs(damageItem.rawTotalDamage ?? 0),
@@ -1863,9 +1853,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       } else {
         const applyOptions: DamageApplicationOptions = withMultiplier(mults[multiplierString ?? "x1"] ?? 1);
 
-        // @ts-expect-error no dnd5e types
         const preApplyHP = actor?.system.attributes.hp.value ?? 0;
-        // @ts-expect-error no dnd5e types
         const preApplyTempHP = actor?.system.attributes.hp.temp ?? 0;
 
         // Vitality and maximum damage are applied separately from HP
@@ -1981,11 +1969,8 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       const mults: Record<string, number> = { "-1": -1, "x1": 1, "x0.25": 0.25, "x0.5": 0.5, "x2": 2 };
       const displayUuid = actorUuid.replaceAll(".", "");
 
-      // @ts-expect-error no dnd5e types
       const currentHP = actor.system.attributes.hp.value ?? 0;
-      // @ts-expect-error no dnd5e types
       const currentTempHP = actor.system.attributes.hp.temp ?? 0;
-      // @ts-expect-error no dnd5e types
       const maxHP = actor.system.attributes.hp.max ?? 0;
 
       // "=" is what was applied (an older card kept only the raw damage); another multiplier recalculates as Apply will
@@ -2041,7 +2026,6 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       const noChangeSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-nochange"));
       const tempMaxSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-tempmax"));
 
-      // @ts-expect-error no dnd5e types
       const currentTempMax = actor.system.attributes.hp.tempmax ?? 0;
       const newTempMax = currentTempMax - multipliedTempMaxDamage;
       const tempMaxChanged = multipliedTempMaxDamage !== 0;

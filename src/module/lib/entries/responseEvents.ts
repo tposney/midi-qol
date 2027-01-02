@@ -73,7 +73,6 @@ export async function targetEvent(workflow: Workflow, target: TokenDocument.Impl
   const askedAC = takeACChange(workflow, target);
   const change = automaticAC + askedAC;
   if (change && answer?.ac === undefined) {
-    // @ts-expect-error no dnd5e-types
     const ac = Number(target.actor?.system.attributes.ac?.value ?? 10);
     answer = { ...answer, name: answer?.name ?? target.name ?? "", ac: ac + change };
   }
@@ -134,7 +133,6 @@ async function entryResponseOffers(query: ResponseQuery): Promise<ResponseCandid
           const result = await takeEntry(eventId, found, context, conditionData);
           const change = takeACChange(workflow, query.target);
           if (!change) return result.actions.length ? { name: entryLabel(found) } : undefined;
-          // @ts-expect-error no dnd5e-types
           const ac = Number(query.actor.system.attributes.ac?.value ?? 10);
           return { name: entryLabel(found), ac: ac + change };
         }

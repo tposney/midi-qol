@@ -66,7 +66,6 @@ async function useConfigureChange(run: ActionRun, spec: Record<string, unknown>)
   // After dnd5e's usage dialog (an entry chosen at casting) the level is the one cast: raised first, as that rebuilds
   // the copy's activities and the other changes are made on the rebuilt one
   if (run.context.event?.afterDialog && item && usage && spec.spellLevel !== undefined) {
-    // @ts-expect-error no dnd5e-types
     const base = Number(item.system.level) || 0;
     const cast = base + (Number(usage.scaling) || 0);
     const level = typeof spec.spellLevel === "number" ? spec.spellLevel : await changed(String(spec.spellLevel).replace(/^\+/, "@value + "), cast, run.conditionData);
@@ -114,14 +113,12 @@ async function useConfigureChange(run: ActionRun, spec: Record<string, unknown>)
     // "none": the spell has no components
     const listed = [spec.components].flat().map(String);
     const remove = listed.includes("none") ? COMPONENTS : listed.filter(c => COMPONENTS.includes(c));
-    // @ts-expect-error no dnd5e-types
     const properties: Set<string> = item.system.properties;
     const kept = [...properties].filter(p => !remove.includes(p));
     changeItemField(item, "system.properties", kept, new Set(kept));
   }
   if (item && typeof spec.school === "string") changeItemField(item, "system.school", spec.school, spec.school);
   if (item && usage && spec.spellLevel !== undefined && !run.context.event?.afterDialog) {
-    // @ts-expect-error no dnd5e-types
     const base = Number(item.system.level) || 0;
     const level = typeof spec.spellLevel === "number" ? spec.spellLevel : await changed(String(spec.spellLevel).replace(/^\+/, "@value + "), base, rollData);
     if (level > 0) {

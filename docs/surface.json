@@ -850,6 +850,7 @@
     "use.hasDamage",
     "use.hasSave",
     "use.healedOthers",
+    "use.identifier",
     "use.kind",
     "use.magicAction",
     "use.magical",

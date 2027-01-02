@@ -826,7 +826,6 @@ export function defineChatMessageMidiClass(baseClass: ChatMessage.Implementation
       set("data-item-uuid", system?.item?.uuid);
       set("data-token-id", this.speaker?.token);
       set("data-token-uuid", tokenUuid);
-      // @ts-expect-error no dnd5e types for item.system.level
       const level = item?.system?.level;
       // "power" is a sub-type some modules add: compared as a string, as fvtt-types' union lacks it
       if (level !== undefined) set(String(item?.type) === "power" ? "data-power-level" : "data-spell-level", level);

@@ -234,7 +234,6 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
         if (formAbility) processConfig.ability = formAbility;
 
         if (formAbility && formAbility !== builtFor) {
-          //@ts-expect-error no dnd5e-types
           const abilityData = actor.system.abilities?.[formAbility];
           if (!abilityData) return;
 
@@ -249,7 +248,6 @@ export class MidiRollChoiceDialog extends D20RollConfigurationDialog {
 
           // A Dexterity save a use waits for has the use's cover (lib/saveCover.ts), else the cover status
           const useCover = formAbility === "dex" && rollType === "save" ? pendingSaveCover(actor) : undefined;
-          //@ts-expect-error no dnd5e-types
           const statusCover: number | null = actor.system.attributes?.ac?.cover ?? null;
           //@ts-expect-error no dnd5e-types
           const { parts, data } = CONFIG.Dice.D20Roll.constructParts({

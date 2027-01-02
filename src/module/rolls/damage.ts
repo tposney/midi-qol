@@ -375,7 +375,6 @@ function configureDamageRoll(rollConfig: RollProcessConfig): void {
     for (const roll of rollConfig.rolls ?? []) {
       roll.options ??= {};
       // The ammunition's properties: dnd5e copies only the physical ones
-      // @ts-expect-error no dnd5e-types
       if (rollConfig.ammunition) roll.options.properties = Array.from(new Set<string>(roll.options.properties).union(rollConfig.ammunition.system.properties));
       roll.options["midi-qol"] ??= {};
       // The item's base damage part (dnd5e marks it on the roll's config): an added activity may take its place

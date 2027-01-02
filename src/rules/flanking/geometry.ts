@@ -107,7 +107,6 @@ export function findPotentialFlankers(target: Token.Implementation) {
       if (t.document.disposition === target.document.disposition) return false;
       if (requiresVisibility && !canSense(target, t)) return false;
       if (allNearby.some(a => a === t)) return false;
-      //@ts-expect-error no dnd5e-types
       if (!t.actor.items.contents.some(item => item.system?.properties?.has("rch") && item.system.equipped)) return false;
       const dist = getFlankingDistance(t, target);
       return dist >= 0 && dist <= 2 * gridDist;
@@ -118,7 +117,6 @@ export function findPotentialFlankers(target: Token.Implementation) {
     allies = findNearby(-1, target, gridDist, nearbyOptions).filter(canFlank);
     reachAllies = findNearby(-1, target, 2 * gridDist, nearbyOptions).filter(
       ally => canFlank(ally) && !(allies.some(tk => tk === ally)) &&
-        //@ts-expect-error no dnd5e-types
         ally.actor?.items.contents.some(item => item.system?.properties?.has("rch") && item.system.equipped)
     );
     allies = allies.concat(reachAllies);
@@ -251,7 +249,6 @@ export async function midiFlankingStatus(token: Token.Implementation, target: To
   if (!target) return false;
   if (!heightIntersects(target.document, token.document)) return false;
   let range = 1;
-  // @ts-expect-error no dnd5e-types
   if (token.actor?.items.contents.some(item => item.system?.properties?.has("rch") && item.system.equipped)) {
     range = 2;
   }

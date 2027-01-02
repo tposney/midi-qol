@@ -160,7 +160,6 @@ export function requiresTargetConfirmation(activity: Activity, options: MidiOpti
   if (targetConfirmation.enabled && targetConfirmation.noneTargeted && ((activity.target?.affects.type ?? "") !== "" || activity.attack) && targetCount === 0)
     return true;
   let numTargets = targetCount;
-  // @ts-expect-error no dnd5e-types
   if (numTargets === 0 && activity.item.type === "weapon" && shouldEnforceSingleTarget(activity))
     numTargets = 1;
   const token = tokenOf(tokenFor(activity.actor));

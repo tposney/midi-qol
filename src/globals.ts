@@ -221,6 +221,23 @@ declare module "fvtt-types/configuration" {
       "simplecover5eReady": () => void;
     }
   }
+  /**
+   * dnd5e's actor and item data, as far as midi reads it (Dnd5eActorSystem, Dnd5eItemSystem below). Every actor and
+   * item is taken to be dnd5e's: "base" and other modules' sub-types are left out, which is what reading
+   * `actor.system.attributes` without a check has always assumed.
+   */
+  interface DataConfig {
+    Actor: Record<Dnd5eActorType, Dnd5eActorSystem>;
+    Item: Record<Dnd5eItemType, Dnd5eItemSystem>;
+  }
+  interface SourceConfig {
+    Actor: Record<Dnd5eActorType, Dnd5eActorSystem>;
+    Item: Record<Dnd5eItemType, Dnd5eItemSystem>;
+  }
+  interface SystemConfig {
+    Actor: { moduleSubtype: "ignore"; base: "ignore" };
+    Item: { moduleSubtype: "ignore"; base: "ignore" };
+  }
   interface ModuleConfig {
     /** AutoCover 5.0.1+ (the parts midi uses) */
     levelsautocover: {
@@ -1164,6 +1181,77 @@ declare global {
       weaponTypes: Record<string, string>;
     }
   }
+}
+
+export type Dnd5eActorType = "character" | "encounter" | "faction" | "group" | "npc" | "vehicle";
+export type Dnd5eItemType = "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell"
+  | "feat" | "container" | "backpack" | "facility";
+
+/** A dnd5e damage or condition trait (di, dr, dv, ci...): its types, with what bypasses it */
+export interface Dnd5eTrait { value: Set<string>; custom?: string; bypasses?: Set<string>; /** midi's per-type overrides */ midi?: Record<string, unknown>; [type: string]: unknown }
+/** A roll's part of an ability or skill (check, save, attack) */
+/** dnd5e's Proficiency */
+export interface Dnd5eProficiency { multiplier: number; flat: number; term: string; hasProficiency: boolean }
+export interface Dnd5eRollPart { roll: { min: number | null; max: number | null; mode: number; bonus?: string }; value: number; bonus: number }
+export interface Dnd5eAbility {
+  value: number; mod: number; max: number; proficient: number; dc: number;
+  bonuses: { check?: string; save?: string };
+  attack: Dnd5eRollPart; check: Dnd5eRollPart & { prof: Dnd5eProficiency }; save: Dnd5eRollPart & { prof: Dnd5eProficiency };
+}
+export interface Dnd5eSkill {
+  ability: string; value: number; total: number; mod: number; bonus: number; passive: number; proficient: number; effectValue: number;
+  roll: Dnd5eRollPart["roll"]; bonuses: { check?: string; passive?: string }; prof: Dnd5eProficiency;
+}
+/**
+ * dnd5e's actor data as midi reads it (dnd5e 6.1, checked against a character and an NPC). A field only some actor
+ * types have is optional; what is not listed here is still read under a `@ts-expect-error no dnd5e-types`: add it here instead.
+ */
+export interface Dnd5eActorSystem {
+  attributes: {
+    hp: { value: number; temp: number; max: number; tempmax: number; effectiveMax: number; damage: number; pct: number; bloodied: number; dt?: number | null; formula?: string; bonuses?: { level?: string; overall?: string } };
+    ac: {
+      value: number; armor: number; base: number; bonus: number; calc: string; cover: number; flat: number | null; formula: string; min: number; shield: number; dex: number;
+      override?: number | null; equippedArmor: Item.Implementation | null; equippedShield: Item.Implementation | null; label: string;
+      /** Challenge mode armor (midi's rule): the armor reduction and evasion class */
+      AR?: number; EC?: number;
+    };
+    death: { success: number; failure: number; roll: Dnd5eRollPart["roll"]; bonuses: { save?: string } };
+    movement: { walk: number; burrow: number; climb: number; fly: number; swim: number; jump?: number; speed: number; max: number; units: string; hover: boolean; slowed: boolean; };
+    senses: { darkvision: number; blindsight: number; tremorsense: number; truesight: number; units: string; special: string; ranges?: Record<string, number> };
+    prof: number;
+    exhaustion: number;
+  };
+  traits: { size: string; sizeNumeric?: number; ci: Dnd5eTrait; di: Dnd5eTrait; dr: Dnd5eTrait; dv: Dnd5eTrait; da?: Dnd5eTrait; dm: { amount: Record<string, string>; bypasses: Set<string>; midi?: Record<string, unknown> } };
+  abilities: Record<string, Dnd5eAbility>;
+  skills: Record<string, Dnd5eSkill>;
+  details: { level?: number; cr?: number | null; alignment: string; type?: { value: string; subtype: string; swarm?: string; custom: string }; race?: Item.Implementation | string | null };
+  spells: Record<string, { value: number; max: number; level: number; type?: string; override?: number | null; label?: string }>;
+  bonuses: Record<string, Record<string, string>>;
+}
+
+/**
+ * dnd5e's item data as midi reads it (dnd5e 6.1). One shape for every item type, so a field only some types have is
+ * optional. `activities` is not listed: only the types that can be used have them, and each read of them is still
+ * under a `@ts-expect-error no dnd5e-types`.
+ */
+export interface Dnd5eItemSystem {
+  /** The data model's schema */
+  schema: object;
+  identifier: string;
+  properties: Set<string>;
+  type: { value?: string; subtype?: string; baseItem?: string; label?: string | null };
+  uses?: { spent: number; max: number | string; value: number; recovery: { period: string; type: string; formula?: string }[]; label?: string };
+  /** A spell's level and school */
+  level?: number;
+  school?: string;
+  equipped?: boolean;
+  attuned?: boolean;
+  attunement?: string;
+  quantity?: number;
+  mastery?: string;
+  /** A spell's casting method (spell, pact, innate, atwill...) */
+  method?: string;
+  armor?: { value: number; dex?: number | null; magicalBonus?: number | null };
 }
 
 export type SelectOptionValue = string | { label: string; hint: string; disabled?: boolean };

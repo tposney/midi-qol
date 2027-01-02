@@ -34,7 +34,6 @@ const longRange: RollModifierContributor = {
 const heavyWeapon: RollModifierContributor = {
   async for(query) {
     const context = attackContext(query);
-    // @ts-expect-error no dnd5e-types
     if (!context || !context.workflow.item.system.properties?.has("hvy")) return [];
     const { workflow, actor, targetDocument } = context;
     if (actor.flags?.[MODULE_ID]?.fail?.disadvantage?.heavy) {
@@ -43,13 +42,11 @@ const heavyWeapon: RollModifierContributor = {
     }
     const rules = safeGetGameSetting("dnd5e", "rulesVersion");
     if (rules === "modern") {
-      // @ts-expect-error no dnd5e-types
       const { str, dex } = actor.system.abilities ?? {};
       const actionType = workflow.activity.actionType;
       if ((actionType === "mwak" && str?.value < 13) || (actionType === "rwak" && dex?.value < 13))
         return [{ effect: "disadvantage", key: "heavy weapon", label: "Heavy weapon" }];
     } else if (rules === "legacy") {
-      // @ts-expect-error no dnd5e-types
       if (["tiny", "sm"].includes(actor.system.traits?.size)) return [{ effect: "disadvantage", key: "small", label: "Small creature" }];
     }
     return [];

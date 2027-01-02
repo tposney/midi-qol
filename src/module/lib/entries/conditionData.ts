@@ -46,7 +46,6 @@ function takenBy(workflow: Workflow, targetUuid: string, actorUuid: string | und
 }
 
 function spellDCOf(item: Item.Implementation | undefined, actor: Actor.Implementation | undefined): number | undefined {
-  // @ts-expect-error item.type includes dnd5e subtypes
   if (item?.type !== "spell") return undefined;
   // @ts-expect-error no dnd5e-types
   const dc: unknown = actor?.system.attributes?.spell?.dc;

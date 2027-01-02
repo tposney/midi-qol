@@ -190,7 +190,6 @@ export async function prepareUse(used: MidiActivity, usage: ActivityUseConfigura
   // the player's targets)
   if (snapshotFromUser && !memberCount(usage.midiOptions.targetsToUse)) retakeUserTargets(usage.workflow!, usage);
   const isSelfTarget = activityTargetsSelf(used)
-    // @ts-expect-error item.type includes "tool" at runtime
     || (used.item.type === "tool" && !used.target?.affects?.type);
   if (isSelfTarget) usage.workflow!.selfTargeted = true;
   if (!await setupTargets(activity, usage, dialog, message)) {
@@ -295,7 +294,6 @@ export async function finishUse(used: MidiActivity, state: UseState, useResults:
 
   usage.workflow.id = useResults.message.uuid;
   const usageData = state.usageData;
-  // @ts-expect-error no dnd5e-types
   if (activity.item?.type === "spell" || activity.item.flags?.dnd5e?.spellLevel) {
     usage.workflow.castData = {
       // @ts-expect-error no dnd5e-types
@@ -332,7 +330,6 @@ export function shouldAutoConsume(activity: MidiActivity, workflow?: Workflow): 
   }
 
   const autoConsumeSetting = autoConsumeResource(workflow);
-  // @ts-expect-error no dnd5e-types
   const isSpell = activity.item?.type === "spell";
 
   if (autoConsumeSetting === "none") {

@@ -97,7 +97,6 @@ export function hiddenDC(actor: Actor.Implementation | null | undefined): number
 }
 
 export function passivePerception(actor: Actor.Implementation | null | undefined): number {
-  // @ts-expect-error no dnd5e types
   return actor?.system.skills?.prc?.passive ?? 0;
 }
 
@@ -227,7 +226,6 @@ export function registerHidingHooks() {
   // A spell with a Verbal component ends the caster's hide
   Hooks.on("dnd5e.postUseActivity", activity => {
     const item = activity?.item as Item.Implementation | undefined;
-    // @ts-expect-error no dnd5e-types
     if (item?.type !== "spell" || !item.system.properties?.has("vocal")) return true;
     const actor = activity.actor as Actor.Implementation | null;
     if (hidingCondition(actor)?.isOwner) void endHide(actor);

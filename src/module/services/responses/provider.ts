@@ -124,7 +124,6 @@ export const midiItemReactions: ResponseContributor = {
             reactionCondition = reactionCondition ? `(${reactionCondition}) && (${forwarded.reactionCondition})` : forwarded.reactionCondition;
           // What dnd5e would refuse (6.1's antimagic, its visibility rules), an item not attuned, a spell not prepared or
           // without a slot, uses run out: not offered (a spell with Ignore spell reaction restriction: offered regardless)
-          // @ts-expect-error no dnd5e-types
           const isSpell = item.type === "spell";
           if (!await usableNow(activity, target.actor, { ignoreSpellLimits: !!configSettings.ignoreSpellReactionRestriction })) continue;
           if (isSpell && configSettings.ignoreSpellReactionRestriction) {

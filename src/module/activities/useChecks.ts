@@ -49,7 +49,6 @@ export async function setupCanSeeSense(activity: MidiActivity, usage: { workflow
         if (workflow.tokenCanSense.has(target) && workflow.tokenCanSee.has(target)) continue;
         const targetToken = tokenOf(tokenFor(target));
         if (!targetToken?.actor) continue;
-        // @ts-expect-error no dnd5e-types
         const hp = targetToken.actor.system.attributes?.hp;
         if (!hp || hp.value >= hp.max) continue; // not wounded
         const distance = getDistance(workflow.token, targetToken, { wallsBlock: false });

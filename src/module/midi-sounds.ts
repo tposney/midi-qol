@@ -63,15 +63,10 @@ export class MidiSounds {
     if (!item?.type) return "";
     let subtype = "";
     switch (item.type) {
-      // @ts-expect-error no dnd5e-types
       case "weapon": subtype = "weapon." + item.system.type.value; break;
-      // @ts-expect-error no dnd5e-types
       case "equipment": subtype = "equipment." + item.system.type.value; break;
-      // @ts-expect-error no dnd5e-types
       case "consumable": subtype = "consumable." + item.system.type.value; break;
-      // @ts-expect-error no dnd5e-types
       case "spell": subtype = "spell." + item.system.school; break;
-      // @ts-expect-error no dnd5e-types
       case "tool": subtype = "tool." + item.system.type.value; break;
       default: subtype = item.type + "any";
     }

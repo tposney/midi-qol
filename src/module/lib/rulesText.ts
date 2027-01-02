@@ -186,7 +186,6 @@ function identifierOf(stored: string | undefined, name: string): string {
 }
 
 async function findRulesText(item: Item.Implementation): Promise<{ doc: Item.Implementation; match: Match } | undefined> {
-  //@ts-expect-error no dnd5e types
   const identifier = identifierOf(item.system.identifier, item.name);
   //@ts-expect-error no dnd5e types
   const rules: string | undefined = item.system.source?.rules;

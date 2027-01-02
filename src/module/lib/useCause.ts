@@ -27,7 +27,6 @@ export function useCause(workflow: Workflow): UseCause {
 
 /** Whether the use is the casting of a spell */
 export function isCasting(workflow: Workflow): boolean {
-  // @ts-expect-error item.type includes dnd5e subtypes
   if (workflow.item?.type !== "spell") return false;
   if (!["direct", "reaction"].includes(useCause(workflow))) return false;
   return (workflow.activity as { consumption?: { spellSlot?: boolean } } | undefined)?.consumption?.spellSlot !== false;
@@ -39,7 +38,6 @@ export function isCasting(workflow: Workflow): boolean {
  * explosion) is part of a cast and is not this.
  */
 export function isSpellFollowUp(workflow: Workflow): boolean {
-  // @ts-expect-error item.type includes dnd5e subtypes
   if (workflow.item?.type !== "spell" || !["direct", "reaction"].includes(useCause(workflow))) return false;
   return (workflow.activity as { consumption?: { spellSlot?: boolean } } | undefined)?.consumption?.spellSlot === false;
 }
