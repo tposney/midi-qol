@@ -105,6 +105,8 @@ export declare class IncomingRequest {
     get settledHow(): SettledHow | undefined;
     /** A countdown for this request's dialog: display only, the requester decides when time is up. Pausing asks it. */
     countdown(): DialogCountdown | undefined;
+    /** The requester's deadline paused or resumed (a pick waiting for another's dialog): false when the requester refused */
+    hold(paused: boolean): Promise<boolean>;
     /** Asked inline by the client's own UI (the hub's inbox) when it takes choices: the picked values; undefined: not
      * shown there, so the handler shows its own dialog */
     present(choice: InlineChoice): Promise<string[] | undefined> | undefined;

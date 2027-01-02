@@ -23,6 +23,8 @@ export interface OfferRollBonusesOptions {
     responses?: PromptResponses;
     /** Chosen already (the reaction prompt's AC bonuses): applied with no prompt; [] the automatic ones only */
     preChosen?: string[];
+    /** Filled with the ids of the bonuses applied */
+    taken?: string[];
     timeout?: number;
     rollMode?: string;
 }

@@ -1,6 +1,7 @@
 import { Workflow } from "../../Workflow.js";
 import type { Activity } from "../../../globals.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
+import type { EntryAction } from "./types.js";
 import { type ActionRun, type EventContext } from "./engine.js";
 /** A event raised by a use (its contributions go to the use) */
 export declare function isUseEvent(eventId: string): boolean;
@@ -50,10 +51,12 @@ export declare const choiceOf: (word: unknown) => string | undefined;
  * The creatures a word names, wherever an action names one (`to`, `by`), as conditions name them: "self" the rule's
  * holder; "source" who does what the event is about (the use's user, the mover, the taker of an action rule...);
  * "target" who it is done to or happens to (nobody, with a warning, at an event with none); "targets", "hitTargets",
- * "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect; "inside" the
+ * "missedTargets", "failedSaves", "saveTargets" the use's; "origin" whoever applied the rule's effect; "roller" the creature making the roll (a roll's events); "inside" the
  * creatures inside the holder (a near rule's creature is the event's source or target); "choices.<id>" those a choice of targets picked.
  */
 export declare function actorsFor(spec: unknown, run: ActionRun, fallback: "self" | "target"): Actor.Implementation[];
+/** Their tokens, each the one nearest `near` (a creature with several) */
+export declare function tokensFor(spec: unknown, run: ActionRun, fallback: "self" | "target", near: TokenDocument.Implementation | null | undefined): TokenDocument.Implementation[];
 export declare function withActivityModifiers<T>(run: ActionRun, activityUuid: string, actorUuids: string[], use: () => Promise<T>): Promise<T>;
 /** Damage or healing dealt at once outside a use (a feature's turn start, a death): to `to`, else the bearer */
 export declare function dealNow(run: ActionRun, healing: boolean): Promise<void>;
@@ -79,6 +82,8 @@ export interface RollEventQuery {
     target?: TokenDocument.Implementation;
     /** The effect a save or check is against (a uuid) */
     against?: string;
+    /** Before the roll: its mode as it stands */
+    mode?: string;
 }
 /**
  * A roll's event contexts: `collect` to find its rules by (a near rule measures from the roller), `condition` to
@@ -89,4 +94,8 @@ export declare function rollEventContexts(query: RollEventQuery): {
     collect: EventContext;
     condition: EventContext;
 };
+export declare const rollRuleRunning: (key: string) => boolean;
+export declare function runRollRule(key: string, run: () => Promise<void>): Promise<void>;
+/** A modifier among the actions, or in a branch of one */
+export declare const hasModifier: (list: readonly EntryAction[]) => boolean;
 export declare function registerUseEvents(): void;

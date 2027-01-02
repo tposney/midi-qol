@@ -4,7 +4,7 @@
 
 *No comment in the source.*
 
-Defined in `midi-qol.ts:518`
+Defined in `midi-qol.ts:510`
 
 ## Index
 
@@ -41,7 +41,7 @@ On the asked client: the hub's inline choice when offered, else the dialog with 
 
 **Returns** `Promise<unknown>`
 
-Defined in `module/lib/askOwner.ts:86`
+Defined in `module/lib/askOwner.ts:88`
 
 ### ask
 
@@ -79,7 +79,7 @@ The answer of the actor's owner (or `ask.user`): the reader's value (or an inlin
 
 **Returns** `Promise<T | null>`
 
-Defined in `module/lib/askOwner.ts:65`
+Defined in `module/lib/askOwner.ts:67`
 
 ### for
 
@@ -121,7 +121,7 @@ What this client is being asked now, oldest first (the hub's inbox)
 
 **Returns** `IncomingRequest[]`
 
-Defined in `module/lib/requests.ts:323`
+Defined in `module/lib/requests.ts:332`
 
 ### pause
 
@@ -140,7 +140,7 @@ Pause or resume a request this client holds (the requester's own pause), telling
 
 **Returns** `boolean`
 
-Defined in `module/lib/requests.ts:349`
+Defined in `module/lib/requests.ts:358`
 
 ### registerForm
 

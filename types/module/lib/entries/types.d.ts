@@ -71,7 +71,11 @@ export interface Entry {
     if?: string;
     /** "casting": chosen as the use starts (dnd5e's usage dialog, lib/entries/castingOffers.ts), run at its own event */
     offer?: "always" | "ask" | "reaction" | "toggle" | "casting";
+    /** A roll event's rule with no bonus of its own, asked or a reaction: offered only after a failed (or successful) roll */
+    when?: "failure" | "success";
     activity?: string;
+    /** Its activity's scaling values on offer: tried for each as `scaling`; one it refuses is shown but not chosen */
+    scalingIf?: string;
     cost?: EntryCost;
     choose?: Record<string, unknown>;
     limit?: EntryLimit;

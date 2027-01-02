@@ -38,6 +38,11 @@ export declare function searchCandidates(searcher: TokenDocument.Implementation)
 export declare const searchWithItem: ActionProvider;
 export declare function runSearch(context: GenericActionContext): Promise<false | undefined>;
 /**
+ * A status an effect may carry (an area's, a GM's): its creature is Lightly Obscured. The Search changes nothing for it:
+ * the GM is told, and rules which of the finds stand.
+ */
+export declare const LIGHTLY_OBSCURED = "lightlyObscured";
+/**
  * A Search's result: what the searcher's total finds with this skill among everything within Search's reach, revealed
  * once the GM confirms (the setting); the finds announced, the misses told to the GM only
  * @param subject the searching creature's token

@@ -6,7 +6,7 @@ import { type RollModifierContributor, type RollQuery } from "./service.js";
  */
 export declare function attackContext(query: RollQuery): {
     workflow: Workflow;
-    actor: Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>;
+    actor: Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>;
     targetDocument: TokenDocument;
 } | undefined;
 /** midi's attack rules, registered as providers of rollModifiers (midi-qol.<rule>). */

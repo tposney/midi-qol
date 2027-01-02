@@ -4,7 +4,7 @@
 
 `mount(container, host)`: a document's rules edited in place (apps/entriesForm.ts: sentences, or the form)
 
-Defined in `midi-qol.ts:511`
+Defined in `midi-qol.ts:503`
 
 ## Index
 
@@ -58,7 +58,7 @@ actions(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1941`
+Defined in `module/lib/entries/engine.ts:2015`
 
 ### audit
 
@@ -76,7 +76,7 @@ The registry checked against a search of the creature: what differs (tests)
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:810`
+Defined in `module/lib/entries/engine.ts:822`
 
 ### branchKeys
 
@@ -113,7 +113,7 @@ The entries a event would run for this context, before conditions and limits (Mi
 
 **Returns** `FoundEntry[]`
 
-Defined in `module/lib/entries/engine.ts:946`
+Defined in `module/lib/entries/engine.ts:956`
 
 ### editorSections
 
@@ -143,7 +143,7 @@ The sheet's Toggles and choices control: each toggle entry a checkbox; each stan
 
 **Returns** `Promise<void>`
 
-Defined in `module/lib/entries/offers.ts:290`
+Defined in `module/lib/entries/offers.ts:315`
 
 ### events
 
@@ -155,7 +155,7 @@ events(): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1930`
+Defined in `module/lib/entries/engine.ts:2004`
 
 ### eventsOf
 
@@ -173,7 +173,7 @@ The events an item's entries are on
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1940`
+Defined in `module/lib/entries/engine.ts:2014`
 
 ### extendAction
 
@@ -204,7 +204,7 @@ midi's field classes for an action's model (registerAction's `model`): formulas,
 
 **Returns** `ModelFieldClasses`
 
-Defined in `module/lib/entries/engine.ts:1943`
+Defined in `module/lib/entries/engine.ts:2017`
 
 ### formatText
 
@@ -260,7 +260,7 @@ A registered home's document's rules in words, one line each (an object's config
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/engine.ts:1916`
+Defined in `module/lib/entries/engine.ts:1990`
 
 ### listening
 
@@ -279,7 +279,7 @@ What of a creature's (items, activities, effects, by uuid) answers which event
 
 **Returns** `Record<string, EntryLink[]>`
 
-Defined in `module/lib/entries/engine.ts:782`
+Defined in `module/lib/entries/engine.ts:794`
 
 ### mount
 
@@ -317,7 +317,7 @@ The documents of entry homes (a module's objects) that answer an event, optional
 
 **Returns** `foundry.abstract.Document.Any[]`
 
-Defined in `module/lib/entries/engine.ts:656`
+Defined in `module/lib/entries/engine.ts:668`
 
 ### of
 
@@ -335,7 +335,7 @@ Every entry an item has, an overlay's included (`source`)
 
 **Returns** `ItemEntryView[]`
 
-Defined in `module/lib/entries/engine.ts:1935`
+Defined in `module/lib/entries/engine.ts:2009`
 
 ### parseText
 
@@ -372,7 +372,7 @@ What in a document's rules its schema can't hold: a rule that is not one, an act
 
 **Returns** `string[]`
 
-Defined in `module/lib/entries/entryModel.ts:146`
+Defined in `module/lib/entries/entryModel.ts:149`
 
 ### registerAction
 
@@ -392,7 +392,7 @@ An action: its handler, and optionally its data model (`model`, the entries form
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:258`
+Defined in `module/lib/entries/engine.ts:269`
 
 ### registerEditorSection
 
@@ -429,7 +429,7 @@ registerEvent(id: string, definition?: EventDefinition): () => void
 
 **Returns** `() => void`
 
-Defined in `module/lib/entries/engine.ts:204`
+Defined in `module/lib/entries/engine.ts:215`
 
 ### registerHome
 
@@ -505,7 +505,7 @@ The registry: per event, the uuids of the items and effects that may answer it, 
 
 **Returns** `Record<string, string[]>`
 
-Defined in `module/lib/entries/engine.ts:798`
+Defined in `module/lib/entries/engine.ts:810`
 
 ### restrictEditing
 
@@ -543,7 +543,7 @@ Run a event's entries for this context (MidiQOL.entries.run): what ran, in order
 
 **Returns** `Promise<EntryRunResult[]>`
 
-Defined in `module/lib/entries/engine.ts:1595`
+Defined in `module/lib/entries/engine.ts:1656`
 
 ### setToggle
 
@@ -582,7 +582,7 @@ An effect's state for an entry: its counts (saves, fails, stages) and uses
 
 **Returns** `Record<string, number>`
 
-Defined in `module/lib/entries/engine.ts:1033`
+Defined in `module/lib/entries/engine.ts:1057`
 
 ### takeAction
 
@@ -603,7 +603,7 @@ Take an action entry (MidiQOL.entries.takeAction): `effect` the effect holding i
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/entries/activityActions.ts:373`
+Defined in `module/lib/entries/activityActions.ts:442`
 
 ### toggles
 
@@ -621,7 +621,7 @@ The actor's toggles: key, label, on (MidiQOL.entries.toggles)
 
 **Returns** `{ key: string, label: string, on: boolean }[]`
 
-Defined in `module/lib/entries/offers.ts:276`
+Defined in `module/lib/entries/offers.ts:301`
 
 ### triggersFor
 

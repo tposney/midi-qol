@@ -205,7 +205,6 @@ export declare class ConfigSettings {
     singleConcentrationRoll: boolean;
     singleDamageCalculation: boolean;
     tempHPDamageConcentrationCheck: boolean;
-    concentrationIncapacitatedConditionCheck: boolean;
     useCustomSounds: boolean;
     usePlayerPortrait: boolean;
     useTokenNames: boolean;
@@ -468,7 +467,6 @@ export declare function collectSettingData(): {
         singleConcentrationRoll: boolean;
         singleDamageCalculation: boolean;
         tempHPDamageConcentrationCheck: boolean;
-        concentrationIncapacitatedConditionCheck: boolean;
         useCustomSounds: boolean;
         usePlayerPortrait: boolean;
         useTokenNames: boolean;

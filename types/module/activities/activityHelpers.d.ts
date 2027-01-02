@@ -1,6 +1,7 @@
 import { Activity, ActivityUseConfiguration, RollMessageConfig, TokenOrDocument } from "../../globals.js";
 import { Workflow } from "../Workflow.js";
-import { TargetConfirmationOptions } from "../apps/TargetConfirmation.js";
+import { TargetConfirmationOptions, type TargetPick } from "../apps/TargetConfirmation.js";
+import type { IncomingRequest } from "../lib/requests.js";
 import { MidiOptions } from "../utils.js";
 import Token = foundry.canvas.placeables.Token;
 export declare function attachTokenOptions(selected: string): {
@@ -46,6 +47,11 @@ export declare function postTemplateConfirmTargets(activity: Activity, options: 
  * @param options the dialog's options, with the use's `workflowOptions`
  */
 export declare function resolveTargetConfirmation(activity: Activity, options?: TargetConfirmationOptions): Promise<boolean>;
+/**
+ * The tokens picked for `pick` in the Target Confirmation dialog (uuids), the user's own targets put back after; null
+ * when cancelled. On an asked client `request` is the request it answers.
+ */
+export declare function pickTargets(pick: TargetPick, request?: IncomingRequest): Promise<string[] | null>;
 /** Post the item's card, as dnd5e's own "display card" does. */
 export declare function showItemInfo(this: Item.Implementation): Promise<ChatMessage.Implementation | undefined>;
 export declare function isAoETargetable(targetToken: TokenOrDocument, options?: {
@@ -142,6 +148,7 @@ export declare function createActivityTemplateRegions(activity: any, placements:
     y: number;
     direction?: number;
     token?: TokenDocument.Implementation;
+    centred?: boolean;
 }[], extraFlags?: Record<string, unknown>): Promise<RegionDocument.Stored[]>;
 /**
  * The tokens inside the templates, as `computeTargetsFromTemplates`, made the user's targets.

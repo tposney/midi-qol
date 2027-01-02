@@ -11,4 +11,5 @@ export declare function branchesOf(action: unknown): [string, EntryAction[]][];
 export declare function branchFor(action: EntryAction, key: string | undefined, result: {
     success?: boolean;
     rolled?: Rolled;
+    hit?: boolean;
 } | void): EntryAction[] | undefined;

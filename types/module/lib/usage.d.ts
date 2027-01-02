@@ -5,7 +5,12 @@ type UsableActivity = {
     consumption?: {
         spellSlot?: boolean;
         targets?: unknown[];
+        scaling?: {
+            allowed?: boolean;
+            max?: string;
+        };
     };
+    getRollData?(): object;
     consume?(config: object, message: object): Promise<unknown>;
 };
 export interface UsageOption {
@@ -22,9 +27,23 @@ export interface UsageChoices {
     options: UsageOption[];
     /** The lowest slot left (dnd5e's default) */
     selected?: string;
+    /** Not a slot: the activity's own consumption scaling, each option a scaling value (`level`, from 1) */
+    scaled?: boolean;
+    /** Scaled, and each value a spell slot's level (its cost a slot whose level scales) */
+    slots?: boolean;
 }
+/** dnd5e's scaling as formulas read it (`@scaling.increase` the steps above the base, `@scaling.value` from 1): a rule's own, chosen as it paid (`own`) */
+export declare const scalingOf: (increase: number) => {
+    increase: number;
+    value: number;
+    own: boolean;
+    toString: () => string;
+};
+/** The highest scaling value an activity's consumption allows (dnd5e's: the steps + 1); 1 when it doesn't scale */
+export declare function scalingMax(activity: UsableActivity | undefined): number;
 /**
- * The slots an activity may be cast with, as dnd5e's usage dialog offers them; undefined when it spends no slot
+ * The slots an activity may be cast with, as dnd5e's usage dialog offers them; an activity that spends no slot: its
+ * consumption scaling's values; undefined when it has neither
  * @param activity the spell's activity
  * @param consume whether a slot is spent (false: the empty ones may be chosen too)
  */
@@ -38,15 +57,15 @@ export declare function usageChoices(activity: UsableActivity | undefined, consu
 export declare function usageConfig(choices: UsageChoices, slot?: string | undefined, consume?: {
     resources?: boolean;
 }): {
-    spell: {
-        slot: string | undefined;
-    };
     scaling: number;
     consume: {
         spellSlot: boolean;
         resources: boolean;
         action: boolean;
     };
+    spell?: {
+        slot: string | undefined;
+    } | undefined;
 };
 /** The level a choice casts at */
 export declare function usageLevel(choices: UsageChoices, slot?: string | undefined): number;

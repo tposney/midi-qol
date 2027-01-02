@@ -4,7 +4,7 @@
 
 The Table settings' Overview: features with their levels, profiles, setting levels, opening the panel at a section
 
-Defined in `midi-qol.ts:473`
+Defined in `midi-qol.ts:465`
 
 ## Index
 
@@ -33,7 +33,7 @@ Sets features to levels ({ featureId: levelId }), saved at once (a GM); returns 
 
 **Returns** `Promise<string[]>`
 
-Defined in `module/lib/settingsOverview.ts:42`
+Defined in `module/lib/settingsOverview.ts:44`
 
 ### features
 
@@ -45,7 +45,7 @@ features(): OverviewFeature[]
 
 **Returns** `OverviewFeature[]`
 
-Defined in `module/lib/settingsOverview.ts:26`
+Defined in `module/lib/settingsOverview.ts:28`
 
 ### open
 
@@ -63,7 +63,7 @@ The Table settings opened (a GM's), at a section ("<tab>:<section id>") when one
 
 **Returns** `Promise<void>`
 
-Defined in `module/apps/ConfigPanel.ts:182`
+Defined in `module/apps/ConfigPanel.ts:195`
 
 ### profiles
 
@@ -75,4 +75,4 @@ profiles(): OverviewProfile[]
 
 **Returns** `OverviewProfile[]`
 
-Defined in `module/lib/settingsOverview.ts:33`
+Defined in `module/lib/settingsOverview.ts:35`

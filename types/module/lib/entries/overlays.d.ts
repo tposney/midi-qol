@@ -143,7 +143,7 @@ export declare function workingItem(data: Record<string, unknown>): Item.Impleme
  * entries, and the activities and effects the base lacks; its version raised so overlaid items follow. Returns what it
  * couldn't carry.
  */
-export declare function writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, base: Item.Implementation): Promise<string[]>;
+export declare function writeOverlayFrom(overlay: Item.Implementation, working: Item.Implementation, base: Item.Implementation, diff?: OverlayDiff): Promise<string[]>;
 export declare function setOverlayOpener(open: (overlay: Item.Implementation) => void): void;
 /**
  * Edit an item as an overlay: the world's overlay for its identifier (made empty when there is none, against the

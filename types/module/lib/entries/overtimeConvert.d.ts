@@ -17,6 +17,7 @@ export interface ConvertedEntry {
     id: string;
     on: string;
     label?: string;
+    offer?: string;
     if?: string;
     do: Action[];
 }

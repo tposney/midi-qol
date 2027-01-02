@@ -185,7 +185,7 @@ export declare const rulesApi: {
     sources: () => {
         source: string;
         identifier: string;
-        rules: "2014" | "2024" | undefined;
+        rules: "2024" | "2014" | undefined;
         type: string | undefined;
     }[];
 };

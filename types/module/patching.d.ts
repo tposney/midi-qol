@@ -67,6 +67,14 @@ export declare function bonusCheck(actor: Actor.Implementation, result: Roll, ca
         dialog: object;
         message: object;
     };
+    /** A failed save's bonuses asked with its reactions: what the asking client dropped; `applied.reaction` is set when one costing the reaction was applied */
+    told?: {
+        droppedBonuses?: unknown;
+        reactionSpent?: unknown;
+    };
+    applied?: {
+        reaction?: boolean;
+    };
 }): Promise<Roll>;
 export declare function addDiceTermModifiers(): void;
 export declare function averageDice(roll: Roll): Roll<import("fvtt-types/utils").EmptyObject>;
@@ -150,7 +158,6 @@ export declare function challengeConcentration(this: Actor.Implementation, wrapp
     ability?: null | undefined;
 }): Promise<any>;
 export declare function checkDeleteTemplate(templateDocument: MeasuredTemplateDocument | RegionDocument.Implementation, options: any, user: string): Promise<void>;
-export declare function _preDeleteCombat(this: Combat.Implementation, wrapped: any, ...args: any[]): Promise<any>;
 export declare function doItemUse(this: Item.Implementation, wrapped: any, config?: ActivityUseConfiguration & {
     chooseActivity?: boolean;
 }, dialog?: RollDialogConfig, message?: RollMessageConfig): Promise<any>;

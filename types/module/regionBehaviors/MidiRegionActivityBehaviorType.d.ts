@@ -199,6 +199,15 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
             readonly initial: "";
             readonly blank: true;
         }>>>, string, string>;
+        ownEffects: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField<{
+            readonly initial: false;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.AssignmentType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, {
+            readonly initial: false;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.InitializedType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, {
+            readonly initial: false;
+        }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.InitializedType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, {
+            readonly initial: false;
+        }>>>;
         chosenUuids: import("fvtt-types/src/foundry/common/data/fields.mjs").ArrayField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
             initial: undefined;
         }>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<string, import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptions>>, {
@@ -349,17 +358,17 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
             readonly choices: readonly ["none", "light", "darkness", "sight", "sound", "move"];
             readonly label: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.label";
             readonly hint: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.hint";
-        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<"none" | "sound" | "light" | "sight" | "darkness" | "move", import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptionsWhenChoicesProvided, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedAssignmentType<"none" | "light" | "sight" | "sound" | "darkness" | "move", import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptionsWhenChoicesProvided, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
             readonly initial: "none";
             readonly choices: readonly ["none", "light", "darkness", "sight", "sound", "move"];
             readonly label: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.label";
             readonly hint: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.hint";
-        }>>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<"none" | "sound" | "light" | "sight" | "darkness" | "move", import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptionsWhenChoicesProvided, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
+        }>>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<"none" | "light" | "sight" | "sound" | "darkness" | "move", import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptionsWhenChoicesProvided, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
             readonly initial: "none";
             readonly choices: readonly ["none", "light", "darkness", "sight", "sound", "move"];
             readonly label: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.label";
             readonly hint: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.hint";
-        }>>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<"none" | "sound" | "light" | "sight" | "darkness" | "move", import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptionsWhenChoicesProvided, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
+        }>>>, import("fvtt-types/src/foundry/common/data/fields.mjs").DataField.DerivedInitializedType<"none" | "light" | "sight" | "sound" | "darkness" | "move", import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.DefaultOptionsWhenChoicesProvided, import("fvtt-types/src/foundry/common/data/fields.mjs").StringField.MergedOptions<{
             readonly initial: "none";
             readonly choices: readonly ["none", "light", "darkness", "sight", "sound", "move"];
             readonly label: "BEHAVIOR.TYPES.midi-qol.regionActivity.FIELDS.wallRestriction.label";
@@ -369,6 +378,7 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     _passesDispositionFilter(token: TokenDocument.Implementation): boolean;
     sourceItemUuid: string;
     targetCondition: string;
+    ownEffects: boolean;
     chosenUuids: string[];
     _passesTargetCondition(token: TokenDocument.Implementation): boolean;
     _isSourceToken(token: TokenDocument.Implementation): boolean;
@@ -420,6 +430,10 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
      * the feet it travelled inside (event.travelled), teleports not counted. Only for an area with rules on it.
      */
     static _onTokenMoved(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
+    /** Whether the area's turn events are for this creature: not its placer, of those it affects, a valid target in reach */
+    _affects(token: TokenDocument.Implementation): boolean;
+    /** Core's turn event for a creature in the area: what was judged as the turn began or ended is done (areaEvents.ts), else judged now */
+    _onTokenTurn(event: any, trigger: "turnStart" | "turnEnd"): Promise<void>;
     static _onTokenTurnStart(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     static _onTokenTurnEnd(this: MidiRegionActivityBehaviorType, event: any): Promise<void>;
     /** The copies of an effect this behaviour applied to an actor. */
@@ -439,6 +453,7 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     _batchTrigger(key: string, tokenUuid: string, run: (uuids: string[]) => Promise<void>): Promise<void>;
     _dispatchTrigger(triggerData: {
         activityUuid: string;
+        regionUuid?: string;
         targetUuids: string[];
         castLevel: number;
         sourceActorUuid: string;
@@ -451,6 +466,7 @@ export declare class MidiRegionActivityBehaviorType extends foundry.data.regionB
     }): Promise<void>;
     static _executeTriggerActivity(data: {
         activityUuid: string;
+        regionUuid?: string;
         targetUuids: string[];
         castLevel: number;
         sourceActorUuid: string;

@@ -62,6 +62,7 @@ export declare class BonusPromptApp extends BonusPromptApp_base {
     _prepareContext(options: any): Promise<{
         content: string;
         entries: ({
+            checked: boolean;
             standingKey: string;
             standingLabel: string;
             choice: import("./standing.js").StandingChoice;
@@ -75,6 +76,7 @@ export declare class BonusPromptApp extends BonusPromptApp_base {
             badges: string[];
             pools: string | undefined;
         } | {
+            checked: boolean;
             standingKey?: undefined;
             standingLabel?: undefined;
             choice?: undefined;
@@ -88,8 +90,8 @@ export declare class BonusPromptApp extends BonusPromptApp_base {
             badges: string[];
             pools: string | undefined;
         } | {
-            id: string;
             checked: boolean | undefined;
+            id: string;
             label: string;
             img?: string;
             tooltip?: string;

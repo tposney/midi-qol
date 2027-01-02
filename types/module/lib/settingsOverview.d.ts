@@ -2,6 +2,8 @@ import { type LevelValue } from "./settingsFeatures.js";
 export interface OverviewFeature {
     id: string;
     label: string;
+    /** What the feature does and what its levels mean, in a sentence or two (a lang key) */
+    hint: string;
     /** "<tab>:<section id>" of the Table settings, for MidiQOL.settings.overview.open */
     section: string;
     core: boolean;
@@ -15,7 +17,8 @@ export interface OverviewFeature {
 }
 export interface OverviewProfile {
     id: string;
-    label: string;
+    label: string; /** What the table is like with it (a lang key) */
+    hint: string;
     levels: Record<string, string>;
     current: boolean;
 }

@@ -39,5 +39,5 @@ export declare const holdsApi: {
     pointsFor: typeof holdPointsFor;
     world: typeof worldHoldPoints;
     setWorld: (value: HoldPoint[]) => Promise<("effects" | "damage" | "attack" | "saves")[]>;
-    setActor: (actor: Actor.Implementation, value: HoldPoint[]) => Promise<Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined>;
+    setActor: (actor: Actor.Implementation, value: HoldPoint[]) => Promise<Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined>;
 };

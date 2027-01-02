@@ -4,7 +4,7 @@
 
 Click to attack: prime a use for the next clicked token, cancel it, check the setting, and attack a token with a creature's default attack.
 
-Defined in `module/services/clickToAttack/service.ts:165`
+Defined in `module/services/clickToAttack/service.ts:164`
 
 ## Index
 

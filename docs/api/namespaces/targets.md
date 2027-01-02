@@ -4,13 +4,13 @@
 
 `userInitiated()`: whether the targeting under way is the user's own (a click, right-click or box select), not code's
 
-Defined in `midi-qol.ts:596`
+Defined in `midi-qol.ts:588`
 
 ## Index
 
 | Name | Summary |
 |---|---|
-| [userInitiated](#userinitiated) | *no comment* |
+| [userInitiated](#userinitiated) | Whether the target change being handled is the user's own |
 
 ## Functions
 
@@ -20,8 +20,8 @@ Defined in `midi-qol.ts:596`
 userInitiated(): boolean
 ```
 
-*No comment in the source.*
+Whether the target change being handled is the user's own
 
 **Returns** `boolean`
 
-Defined in `midi-qol.ts:596`
+Defined in `module/lib/canvasInput.ts:18`

@@ -40,6 +40,8 @@ export interface ChoiceDeclaration {
     each?: string;
     /** allocate: the shares may add up to less than the total (Mass Heal's "up to 700") */
     upTo?: boolean;
+    /** creatures: those the chooser can't see are listed too (Spirit Guardians' "designate creatures", with no sight required) */
+    unseen?: boolean;
     /** Nobody is asked: this many of the options (a formula) taken at random; one, unless multi (a list) */
     random?: number | string;
     /** Kept per actor (declared, not read: every list-like choice can be remembered by the player) */

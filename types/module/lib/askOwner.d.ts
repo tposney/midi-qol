@@ -44,6 +44,11 @@ export declare const yesNo: () => FormButton[];
 export interface OwnerAsk<T> extends Omit<AskSpec<T | null>, "type" | "data" | "actorUuid" | "label">, FormSpec {
     /** Who is asked (default: answererFor the actor) */
     user?: User.Implementation | null;
+    /** Not a form: a request of another registered handler, with its data (a pick in the target confirmation) */
+    request?: {
+        type: string;
+        data: object;
+    };
 }
 /**
  * The answer of the actor's owner (or `ask.user`): the reader's value (or an inline choice's), null when the dialog was

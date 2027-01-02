@@ -12,6 +12,8 @@ export interface RollTarget {
     roller: RollRoller;
     /** midi's advantage decision for this target, and its reasons */
     mode: RollMode;
+    /** With a choice of several: midi's decision for each choice */
+    modes?: Record<string, RollMode>;
     reasons?: string[];
     /** The adapter the settings name for this target (a registered adapter's id; none: the automatic roll) */
     adapter?: string;
@@ -46,10 +48,13 @@ export interface RollRequest {
         requester?: string;
         /** A chat card already asking for the roll (dnd5e's concentration card): the chat card adapter waits on it */
         card?: string;
+        /** Shared by a contest's two requests */
+        contest?: string;
     };
     /**
      * `action`: the roller spends their action on it and may decline; nothing is rolled on a time-out (an over-time
-     * action save). `contest`: one side of a contest (shown as a contest while it waits).
+     * action save). `contest`: one side of a contest (shown as a contest while it waits). `rule`: a rule's save or check
+     * by another creature (Sanctuary's attacker). Only an adapter whose `supports.tags` has them is given these.
      */
     tags: {
         magic?: boolean;
@@ -57,6 +62,7 @@ export interface RollRequest {
         friendly?: boolean;
         action?: boolean;
         contest?: boolean;
+        rule?: boolean;
     };
     targets: RollTarget[];
 }
@@ -99,6 +105,8 @@ export interface AdapterSupport {
     choices: "one" | "many";
     tools: boolean;
     hiddenDC: boolean;
+    /** The requests it takes beyond a use's: action saves, contests, rules' saves by another creature */
+    tags?: ("action" | "contest" | "rule")[];
 }
 export interface RollAdapter {
     label?: string;

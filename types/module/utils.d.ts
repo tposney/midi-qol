@@ -1,5 +1,6 @@
 import { type TargetACContribution } from "./services/targetAC/service.js";
 import { type RangeCheckResult } from "./services/range/service.js";
+import { type BonusPhase, type OfferedBonus, type RollBonusQuery } from "./services/rollBonuses/service.js";
 import { DialogCountdown } from "./lib/dialogCountdown.js";
 import type { EntryCover } from "./lib/entries/serviceEvents.js";
 import type { AttackModifier } from "./Workflow.js";
@@ -419,7 +420,9 @@ export declare function handleActionSaveRollRequest(ctx: ActionSaveContext, chan
 /** Parameters for building overtime item data */
 interface OvertimeItemBuildContext {
     actor: Actor.Implementation;
-    effect: ActiveEffect.Implementation;
+    /** The card's image and chat description (an effect's tick: the effect's) */
+    img?: string | null;
+    description?: string;
     details: OvertimeDetails;
     label: string;
     isPermanent: boolean;
@@ -441,6 +444,11 @@ export declare function getEffectStackCount(effect: ActiveEffect.Implementation 
  * @param spec an OverTime change's value, e.g. `turn=end, saveAbility=con, saveDC=15`
  */
 export declare function splitOvertimeSpec(spec: string): Record<string, string>;
+/** A spec's save and fail counts: saveCount / failCount, else the removed saveRemove / failRemove read as them */
+export declare function overtimeCounts(fields: Record<string, unknown>): {
+    save?: CountAction;
+    fail?: CountAction;
+};
 /** An OverTime spec string parsed into OvertimeDetails */
 export declare function parseOvertimeDetails(specString: string, rollData: Record<string, any>, effectName: string): OvertimeDetails | null;
 /**
@@ -459,7 +467,10 @@ export declare function gmOverTimeEffect(actor: Actor.Implementation, effect: Ac
  * A combatant's OverTime and ActivityOverTime effects at the start or end of its turn, driven by core's turn events,
  * which name the combatant rather than a position in the (possibly re-sorted) turn order.
  */
-export declare function processTurnOverTime(combat: Combat.Implementation, combatant: Combatant.Implementation, startTurn: boolean): Promise<void>;
+export declare function processTurnOverTime(combat: Combat.Implementation, combatant: Combatant.Implementation, startTurn: boolean, turnOf?: {
+    round: number;
+    turn: number;
+}): Promise<void>;
 /**
  * Use an activity and wait for midi's workflow to finish (abort, clean-up, or a 90 s timeout). Runs on the client of
  * `midiOptions.asUser` when that is another user, else here; the targets are `midiOptions.targetsToUse` and `targetUuids`,
@@ -510,6 +521,7 @@ export type MidiOptions = {
         y: number;
         direction?: number;
         removeDelay?: number;
+        centred?: boolean;
     };
     isConcentrationCheck?: boolean;
     isCritical?: boolean;
@@ -652,13 +664,13 @@ export interface WallCollisionOptions {
     wallsBlockRange: string;
     /** Pre-computed cover visibility (from external modules like levelsautocover) */
     coverVisible?: boolean;
-    /** Origin point elevation (for Levels API) */
+    /** Origin point elevation */
     originElevation?: number;
-    /** Destination point elevation (for Levels API) */
+    /** Destination point elevation */
     destElevation?: number;
-    /** Origin top elevation (for Levels API) */
+    /** Origin top elevation */
     originTopElevation?: number;
-    /** Destination top elevation (for Levels API) */
+    /** Destination top elevation */
     destTopElevation?: number;
 }
 /** A token's vision/targeting elevation, from its vision height flag or the setting */
@@ -1022,8 +1034,8 @@ export declare function displayBeforeAfterRolls(data: {
     options: any;
     actor: Actor.Implementation;
 }): Promise<ChatMessage<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "midi-qol.damage" | "midi-qol.note"> | undefined>;
-export declare function getOptionalCountRemainingShortFlag(actor: Actor.Implementation, flag: string, owner?: any): any;
-export declare function getOptionalCountRemaining(actor: Actor.Implementation, flag: string, owner?: any): any;
+export declare function getOptionalCountRemainingShortFlag(actor: Actor.Implementation, flag: string, owner?: any): unknown;
+export declare function getOptionalCountRemaining(actor: Actor.Implementation, flag: string, owner?: any): unknown;
 export declare function removeEffectGranting(actor: Actor.Implementation, changeKey: string): Promise<any>;
 export declare function hasEffectGranting(actor: Actor.Implementation, key: string, selector: string, owner?: any): {} | null;
 /**
@@ -1049,12 +1061,15 @@ export declare const reactionTypes: Record<string, {
 }>;
 export declare function reactionPromptFor(triggerType: string): string;
 export declare function reactionTriggerLabelFor(triggerType: string): string;
-export declare function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options?: any): Promise<{
-    name?: string;
-    uuid?: string;
-    ac?: number;
-    itemName?: string;
-}>;
+/** The optional AC bonus key a reaction phase offers */
+export declare const optionalACKey: (triggerType: string) => "acOnAttack" | "acOnHit" | undefined;
+/** rollBonuses contributors' AC bonuses for a defender: acOnAttack before the attack's result, acOnHit after a hit. */
+export declare function acBonusCandidates(actor: Actor.Implementation, tokenUuid: string | undefined, triggerTokenUuid: string | null | undefined, triggerType: string, acRoll: Roll, options?: any): Promise<{
+    query: RollBonusQuery;
+    phase: BonusPhase;
+    candidates: OfferedBonus[];
+} | undefined>;
+export declare function doReactions(targetRef: TokenOrDocument | string, triggerTokenRef: string | null | undefined, triggeringRoll: Roll | null | undefined, triggerType: string, options?: any): Promise<ReactionResult>;
 /** Several creatures' reactions asked of one user in one request (a section each), answered in order */
 export declare function askReactionGroup(user: User.Implementation, sections: object[], about: {
     owner?: object;
@@ -1072,6 +1087,8 @@ export type ReactionResult = {
     saveSucceeded?: boolean;
     /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
     imposeDisadvantage?: boolean;
+    /** A bonus costing the reaction was applied with the answer */
+    reactionTaken?: boolean;
 };
 /** A response offer as the reacting client sees it: chosen, its key goes back to the asking client */
 export type ResponseOfferChoice = {
@@ -1334,6 +1351,8 @@ export declare function createConditionData(data: {
     source?: TokenOrDocument | Actor.Implementation;
     /** A near rule's creature (the one beside its holder): `near` */
     near?: TokenDocument.Implementation;
+    /** Whoever holds what a rule's thing depends on (lib/entries/engine.ts dependedOn): `sustainer` */
+    sustainer?: Actor.Implementation;
     /**
      * A rule's data (lib/entries/engine.ts conditionDataFor): no creature's data at the top level (roll data keys,
      * items, the user's identifiers); every creature is read by name (`self`, `source`, `target`, `origin`, `near`)
@@ -1375,8 +1394,6 @@ export declare function computeTemplateShapeDistance(templateDocument: MeasuredT
     shape: import("fvtt-types/src/types/augments/pixi.mjs").Polygon | import("fvtt-types/src/types/augments/pixi.mjs").Rectangle | import("fvtt-types/src/types/augments/pixi.mjs").Circle;
     distance: number;
 };
-export declare function notificationNotify(wrapped: any, ...args: any[]): any;
-export declare function enableNotifications(enable: boolean): void;
 export declare function getStatusName(statusId: string | undefined): string;
 export declare function getWoundedStatus(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | CONFIG.StatusEffect | null | undefined;
 export declare function getUnconsciousStatus(): ActiveEffect<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | CONFIG.StatusEffect | null | undefined;
@@ -1400,16 +1417,14 @@ export declare function setReactionUsed(actor: Actor.Implementation, active?: bo
  */
 export declare function setBonusActionUsed(actor: Actor.Implementation): Promise<void>;
 /**
- * The action back: `force` closes the turn window now (a rest, a macro); otherwise its own expiry ends it (turn start,
- * combat end), as the reaction and bonus action markers' do: deleting it here as well races core's expiry, which fails
- * the whole expiry batch. An older world's stored action flag is cleared either way.
+ * The action back (a rest, a macro): `force` resets the action budget now. Without it nothing is done: a window ends
+ * by itself when its creature's next turn starts.
  * @param actor the actor whose action is given back
  * @param force true resets the action budget now
  */
-export declare function removeActionUsed(actor: Actor.Implementation, force?: boolean): Promise<any>;
+export declare function removeActionUsed(actor: Actor.Implementation, force?: boolean): Promise<void>;
 /**
- * The reaction back: `force` resets it now; otherwise the reaction marker's own expiry ends it and only an older
- * world's stored reaction flag is cleared.
+ * The reaction back: `force` resets it now; without it nothing is done (see removeActionUsed)
  * @param actor the actor whose reaction is given back
  * @param force true resets the reaction budget now
  */
@@ -1434,14 +1449,11 @@ export declare function setupOptionalBonusResets(): void;
  */
 export declare function hasUsedBonusAction(actor: Actor.Implementation): boolean;
 /**
- * The bonus action back: `force` resets it now and clears the stored bonus action flags; otherwise the bonus action
- * marker's own expiry ends it and nothing is done.
+ * The bonus action back: `force` resets it now; without it nothing is done (see removeActionUsed)
  * @param actor the actor whose bonus action is given back
  * @param force true resets the bonus action budget now
  */
 export declare function removeBonusActionUsed(actor: Actor.Implementation, force?: boolean): Promise<void>;
-/** On the turn events (core's active GM): after DAE and core have had their go at expiring the markers */
-export declare function setupMarkerChecks(): void;
 export declare function needsReactionCheck(actor: Actor.Implementation): boolean;
 export declare function needsAOOCheck(actor: Actor.Implementation): boolean;
 export declare function needsBonusActionCheck(actor: Actor.Implementation): boolean;
@@ -1695,12 +1707,13 @@ export declare function canSee(tokenEntity: TokenOrDocument, targetEntity: Token
  */
 export declare function sumRolls(rolls?: Array<Roll> | undefined, countHealing?: "ignore" | "negative" | "positive" | "negativeIgnoreTemp" | "positiveIgnoreTemp"): number;
 /**
- * Changes for a card's next write, made a moment after changes stop coming; nothing waits for it
+ * Changes for a card's next write (writeCardNow); nothing here makes it
  * @param uuid the card's uuid (none: nothing)
  * @param changes the card's changes (dotted or nested)
  * @param prepare run as the write takes its changes
+ * @param quiet the changes go with a write other changes need, never alone
  */
-export declare function changeCard(uuid: string | null | undefined, changes: Record<string, any>, prepare?: () => void): void;
+export declare function changeCard(uuid: string | null | undefined, changes: Record<string, any>, prepare?: () => void, quiet?: boolean): void;
 /** A card's changes so far written now (a person or another client is about to look at it); resolves when they are on it */
 export declare function writeCardNow(uuid: string | null | undefined): Promise<void>;
 /** Changes made to a card and written at once */
@@ -1820,6 +1833,10 @@ export interface TriggerFacts {
         type?: string;
     };
     actorUuid?: string | null;
+    /** The area of the event a rule used it at: its counts */
+    area?: {
+        counts: Record<string, number>;
+    };
 }
 export declare function getActivityDefaultDamageType(workflow: Workflow): string;
 export declare function activityHasAreaTarget(activity?: Activity): boolean;
@@ -1868,12 +1885,6 @@ export declare function areMidiKeysPressed(event: AugmentedEvent | undefined, ac
 /** `filter`: which of the creatures in range it may take (the activity's target condition) */
 export declare function setRangedTargets(tokenToUse: Token.Implementation, targetDetails: Activity["target"], filter?: (token: TokenOrDocument) => boolean): boolean;
 export declare function updateUserTargets(targetIds: (string | null | undefined)[]): void;
-/** Set by libWrapper patches in patching.ts around user-initiated targeting actions. */
-export declare let _userInitiatedTarget: boolean;
-export declare function setUserInitiatedTarget(value: boolean): void;
-export declare function clearTargetSave(): void;
-/** From the targetToken hook: a hand retarget (click, right-click, box select) discards the saved targets */
-export declare function onUserManualTarget(user: User): void;
 export { getItemFromEffectOrigin } from "./lib/effectSource.js";
 export interface EqualOp {
     type: "equal";

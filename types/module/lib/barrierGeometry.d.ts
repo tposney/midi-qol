@@ -35,6 +35,6 @@ export declare function circleSegments({ x, y, radius }: ShapeFacts, count?: num
 export declare function polygonSegments(flat: readonly number[], max?: number): Segment[];
 /**
  * The segments for an area. `auto`: every shape a line → their axes; a ring among them → its circle; else the outline.
- * @param polygons the area's polygons, each `[x0, y0, x1, y1, ...]` (the region's own, after its holes and constraints)
+ * @param polygons the area's polygons, each `[x0, y0, x1, y1, ...]` (the region's own, after its holes, clipped by walls other than barriers')
  */
 export declare function barrierSegments(shapes: readonly ShapeFacts[], polygons: readonly (readonly number[])[], trace?: BarrierTrace, max?: number): Segment[];

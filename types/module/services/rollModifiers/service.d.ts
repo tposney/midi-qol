@@ -16,6 +16,8 @@ export interface RollQuery {
     ability?: string;
     skill?: string;
     tool?: string;
+    /** The roll's mode as it stands when a contributor is asked (flags, dnd5e's roll modes, earlier contributors); set by collectRollModifiers */
+    mode?: "advantage" | "disadvantage" | "normal";
     /** The workflow the roll belongs to, if any. */
     workflow?: Workflow;
     /** A save or check a rule makes: the uuid of the effect whose rule asked for it */

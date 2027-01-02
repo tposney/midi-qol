@@ -123,7 +123,7 @@ Defined in `module/services/hands.ts:74`
 ### held
 
 ```ts
-held(actor: Actor.Implementation, hands?: Hands, index?: number): { main: GetReturn<Stored<"base" | ModuleSubType>, undefined>; off: GetReturn<Stored<"base" | ModuleSubType>, undefined>; blocked: boolean; thrownMain: GetReturn<...>; thrownOff: GetReturn<...>; }
+held(actor: Actor.Implementation, hands?: Hands, index?: number): { main: GetReturn<Stored<"weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility" | ModuleSubType>, undefined>; off: GetReturn<...>; blocked: boolean; thrownMain: GetReturn<...>; thrownOff: GetReturn<....
 ```
 
 What a set holds: its items, and whether the off hand is taken by a two-handed main weapon
@@ -136,7 +136,7 @@ What a set holds: its items, and whether the off hand is taken by a two-handed m
 | `hands?` | `Hands` | its hands (default: as stored). Default `handsOf(actor)` |
 | `index?` | `number` | the set (default: the active one). Default `hands.active` |
 
-**Returns** `{ main: GetReturn<Stored<"base" | ModuleSubType>, undefined>; off: GetReturn<Stored<"base" | ModuleSubType>, undefined>; blocked: boolean; …`
+**Returns** `{ main: GetReturn<Stored<"weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" …`
 
 Defined in `module/services/hands.ts:91`
 

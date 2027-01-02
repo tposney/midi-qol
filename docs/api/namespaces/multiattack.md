@@ -201,12 +201,12 @@ Defined in `module/lib/multiattack.ts:416`
 ### sampleCopies
 
 ```ts
-sampleCopies(): Actor<"base" | ModuleSubType>[]
+sampleCopies(): Actor<ModuleSubType | "character" | "encounter" | "faction" | "group" | "npc" | "vehicle">[]
 ```
 
 *No comment in the source.*
 
-**Returns** `Actor<"base" | ModuleSubType>[]`
+**Returns** `Actor<ModuleSubType | "character" | "encounter" | "faction" | "group" | "npc" | "vehicle">[]`
 
 Defined in `module/services/multiattack/plans.ts:280`
 

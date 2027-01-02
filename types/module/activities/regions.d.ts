@@ -1,4 +1,5 @@
 import { MidiActivity } from "./midiActivity.js";
+import { Activity } from "../../globals.js";
 import { Workflow } from "../Workflow.js";
 /**
  * Applies an optional region update and creates region behaviours: locally for a GM, else in one socket call. Gated on
@@ -11,7 +12,14 @@ export declare function writeRegion(regionDoc: any, ops: {
 }): Promise<any>;
 export declare function resolveAttachTokenId(activity: MidiActivity, workflow: Workflow | undefined, mode: "caster" | "target"): Promise<string | undefined>;
 export declare function promptAttachTargetPicker(activity: MidiActivity, targets: Token.Implementation[]): Promise<string | undefined>;
-export declare function placeEmanationTemplate(activity: MidiActivity, workflow: Workflow | undefined): Promise<import("fvtt-types/src/utils/index.mjs")._Override<RegionDocument, {
+/** Whether the activity's own setting places its template on the caster or the target (not an emanation, placed so by its shape) */
+export declare const placesItself: (activity: Activity | undefined | null) => boolean;
+/**
+ * The use's template placed without asking, centred: at the point the use was given (a trap's, a rule's "at the
+ * area"), else by the activity's setting on the caster (an emanation's default) or on its first target. The regions
+ * made, for the workflow's processPlacedTemplates; none: nowhere to place it (the player is asked).
+ */
+export declare function placeTemplateUnasked(activity: MidiActivity, workflow: Workflow | undefined): Promise<import("fvtt-types/src/utils/index.mjs")._Override<RegionDocument, {
     readonly id: string;
     _id: string;
     readonly uuid: string;
@@ -34,7 +42,7 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
         levels: string[];
         restriction: {
             enabled: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.InitializedType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions>>;
-            type: "sound" | "light" | "sight" | "darkness" | "move";
+            type: "light" | "sight" | "sound" | "darkness" | "move";
             priority: number;
         };
         attachment: {
@@ -130,7 +138,7 @@ export declare function placeEmanationTemplate(activity: MidiActivity, workflow:
         levels: string[];
         restriction: {
             enabled: import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.InitializedType<import("fvtt-types/src/utils/index.mjs").SimpleMerge<import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions, import("fvtt-types/src/foundry/common/data/fields.mjs").BooleanField.DefaultOptions>>;
-            type: "sound" | "light" | "sight" | "darkness" | "move";
+            type: "light" | "sight" | "sound" | "darkness" | "move";
             priority: number;
         };
         attachment: {

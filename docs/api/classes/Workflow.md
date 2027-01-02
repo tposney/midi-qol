@@ -4,7 +4,7 @@
 
 One use of an activity as midi runs it: its targets, rolls, saves, damage and effects, taken through the steps of its flow, with its chat card recording its state.
 
-Defined in `module/Workflow.ts:321`
+Defined in `module/Workflow.ts:329`
 
 ## Index
 
@@ -82,6 +82,7 @@ Defined in `module/Workflow.ts:321`
 | [askPlayerSave](#askplayersave) | A player's save through the request core. |
 | [askReactionsStep](#askreactionsstep) | A reaction trigger: the reaction step for `triggerType` (REACTION_STEPS), whose default asks the target (doReactions) |
 | [assembledSteps](#assembledsteps) | This use's changes to its flow (steps/assembly.ts): the global changes whose `when` applies and its call's (`workflowOptions.steps`), worked out when it first runs a step and stored on the card for a rebuild. |
+| [attachAreasAwaitingChoices](#attachareasawaitingchoices) | The Choices step has stored the choices: the areas waiting for them get their behaviours |
 | [attackingToken](#attackingtoken) | *no comment* |
 | [attackingTokenDocument](#attackingtokendocument) | *no comment* |
 | [attackMode](#attackmode) | *no comment* |
@@ -113,6 +114,7 @@ Defined in `module/Workflow.ts:321`
 | [callOnUseMacrosForAction](#callonusemacrosforaction) | *no comment* |
 | [callPassMacros](#callpassmacros) | A use pass's onUse macros, when the use's quiet profile calls them there (lib/useCause.ts): the item's, then its ammunition's (unless `ammunition: false`), each given `data`; what they returned |
 | [cancelWaitingUse](#cancelwaitinguse) | The use is called off while it waits for a roll: cancelled as its card's cancel does, and its roll dialog closed |
+| [castChoices](#castchoices) | The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by rule id: those the use that launched it gave it, and its own. |
 | [castData](#castdata) | *no comment* |
 | [casterEffectSource](#castereffectsource) | The activity and item, as dnd5e's concentration effect records them, for midi's caster-side template, summon and transform effects (which, like it, keep the item as their origin). |
 | [challengeModeScale](#challengemodescale) | *no comment* |
@@ -126,6 +128,7 @@ Defined in `module/Workflow.ts:321`
 | [checkSemiSuperSaver](#checksemisupersaver) | *no comment* |
 | [checkSuperSaver](#checksupersaver) | *no comment* |
 | [choices](#choices) | The use's choices (lib/choices.ts) by id: those the Choices step stored, and dnd5e's own damage type pick (`damageType`, read from the rolls) unless the activity declares a choice of that id |
+| [choicesAsked](#choicesasked) | The Choices step has run: areas placed before it wait for it (their first entries read the choices) |
 | [chooseDamageBonusesBeforeRoll](#choosedamagebonusesbeforeroll) | Damage choices before the damage roll: the damage adds the use's bonuses offer (not those that react to the dice, `needsRoll`, nor targeted ones, nor those with a level or inputs to choose in the bonus prompt) are chosen now: automatic ones and those the actor's standing choices apply, the rest asked of the actor's owner in one prompt. |
 | [chooseEffects](#chooseeffects) | *no comment* |
 | [clearDamageRules](#cleardamagerules) | The use's damage is rolled anew: its rules are that roll's, not an earlier roll's as well |
@@ -137,6 +140,7 @@ Defined in `module/Workflow.ts:321`
 | [computeSaveFlavors](#computesaveflavors) | *no comment* |
 | [concentrationId](#concentrationid) | The id of the concentration effect this use began, from the usage card. |
 | [conditionData](#conditiondata) | *no comment* |
+| [consume](#consume) | What the use spends, as it started (lib/useConsume.ts): the economy checks and the charge read it |
 | [contributeToAdded](#contributetoadded) | Damage a rule of an added activity's own adds: part of that activity's damage. |
 | [contributionRolls](#contributionrolls) | A named contribution's rolls (a rule's damage `as`): their dice, for dice.faces |
 | [contributionTotals](#contributiontotals) | The named contributions' rolled totals (a rule's damage `as`), read by the use's later rules as rolls.<name> |
@@ -308,6 +312,7 @@ Defined in `module/Workflow.ts:321`
 | [rawBonusDamageDetail](#rawbonusdamagedetail) | *no comment* |
 | [rawDamageDetail](#rawdamagedetail) | *no comment* |
 | [rawOtherDamageDetail](#rawotherdamagedetail) | *no comment* |
+| [reactedThisUse](#reactedthisuse) | The actors (uuid) that took a reaction during this use: none is offered them again in it, in combat or not |
 | [readOnly](#readonly) | A copy of another user's workflow (getWorkflow): it does not run or write the card |
 | [recordEffectOrigin](#recordeffectorigin) | A Convenient Effects effect's source, recorded as dnd5e and DAE record an applied effect's. |
 | [recordSight](#recordsight) | Each target's sight, as setupCanSeeSense decided it, on its record (a point-in-time fact) |
@@ -356,6 +361,7 @@ Defined in `module/Workflow.ts:321`
 | [setBonusDamageRoll](#setbonusdamageroll) | *no comment* |
 | [setBonusDamageRolls](#setbonusdamagerolls) | *no comment* |
 | [setCardSection](#setcardsection) | Write one section of the card (system.midi.sections), with the workflow's rolls |
+| [setCastChoice](#setcastchoice) | *no comment* |
 | [setChoice](#setchoice) | *no comment* |
 | [setDamageRoll](#setdamageroll) | *no comment* |
 | [setDamageRolls](#setdamagerolls) | *no comment* |
@@ -445,7 +451,7 @@ static allHooks: Record<string, string>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2575`
+Defined in `module/Workflow.ts:2614`
 
 ### static allMacroPasses
 
@@ -455,7 +461,7 @@ static allMacroPasses: Record<string, string>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2580`
+Defined in `module/Workflow.ts:2619`
 
 ### static flowId
 
@@ -465,7 +471,7 @@ static flowId: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1221`
+Defined in `module/Workflow.ts:1253`
 
 ### static stateHooks
 
@@ -475,7 +481,7 @@ static stateHooks: Record<string, string>
 
 The pre/post hooks and onUse passes of midi's engine-run steps (steps/steps.ts), as the item sheet lists them; not the inline reaction steps, which fire none
 
-Defined in `module/Workflow.ts:2567`
+Defined in `module/Workflow.ts:2606`
 
 ### static stateTable
 
@@ -485,7 +491,7 @@ static stateTable: Record<string, WorkflowState>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2557`
+Defined in `module/Workflow.ts:2596`
 
 ### static workflows
 
@@ -495,7 +501,7 @@ static workflows: Map<string, Workflow>
 
 The workflows in memory, by id: a new Map on each read (one that has been collected is rebuilt by getWorkflow)
 
-Defined in `module/Workflow.ts:385`
+Defined in `module/Workflow.ts:393`
 
 ### aborted
 
@@ -505,7 +511,7 @@ aborted: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2153`
+Defined in `module/Workflow.ts:2190`
 
 ### activationFails
 
@@ -515,7 +521,7 @@ activationFails: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2195`
+Defined in `module/Workflow.ts:2234`
 
 ### activationMatches
 
@@ -525,7 +531,7 @@ activationMatches: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2194`
+Defined in `module/Workflow.ts:2233`
 
 ### activeDefenceDC
 
@@ -535,7 +541,7 @@ activeDefenceDC: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2225`
+Defined in `module/Workflow.ts:2264`
 
 ### activeDefenceRolls
 
@@ -545,7 +551,7 @@ activeDefenceRolls: Record<string, Roll> | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2255`
+Defined in `module/Workflow.ts:2294`
 
 ### activity
 
@@ -555,7 +561,7 @@ activity: Activity
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:909`
+Defined in `module/Workflow.ts:928`
 
 ### activityHasSave
 
@@ -565,7 +571,7 @@ activityHasSave: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1844`
+Defined in `module/Workflow.ts:1876`
 
 ### actor
 
@@ -575,7 +581,7 @@ actor: Actor.Implementation
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:846`
+Defined in `module/Workflow.ts:865`
 
 ### addedActivities
 
@@ -585,7 +591,7 @@ addedActivities: AddedActivity[]
 
 The use's added activities, in order: those whose activity the use has
 
-Defined in `module/Workflow.ts:1345`
+Defined in `module/Workflow.ts:1377`
 
 ### advantage
 
@@ -595,7 +601,7 @@ advantage: boolean | undefined
 
 Effective advantage / disadvantage: true, false when suppressed, undefined with no sources Backward compatibility setters. `true` adds one source, `false` clears the side's sources (suppression is kept), `undefined` resets the whole advantage state.
 
-Defined in `module/Workflow.ts:1689`
+Defined in `module/Workflow.ts:1721`
 
 ### allOtherEffectTargets
 
@@ -605,7 +611,7 @@ allOtherEffectTargets: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:3366`
+Defined in `module/Workflow.ts:3416`
 
 ### ammunition
 
@@ -615,7 +621,7 @@ ammunition: Item.Implementation | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2149`
+Defined in `module/Workflow.ts:2186`
 
 ### ammunitionActivity
 
@@ -625,7 +631,7 @@ ammunitionActivity: any | undefined
 
 An activity carried by the loaded ammunition. Independent of otherActivity — both can run.
 
-Defined in `module/Workflow.ts:2151`
+Defined in `module/Workflow.ts:2188`
 
 ### ammunitionDamageMatches
 
@@ -635,7 +641,7 @@ ammunitionDamageMatches: TokenDocumentSet | undefined
 
 The targets the ammunition's damage applies to: hit targets passing its own use condition.
 
-Defined in `module/Workflow.ts:1510`
+Defined in `module/Workflow.ts:1542`
 
 ### ammunitionLines
 
@@ -645,7 +651,7 @@ ammunitionLines: OnUseTable
 
 The ammunition's lines, a blank name its ammunition activity's macro, else its own
 
-Defined in `module/Workflow.ts:1985`
+Defined in `module/Workflow.ts:2022`
 
 ### ammunitionSpent
 
@@ -655,7 +661,7 @@ ammunitionSpent: number
 
 The pieces of ammunition the use's attacks have spent (on the card)
 
-Defined in `module/Workflow.ts:3378`
+Defined in `module/Workflow.ts:3428`
 
 ### AoO
 
@@ -665,7 +671,7 @@ AoO: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1102`
+Defined in `module/Workflow.ts:1132`
 
 ### assembledSteps
 
@@ -675,7 +681,7 @@ assembledSteps: AssembledSteps
 
 This use's changes to its flow (steps/assembly.ts): the global changes whose `when` applies and its call's (`workflowOptions.steps`), worked out when it first runs a step and stored on the card for a rebuild.
 
-Defined in `module/Workflow.ts:2970`
+Defined in `module/Workflow.ts:3020`
 
 ### attackingToken
 
@@ -685,7 +691,7 @@ attackingToken: Token | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:954`
+Defined in `module/Workflow.ts:973`
 
 ### attackingTokenDocument
 
@@ -695,7 +701,7 @@ attackingTokenDocument: TokenDocument.Implementation | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:957`
+Defined in `module/Workflow.ts:976`
 
 ### attackMode
 
@@ -705,7 +711,7 @@ attackMode: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2257`
+Defined in `module/Workflow.ts:2296`
 
 ### attackReasons
 
@@ -715,7 +721,7 @@ attackReasons: AttackModifier[]
 
 The attack's advantage and disadvantage reasons that carry an image (rollModifiers contributors), shown on its roll
 
-Defined in `module/Workflow.ts:2222`
+Defined in `module/Workflow.ts:2261`
 
 ### attackRoll
 
@@ -725,7 +731,7 @@ attackRoll: Roll | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1570`
+Defined in `module/Workflow.ts:1602`
 
 ### attackRollCount
 
@@ -735,7 +741,7 @@ attackRollCount: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1590`
+Defined in `module/Workflow.ts:1622`
 
 ### attackRollModifierTracker
 
@@ -745,7 +751,7 @@ attackRollModifierTracker: RollModifierTracker
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1595`
+Defined in `module/Workflow.ts:1627`
 
 ### attackTotal
 
@@ -755,7 +761,7 @@ attackTotal: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1583`
+Defined in `module/Workflow.ts:1615`
 
 ### baseReplaced
 
@@ -765,7 +771,7 @@ baseReplaced: string[]
 
 The targets for whom an added activity's damage takes the place of the base damage part (settleBaseReplaced)
 
-Defined in `module/Workflow.ts:1406`
+Defined in `module/Workflow.ts:1438`
 
 ### beforeDamageBonuses
 
@@ -775,7 +781,7 @@ beforeDamageBonuses: OfferedBonus[]
 
 Those taken: parts of the damage roll (damageRollParts), settled after it
 
-Defined in `module/Workflow.ts:6991`
+Defined in `module/Workflow.ts:7030`
 
 ### bonusDamageDetail
 
@@ -785,7 +791,7 @@ bonusDamageDetail: DamageDescription[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1900`
+Defined in `module/Workflow.ts:1932`
 
 ### bonusDamageFlavor
 
@@ -795,7 +801,7 @@ bonusDamageFlavor: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2039`
+Defined in `module/Workflow.ts:2076`
 
 ### bonusDamageRoll
 
@@ -805,7 +811,7 @@ bonusDamageRoll: Roll<EmptyObject> | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1804`
+Defined in `module/Workflow.ts:1836`
 
 ### bonusDamageRolls
 
@@ -815,7 +821,7 @@ bonusDamageRolls: Roll[] | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1872`
+Defined in `module/Workflow.ts:1904`
 
 ### bonusDamageTotal
 
@@ -825,7 +831,17 @@ bonusDamageTotal: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2212`
+Defined in `module/Workflow.ts:2251`
+
+### castChoices
+
+```ts
+castChoices: Record<string, unknown>
+```
+
+The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by rule id: those the use that launched it gave it, and its own. A use it launches is given them; a new cast has none
+
+Defined in `module/Workflow.ts:1019`
 
 ### castData
 
@@ -835,7 +851,7 @@ castData: { castLevel?: number; /** The applying save's DC, recorded on the effe
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2271`
+Defined in `module/Workflow.ts:2310`
 
 ### challengeModeScale
 
@@ -845,7 +861,7 @@ challengeModeScale: Record<string, number> | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2254`
+Defined in `module/Workflow.ts:2293`
 
 ### chargedCost
 
@@ -855,7 +871,7 @@ chargedCost: Record<string, number>
 
 What the economy ledger charged for this use (chargeUse): handed back if the use is aborted
 
-Defined in `module/Workflow.ts:2155`
+Defined in `module/Workflow.ts:2192`
 
 ### chatCard
 
@@ -865,7 +881,7 @@ chatCard: ChatMessage<"base" | ModuleSubType | "midi-qol.damage" | "midi-qol.not
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2044`
+Defined in `module/Workflow.ts:2081`
 
 ### chatRolls
 
@@ -875,7 +891,7 @@ chatRolls: Roll[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:5396`
+Defined in `module/Workflow.ts:5438`
 
 ### choices
 
@@ -885,7 +901,17 @@ choices: Record<string, ChoiceValue>
 
 The use's choices (lib/choices.ts) by id: those the Choices step stored, and dnd5e's own damage type pick (`damageType`, read from the rolls) unless the activity declares a choice of that id
 
-Defined in `module/Workflow.ts:984`
+Defined in `module/Workflow.ts:1003`
+
+### choicesAsked
+
+```ts
+choicesAsked: boolean
+```
+
+The Choices step has run: areas placed before it wait for it (their first entries read the choices)
+
+Defined in `module/Workflow.ts:1998`
 
 ### concentrationId
 
@@ -895,7 +921,7 @@ concentrationId: string | undefined
 
 The id of the concentration effect this use began, from the usage card.
 
-Defined in `module/Workflow.ts:2117`
+Defined in `module/Workflow.ts:2154`
 
 ### conditionData
 
@@ -905,7 +931,17 @@ conditionData: any | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2218`
+Defined in `module/Workflow.ts:2257`
+
+### consume
+
+```ts
+consume: UseConsume
+```
+
+What the use spends, as it started (lib/useConsume.ts): the economy checks and the charge read it
+
+Defined in `module/Workflow.ts:2194`
 
 ### contributionTotals
 
@@ -915,7 +951,7 @@ contributionTotals: Record<string, number>
 
 The named contributions' rolled totals (a rule's damage `as`), read by the use's later rules as rolls.<name>
 
-Defined in `module/Workflow.ts:6676`
+Defined in `module/Workflow.ts:6711`
 
 ### criticalHits
 
@@ -925,7 +961,7 @@ criticalHits: TokenDocumentSet
 
 The targets the attack is a critical against, as last decided
 
-Defined in `module/Workflow.ts:1684`
+Defined in `module/Workflow.ts:1716`
 
 ### criticalSaves
 
@@ -935,7 +971,7 @@ criticalSaves: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1947`
+Defined in `module/Workflow.ts:1979`
 
 ### currentAction
 
@@ -945,7 +981,7 @@ currentAction: StateMethod | undefined
 
 The current step's method: compatible with comparing against `workflow.WorkflowState_<name>`
 
-Defined in `module/Workflow.ts:1182`
+Defined in `module/Workflow.ts:1212`
 
 ### currentStep
 
@@ -955,7 +991,7 @@ currentStep: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1178`
+Defined in `module/Workflow.ts:1208`
 
 ### d20AttackRoll
 
@@ -965,7 +1001,7 @@ d20AttackRoll: number
 
 The attack's d20 result (-1 with no attack roll, or none counting as a d20)
 
-Defined in `module/Workflow.ts:1317`
+Defined in `module/Workflow.ts:1349`
 
 ### damageDetail
 
@@ -975,7 +1011,7 @@ damageDetail: DamageDescription[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1897`
+Defined in `module/Workflow.ts:1929`
 
 ### damageFlavor
 
@@ -985,7 +1021,7 @@ damageFlavor: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2053`
+Defined in `module/Workflow.ts:2090`
 
 ### damageItem
 
@@ -995,7 +1031,7 @@ damageItem: DamageListEntry | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2253`
+Defined in `module/Workflow.ts:2292`
 
 ### damageList
 
@@ -1005,7 +1041,7 @@ damageList: DamageListEntry[]
 
 Each target's damage record from the damage application
 
-Defined in `module/Workflow.ts:1111`
+Defined in `module/Workflow.ts:1141`
 
 ### damageOnly
 
@@ -1015,7 +1051,7 @@ damageOnly: boolean
 
 A damage roll on its own (rerollDamage, DamageOnlyWorkflow): targets, hits and saves given; no effects or use-level passes
 
-Defined in `module/Workflow.ts:1283`
+Defined in `module/Workflow.ts:1315`
 
 ### damageRoll
 
@@ -1025,7 +1061,7 @@ damageRoll: Roll | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1800`
+Defined in `module/Workflow.ts:1832`
 
 ### damageRollCount
 
@@ -1035,7 +1071,7 @@ damageRollCount: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1903`
+Defined in `module/Workflow.ts:1935`
 
 ### damageRolls
 
@@ -1045,7 +1081,7 @@ damageRolls: Roll[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1869`
+Defined in `module/Workflow.ts:1901`
 
 ### damageRules
 
@@ -1055,7 +1091,7 @@ damageRules: DamageRules | undefined
 
 dnd5e 6.1's attacker ignore/downgrade rules from the use's damage rolls, applied to every target's damage
 
-Defined in `module/Workflow.ts:1287`
+Defined in `module/Workflow.ts:1319`
 
 ### damageTotal
 
@@ -1065,7 +1101,7 @@ damageTotal: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1885`
+Defined in `module/Workflow.ts:1917`
 
 ### defaultDamageType
 
@@ -1075,7 +1111,7 @@ defaultDamageType: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1906`
+Defined in `module/Workflow.ts:1938`
 
 ### deferredConcentration
 
@@ -1085,7 +1121,7 @@ deferredConcentration: { scaling?: number, end?: string } | undefined
 
 Set when MidiActivityMixin suppressed dnd5e's concentration so it can be started after the workflow's checks pass. Carries what Activity#use would have used. Cleared once begun.
 
-Defined in `module/Workflow.ts:1926`
+Defined in `module/Workflow.ts:1958`
 
 ### deferredEconomy
 
@@ -1095,7 +1131,7 @@ deferredEconomy: { options: import("./activities/useChecks.js").EconomyCheckOpti
 
 The bonus action and reaction checks, deferred until after dnd5e's usage dialog (useChecks.economyChecks)
 
-Defined in `module/Workflow.ts:2263`
+Defined in `module/Workflow.ts:2302`
 
 ### diceRoll
 
@@ -1105,7 +1141,7 @@ diceRoll: number
 
 The value the attack's d20 counts as (a minimum or maximum applied)
 
-Defined in `module/Workflow.ts:1577`
+Defined in `module/Workflow.ts:1609`
 
 ### disadvantage
 
@@ -1115,7 +1151,7 @@ disadvantage: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1690`
+Defined in `module/Workflow.ts:1722`
 
 ### effectActivationCondition
 
@@ -1125,7 +1161,7 @@ effectActivationCondition: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2088`
+Defined in `module/Workflow.ts:2125`
 
 ### effectsAlreadyExpired
 
@@ -1135,7 +1171,7 @@ effectsAlreadyExpired: string[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1909`
+Defined in `module/Workflow.ts:1941`
 
 ### effectTargets
 
@@ -1145,7 +1181,7 @@ effectTargets: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2189`
+Defined in `module/Workflow.ts:2228`
 
 ### effectTargetsOnSave
 
@@ -1155,7 +1191,7 @@ effectTargetsOnSave: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2203`
+Defined in `module/Workflow.ts:2242`
 
 ### executingStates
 
@@ -1165,7 +1201,7 @@ executingStates: number
 
 Running performState calls: above 0 while the workflow executes, 0 when it is paused, finished or failed.
 
-Defined in `module/Workflow.ts:2175`
+Defined in `module/Workflow.ts:2214`
 
 ### expectedTemplateCount
 
@@ -1175,7 +1211,7 @@ expectedTemplateCount: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1068`
+Defined in `module/Workflow.ts:1098`
 
 ### failedSaves
 
@@ -1185,7 +1221,7 @@ failedSaves: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1941`
+Defined in `module/Workflow.ts:1973`
 
 ### failure
 
@@ -1195,7 +1231,7 @@ failure: { reason: string } | undefined
 
 Why the use failed (Workflow#fail): it stopped as an abort does, its card kept and marked with this
 
-Defined in `module/Workflow.ts:2157`
+Defined in `module/Workflow.ts:2196`
 
 ### flavor
 
@@ -1205,7 +1241,7 @@ flavor: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2256`
+Defined in `module/Workflow.ts:2295`
 
 ### flowId
 
@@ -1215,7 +1251,7 @@ flowId: string
 
 The flow this workflow follows (steps/flows.ts)
 
-Defined in `module/Workflow.ts:1217`
+Defined in `module/Workflow.ts:1249`
 
 ### forceApplyEffects
 
@@ -1225,7 +1261,7 @@ forceApplyEffects: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2159`
+Defined in `module/Workflow.ts:2198`
 
 ### fumbleAttacks
 
@@ -1235,7 +1271,7 @@ fumbleAttacks: TokenDocumentSet
 
 The targets the attack is a fumble against, as last decided
 
-Defined in `module/Workflow.ts:1686`
+Defined in `module/Workflow.ts:1718`
 
 ### fumbleSaves
 
@@ -1245,7 +1281,7 @@ fumbleSaves: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1945`
+Defined in `module/Workflow.ts:1977`
 
 ### gmEdits
 
@@ -1255,7 +1291,7 @@ gmEdits: GmEdits
 
 The GM's changes to the outcome (lib/holds.ts)
 
-Defined in `module/Workflow.ts:1003`
+Defined in `module/Workflow.ts:1033`
 
 ### grantedAttackBonusInRollUuid
 
@@ -1265,7 +1301,7 @@ grantedAttackBonusInRollUuid: string | null | undefined
 
 The target whose granted attack bonus is already in the attack roll, so checkHits doesn't add it again.
 
-Defined in `module/Workflow.ts:2220`
+Defined in `module/Workflow.ts:2259`
 
 ### hasSave
 
@@ -1275,7 +1311,7 @@ hasSave: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2092`
+Defined in `module/Workflow.ts:2129`
 
 ### healingAdjustedBonusDamageTotal
 
@@ -1285,7 +1321,7 @@ healingAdjustedBonusDamageTotal: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:3363`
+Defined in `module/Workflow.ts:3413`
 
 ### healingAdjustedDamageTotal
 
@@ -1295,7 +1331,7 @@ healingAdjustedDamageTotal: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:3362`
+Defined in `module/Workflow.ts:3412`
 
 ### healingAdjustedOtherDamageTotal
 
@@ -1305,7 +1341,7 @@ healingAdjustedOtherDamageTotal: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:3364`
+Defined in `module/Workflow.ts:3414`
 
 ### hitDisplayData
 
@@ -1315,7 +1351,7 @@ hitDisplayData: Record<string, { ac?: number; acClass: string; acDisplay?: strin
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1740`
+Defined in `module/Workflow.ts:1772`
 
 ### hitTargets
 
@@ -1325,7 +1361,7 @@ hitTargets: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1323`
+Defined in `module/Workflow.ts:1355`
 
 ### hitTargetsEC
 
@@ -1335,7 +1371,7 @@ hitTargetsEC: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1326`
+Defined in `module/Workflow.ts:1358`
 
 ### hold
 
@@ -1345,7 +1381,7 @@ hold: UseHold | undefined
 
 Where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't
 
-Defined in `module/Workflow.ts:997`
+Defined in `module/Workflow.ts:1027`
 
 ### holdsReleased
 
@@ -1355,7 +1391,7 @@ holdsReleased: readonly string[]
 
 The hold points released (the hold step, run again, goes on)
 
-Defined in `module/Workflow.ts:1000`
+Defined in `module/Workflow.ts:1030`
 
 ### id
 
@@ -1365,7 +1401,7 @@ id: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1156`
+Defined in `module/Workflow.ts:1186`
 
 ### ids
 
@@ -1375,7 +1411,7 @@ ids: string[]
 
 Its key and every id it has had: what a handler narrowed to the use may have been given
 
-Defined in `module/Workflow.ts:1160`
+Defined in `module/Workflow.ts:1190`
 
 ### inCombat
 
@@ -1385,7 +1421,7 @@ inCombat: boolean
 
 When the use started, the actor was a combatant (of any combat)
 
-Defined in `module/Workflow.ts:1097`
+Defined in `module/Workflow.ts:1127`
 
 ### inStepRoll
 
@@ -1395,7 +1431,7 @@ inStepRoll: boolean
 
 A step is awaiting a roll it started: the roll's resume is the step's answer
 
-Defined in `module/Workflow.ts:2662`
+Defined in `module/Workflow.ts:2701`
 
 ### isCritical
 
@@ -1405,7 +1441,7 @@ isCritical: boolean
 
 The attack's critical: against the target being checked while its hit is worked out, then against any target it hit (the damage's, while damage is one roll for every target), else the roll's own. Setting it decides for every target.
 
-Defined in `module/Workflow.ts:1250`
+Defined in `module/Workflow.ts:1282`
 
 ### isFumble
 
@@ -1415,7 +1451,7 @@ isFumble: boolean
 
 The attack's fumble: against the target being checked, then against any target, else the roll's own
 
-Defined in `module/Workflow.ts:1261`
+Defined in `module/Workflow.ts:1293`
 
 ### isHit
 
@@ -1425,7 +1461,7 @@ isHit: boolean
 
 Whether the attack hit: a target hit, or with hits not checked the attack roll's own result
 
-Defined in `module/Workflow.ts:1271`
+Defined in `module/Workflow.ts:1303`
 
 ### isHitEC
 
@@ -1435,7 +1471,7 @@ isHitEC: boolean
 
 Whether the attack was a glancing blow on a target (Challenge Mode Armor: at least its EC, not above its AC)
 
-Defined in `module/Workflow.ts:1275`
+Defined in `module/Workflow.ts:1307`
 
 ### isTurn
 
@@ -1445,7 +1481,7 @@ isTurn: boolean
 
 When the use started, it was the actor's turn in a started combat
 
-Defined in `module/Workflow.ts:1100`
+Defined in `module/Workflow.ts:1130`
 
 ### item
 
@@ -1455,7 +1491,7 @@ item: Item.Implementation
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:935`
+Defined in `module/Workflow.ts:954`
 
 ### itemCardId
 
@@ -1465,7 +1501,7 @@ itemCardId: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2048`
+Defined in `module/Workflow.ts:2085`
 
 ### itemCardUuid
 
@@ -1475,7 +1511,7 @@ itemCardUuid: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:792`
+Defined in `module/Workflow.ts:801`
 
 ### itemId
 
@@ -1485,7 +1521,7 @@ itemId: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2059`
+Defined in `module/Workflow.ts:2096`
 
 ### itemUsesBonusAction
 
@@ -1495,7 +1531,7 @@ itemUsesBonusAction: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2259`
+Defined in `module/Workflow.ts:2298`
 
 ### itemUsesReaction
 
@@ -1505,7 +1541,7 @@ itemUsesReaction: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2258`
+Defined in `module/Workflow.ts:2297`
 
 ### itemUuid
 
@@ -1515,7 +1551,7 @@ itemUuid: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2069`
+Defined in `module/Workflow.ts:2106`
 
 ### key
 
@@ -1525,7 +1561,7 @@ key: string
 
 The use's own key, from its start to its end: what to narrow a handler to (`about: { use: workflow.key }`) before its card, and so its id, exists
 
-Defined in `module/Workflow.ts:1158`
+Defined in `module/Workflow.ts:1188`
 
 ### longRangeAttack
 
@@ -1535,7 +1571,7 @@ longRangeAttack: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2162`
+Defined in `module/Workflow.ts:2201`
 
 ### macroPass
 
@@ -1545,7 +1581,7 @@ macroPass: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2223`
+Defined in `module/Workflow.ts:2262`
 
 ### maxTransitionCount
 
@@ -1555,7 +1591,7 @@ maxTransitionCount: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2176`
+Defined in `module/Workflow.ts:2215`
 
 ### midiTargetDetail
 
@@ -1565,7 +1601,7 @@ midiTargetDetail: Record<string, { uncannyDodge?: unknown, uncannyDodgeIcon?: un
 
 What the damage calculation applied that the card shows, by token uuid (set once it has run)
 
-Defined in `module/Workflow.ts:2227`
+Defined in `module/Workflow.ts:2266`
 
 ### needItemCard
 
@@ -1575,7 +1611,7 @@ needItemCard: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:906`
+Defined in `module/Workflow.ts:925`
 
 ### needsHitTargetsDisplayed
 
@@ -1585,7 +1621,7 @@ needsHitTargetsDisplayed: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2217`
+Defined in `module/Workflow.ts:2256`
 
 ### needTemplate
 
@@ -1595,7 +1631,7 @@ needTemplate: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2065`
+Defined in `module/Workflow.ts:2102`
 
 ### noAdvantage
 
@@ -1605,7 +1641,7 @@ noAdvantage: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1705`
+Defined in `module/Workflow.ts:1737`
 
 ### noDisadvantage
 
@@ -1615,7 +1651,7 @@ noDisadvantage: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1715`
+Defined in `module/Workflow.ts:1747`
 
 ### otherActivationFails
 
@@ -1625,7 +1661,7 @@ otherActivationFails: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2198`
+Defined in `module/Workflow.ts:2237`
 
 ### otherActivationMatches
 
@@ -1635,7 +1671,7 @@ otherActivationMatches: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2196`
+Defined in `module/Workflow.ts:2235`
 
 ### otherActivity
 
@@ -1645,7 +1681,7 @@ otherActivity: Activity | null | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1812`
+Defined in `module/Workflow.ts:1844`
 
 ### otherActivityOrAmmunition
 
@@ -1655,7 +1691,7 @@ otherActivityOrAmmunition: any
 
 The other activity if there is one, otherwise the ammunition's. Used where the question is "does the extra activity have a save/check", which decides how otherEffectTargets is derived — ammunition effects share that collection, so its save must count when the item has no other activity of its own.
 
-Defined in `module/Workflow.ts:1822`
+Defined in `module/Workflow.ts:1854`
 
 ### otherConsumed
 
@@ -1665,7 +1701,7 @@ otherConsumed: object | false | undefined
 
 What the other activity's use consumed, false when declined or skipped, undefined until settled (on the card)
 
-Defined in `module/Workflow.ts:3382`
+Defined in `module/Workflow.ts:3432`
 
 ### otherDamageConfig
 
@@ -1675,7 +1711,7 @@ otherDamageConfig: RollProcessConfig | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2192`
+Defined in `module/Workflow.ts:2231`
 
 ### otherDamageDetail
 
@@ -1685,7 +1721,7 @@ otherDamageDetail: DamageDescription[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1898`
+Defined in `module/Workflow.ts:1930`
 
 ### otherDamageDialog
 
@@ -1695,7 +1731,7 @@ otherDamageDialog: RollDialogConfig | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2193`
+Defined in `module/Workflow.ts:2232`
 
 ### otherDamageFlavor
 
@@ -1705,7 +1741,7 @@ otherDamageFlavor: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2073`
+Defined in `module/Workflow.ts:2110`
 
 ### otherDamageMatches
 
@@ -1715,7 +1751,7 @@ otherDamageMatches: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1500`
+Defined in `module/Workflow.ts:1532`
 
 ### otherDamageRoll
 
@@ -1725,7 +1761,7 @@ otherDamageRoll: Roll | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1808`
+Defined in `module/Workflow.ts:1840`
 
 ### otherDamageRolls
 
@@ -1735,7 +1771,7 @@ otherDamageRolls: Roll[] | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1875`
+Defined in `module/Workflow.ts:1907`
 
 ### otherDamageSettled
 
@@ -1745,7 +1781,7 @@ otherDamageSettled: boolean
 
 The use's damage roll has rolled (or deferred) its added activities' damage: one added later rolls its own
 
-Defined in `module/Workflow.ts:1454`
+Defined in `module/Workflow.ts:1486`
 
 ### otherDamageTotal
 
@@ -1755,7 +1791,7 @@ otherDamageTotal: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2207`
+Defined in `module/Workflow.ts:2246`
 
 ### otherEffectActivationCondition
 
@@ -1765,7 +1801,7 @@ otherEffectActivationCondition: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2101`
+Defined in `module/Workflow.ts:2138`
 
 ### otherEffectTargets
 
@@ -1775,7 +1811,7 @@ otherEffectTargets: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2200`
+Defined in `module/Workflow.ts:2239`
 
 ### otherEffectTargetsOnSave
 
@@ -1785,7 +1821,7 @@ otherEffectTargetsOnSave: TokenDocumentSet | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2205`
+Defined in `module/Workflow.ts:2244`
 
 ### otherSaveActivity
 
@@ -1795,7 +1831,7 @@ otherSaveActivity: Activity | undefined
 
 The save behind the other damage: the item's own other activity's, else the ammunition's.
 
-Defined in `module/Workflow.ts:1852`
+Defined in `module/Workflow.ts:1884`
 
 ### otherScaling
 
@@ -1805,7 +1841,7 @@ otherScaling: number | undefined
 
 The scaling the other activity was used at, when it was chosen
 
-Defined in `module/Workflow.ts:3389`
+Defined in `module/Workflow.ts:3439`
 
 ### otherUseCondition
 
@@ -1815,7 +1851,7 @@ otherUseCondition: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2097`
+Defined in `module/Workflow.ts:2134`
 
 ### outcome
 
@@ -1825,7 +1861,7 @@ outcome: WorkflowOutcome
 
 How the use ended up, for the stages after it: "ok" unless one of the genuine early exits or every target missed
 
-Defined in `module/Workflow.ts:2161`
+Defined in `module/Workflow.ts:2200`
 
 ### ownsCard
 
@@ -1835,7 +1871,7 @@ ownsCard: boolean
 
 A workflow keeps its state on its own card, the one it is registered under; never on another workflow's card
 
-Defined in `module/Workflow.ts:802`
+Defined in `module/Workflow.ts:811`
 
 ### pendingSaves
 
@@ -1845,7 +1881,7 @@ pendingSaves: PendingSaves
 
 The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers)
 
-Defined in `module/Workflow.ts:1964`
+Defined in `module/Workflow.ts:2001`
 
 ### postAttackRollState
 
@@ -1855,7 +1891,7 @@ postAttackRollState: WorkflowState
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:3150`
+Defined in `module/Workflow.ts:3200`
 
 ### postSummonHookId
 
@@ -1865,7 +1901,7 @@ postSummonHookId: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2166`
+Defined in `module/Workflow.ts:2205`
 
 ### preSelectedTargets
 
@@ -1875,7 +1911,7 @@ preSelectedTargets: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2164`
+Defined in `module/Workflow.ts:2203`
 
 ### provokesReactions
 
@@ -1885,7 +1921,7 @@ provokesReactions: boolean
 
 The use provokes reactions (an item or the use can turn them off)
 
-Defined in `module/Workflow.ts:6074`
+Defined in `module/Workflow.ts:6112`
 
 ### rangeDetails
 
@@ -1895,7 +1931,7 @@ rangeDetails: RangeCheckResult | undefined
 
 The range check's answer (its attacking token a TokenDocument, as the range contract carries)
 
-Defined in `module/Workflow.ts:2265`
+Defined in `module/Workflow.ts:2304`
 
 ### rangeTargeting
 
@@ -1905,7 +1941,7 @@ rangeTargeting: boolean
 
 Targets from an emanation with no template
 
-Defined in `module/Workflow.ts:2180`
+Defined in `module/Workflow.ts:2219`
 
 ### rawBonusDamageDetail
 
@@ -1915,7 +1951,7 @@ rawBonusDamageDetail: DamageDescription[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1894`
+Defined in `module/Workflow.ts:1926`
 
 ### rawDamageDetail
 
@@ -1925,7 +1961,7 @@ rawDamageDetail: DamageDescription[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1892`
+Defined in `module/Workflow.ts:1924`
 
 ### rawOtherDamageDetail
 
@@ -1935,7 +1971,17 @@ rawOtherDamageDetail: DamageDescription[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1893`
+Defined in `module/Workflow.ts:1925`
+
+### reactedThisUse
+
+```ts
+reactedThisUse: Set<string>
+```
+
+The actors (uuid) that took a reaction during this use: none is offered them again in it, in combat or not
+
+Defined in `module/Workflow.ts:1996`
 
 ### readOnly
 
@@ -1945,7 +1991,7 @@ readOnly: boolean
 
 A copy of another user's workflow (getWorkflow): it does not run or write the card
 
-Defined in `module/Workflow.ts:799`
+Defined in `module/Workflow.ts:808`
 
 ### redirections
 
@@ -1955,7 +2001,7 @@ redirections: readonly UseRedirection[]
 
 The use's redirections, in order: a target replaced by another (`to`), or dropped / missed (`to` absent)
 
-Defined in `module/Workflow.ts:1007`
+Defined in `module/Workflow.ts:1037`
 
 ### rollConfigs
 
@@ -1965,7 +2011,7 @@ rollConfigs: { attack?: { config: object, dialog: object, message: object }, dam
 
 dnd5e's config of this use's latest attack and damage rolls (midi's roll wraps record them), for rollBonuses
 
-Defined in `module/Workflow.ts:7131`
+Defined in `module/Workflow.ts:7170`
 
 ### rollOptions
 
@@ -1975,7 +2021,7 @@ rollOptions: WorkflowRollOptions
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2270`
+Defined in `module/Workflow.ts:2309`
 
 ### rolls
 
@@ -1985,7 +2031,7 @@ rolls: Roll[]
 
 The card's rolls
 
-Defined in `module/Workflow.ts:1865`
+Defined in `module/Workflow.ts:1897`
 
 ### saveActivity
 
@@ -1995,7 +2041,7 @@ saveActivity: Activity | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1847`
+Defined in `module/Workflow.ts:1879`
 
 ### saveActivityDetails
 
@@ -2005,7 +2051,7 @@ saveActivityDetails: ActivitySave | ActivityCheck | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1855`
+Defined in `module/Workflow.ts:1887`
 
 ### saveCoverBonuses
 
@@ -2015,7 +2061,7 @@ saveCoverBonuses: Record<string, number> | undefined
 
 Each save target's calculated cover by token uuid, from before the saves were asked for (prepareSaveCover); unset between saves
 
-Defined in `module/Workflow.ts:6300`
+Defined in `module/Workflow.ts:6337`
 
 ### saveDC
 
@@ -2025,7 +2071,7 @@ saveDC: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2251`
+Defined in `module/Workflow.ts:2290`
 
 ### saveDetails
 
@@ -2035,7 +2081,7 @@ saveDetails: SaveDetails | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2252`
+Defined in `module/Workflow.ts:2291`
 
 ### saveDisplayData
 
@@ -2045,7 +2091,7 @@ saveDisplayData: { gmName: string; img: string; targetClass: string; target: Tok
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1765`
+Defined in `module/Workflow.ts:1797`
 
 ### saveDisplayFlavor
 
@@ -2055,17 +2101,17 @@ saveDisplayFlavor: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1151`
+Defined in `module/Workflow.ts:1181`
 
 ### saveItem
 
 ```ts
-saveItem: Item<"base" | ModuleSubType>
+saveItem: Item<"weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" |…
 ```
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1859`
+Defined in `module/Workflow.ts:1891`
 
 ### saveResults
 
@@ -2075,7 +2121,7 @@ saveResults: Roll[] | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2172`
+Defined in `module/Workflow.ts:2211`
 
 ### saves
 
@@ -2085,7 +2131,7 @@ saves: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1933`
+Defined in `module/Workflow.ts:1965`
 
 ### saveTargetsDisplayed
 
@@ -2095,7 +2141,7 @@ saveTargetsDisplayed: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:3365`
+Defined in `module/Workflow.ts:3415`
 
 ### selfTargeted
 
@@ -2105,7 +2151,7 @@ selfTargeted: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2177`
+Defined in `module/Workflow.ts:2216`
 
 ### semiSuperSavers
 
@@ -2115,7 +2161,7 @@ semiSuperSavers: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1938`
+Defined in `module/Workflow.ts:1970`
 
 ### sequenceId
 
@@ -2125,7 +2171,7 @@ sequenceId: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2267`
+Defined in `module/Workflow.ts:2306`
 
 ### shouldRollDamage
 
@@ -2135,7 +2181,7 @@ shouldRollDamage: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2105`
+Defined in `module/Workflow.ts:2142`
 
 ### showsTargetsToUser
 
@@ -2145,7 +2191,7 @@ showsTargetsToUser: boolean
 
 A person drives this use, so its template's targets are shown as the player's. Not a use given its targets, one started by completeActivityUse or attack per target (a sequence), a trap or over-time.
 
-Defined in `module/Workflow.ts:2758`
+Defined in `module/Workflow.ts:2806`
 
 ### speaker
 
@@ -2155,7 +2201,7 @@ speaker: ChatMessage.SpeakerData
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:945`
+Defined in `module/Workflow.ts:964`
 
 ### spellLevel
 
@@ -2165,7 +2211,7 @@ spellLevel: number
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2122`
+Defined in `module/Workflow.ts:2159`
 
 ### spentAmmunitionData
 
@@ -2175,7 +2221,7 @@ spentAmmunitionData: Item.CreateData | undefined
 
 The ammunition as it was when its last piece was spent and deleted (on the card); older cards' flag is still read
 
-Defined in `module/Workflow.ts:3369`
+Defined in `module/Workflow.ts:3419`
 
 ### stateTransitionCount
 
@@ -2185,7 +2231,7 @@ stateTransitionCount: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2173`
+Defined in `module/Workflow.ts:2212`
 
 ### summonedCreatures
 
@@ -2195,7 +2241,7 @@ summonedCreatures: TokenDocument.Implementation[] | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2167`
+Defined in `module/Workflow.ts:2206`
 
 ### superSavers
 
@@ -2205,7 +2251,7 @@ superSavers: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1936`
+Defined in `module/Workflow.ts:1968`
 
 ### suspended
 
@@ -2215,7 +2261,7 @@ suspended: boolean
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1174`
+Defined in `module/Workflow.ts:1204`
 
 ### systemCard
 
@@ -2225,7 +2271,7 @@ systemCard: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2152`
+Defined in `module/Workflow.ts:2189`
 
 ### tag
 
@@ -2235,7 +2281,7 @@ tag: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2224`
+Defined in `module/Workflow.ts:2263`
 
 ### tagSnapshots
 
@@ -2245,7 +2291,7 @@ tagSnapshots: readonly TagSnapshot[]
 
 Snapshot tags fixed at the use's resolution (lib/tags.ts)
 
-Defined in `module/Workflow.ts:1061`
+Defined in `module/Workflow.ts:1091`
 
 ### targetACModifiers
 
@@ -2255,7 +2301,7 @@ targetACModifiers: Map<string, number>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2268`
+Defined in `module/Workflow.ts:2307`
 
 ### targetDamage
 
@@ -2265,7 +2311,7 @@ targetDamage: Record<string, DamageListEntry[]> | undefined
 
 Each target's damage entries, one per list
 
-Defined in `module/Workflow.ts:1120`
+Defined in `module/Workflow.ts:1150`
 
 ### targetDescriptors
 
@@ -2275,7 +2321,7 @@ targetDescriptors: Array<CombinedTargetDescriptor> | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1725`
+Defined in `module/Workflow.ts:1757`
 
 ### targetedDamageBonuses
 
@@ -2285,7 +2331,7 @@ targetedDamageBonuses: { targets: string[], amount: number, type: string, label:
 
 rollBonuses' damage bonuses for particular targets, added to those targets' damage by midi's damageModifiers contributor
 
-Defined in `module/Workflow.ts:6946`
+Defined in `module/Workflow.ts:6985`
 
 ### targets
 
@@ -2295,7 +2341,7 @@ targets: TokenDocumentSet
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:968`
+Defined in `module/Workflow.ts:987`
 
 ### targetSaveDetails
 
@@ -2305,7 +2351,7 @@ targetSaveDetails: Record<string, SaveDetails> | undefined
 
 Per-target SaveDetails for attribution tracking
 
-Defined in `module/Workflow.ts:2229`
+Defined in `module/Workflow.ts:2268`
 
 ### targetsCanSee
 
@@ -2315,7 +2361,7 @@ targetsCanSee: Set<Token.Implementation>
 
 The targets that see / sense the actor; `tokenCanSee` / `tokenCanSense`: the targets the actor sees / senses
 
-Defined in `module/Workflow.ts:973`
+Defined in `module/Workflow.ts:992`
 
 ### targetsCanSense
 
@@ -2325,7 +2371,7 @@ targetsCanSense: Set<Token.Implementation>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:974`
+Defined in `module/Workflow.ts:993`
 
 ### teleportResults
 
@@ -2335,7 +2381,7 @@ teleportResults: { token: Token.Implementation, plan: unknown, moved: boolean }[
 
 A teleport activity's moves: dnd5e's TeleportMovementResult list (token, plan, moved).
 
-Defined in `module/Workflow.ts:2170`
+Defined in `module/Workflow.ts:2209`
 
 ### template
 
@@ -2345,7 +2391,7 @@ template: MeasuredTemplateDocument.Implementation | RegionDocument.Implementatio
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1080`
+Defined in `module/Workflow.ts:1110`
 
 ### templateId
 
@@ -2355,7 +2401,7 @@ templateId: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1091`
+Defined in `module/Workflow.ts:1121`
 
 ### templateTargetsComputed
 
@@ -2365,7 +2411,7 @@ templateTargetsComputed: boolean
 
 The use's targets were worked out from its templates (auto-target), not left to the player's selection
 
-Defined in `module/Workflow.ts:2764`
+Defined in `module/Workflow.ts:2812`
 
 ### templateUuid
 
@@ -2375,7 +2421,7 @@ templateUuid: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1071`
+Defined in `module/Workflow.ts:1101`
 
 ### templateUuids
 
@@ -2385,7 +2431,7 @@ templateUuids: string[]
 
 The use's templates (regions): replace the array to change it, a change in place isn't stored
 
-Defined in `module/Workflow.ts:979`
+Defined in `module/Workflow.ts:998`
 
 ### tempTargetConfirmation
 
@@ -2395,7 +2441,7 @@ tempTargetConfirmation: boolean
 
 Targets from a template that auto-targets
 
-Defined in `module/Workflow.ts:2184`
+Defined in `module/Workflow.ts:2223`
 
 ### token
 
@@ -2405,7 +2451,7 @@ token: Token.Implementation | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:856`
+Defined in `module/Workflow.ts:875`
 
 ### tokenCanSee
 
@@ -2415,7 +2461,7 @@ tokenCanSee: Set<Token.Implementation>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:975`
+Defined in `module/Workflow.ts:994`
 
 ### tokenCanSense
 
@@ -2425,7 +2471,7 @@ tokenCanSense: Set<Token.Implementation>
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:976`
+Defined in `module/Workflow.ts:995`
 
 ### tokenDocument
 
@@ -2435,7 +2481,7 @@ tokenDocument: TokenDocument.Implementation | undefined
 
 The using token's TokenDocument: what the workflow's token sets hold (workflow.token stays the placeable)
 
-Defined in `module/Workflow.ts:964`
+Defined in `module/Workflow.ts:983`
 
 ### tokenSaves
 
@@ -2445,7 +2491,7 @@ tokenSaves: Record<string, Roll> | undefined
 
 Save rolls by target uuid, from targetSaveDetails
 
-Defined in `module/Workflow.ts:2234`
+Defined in `module/Workflow.ts:2273`
 
 ### tokenUuid
 
@@ -2455,7 +2501,7 @@ tokenUuid: string | null | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:960`
+Defined in `module/Workflow.ts:979`
 
 ### trace
 
@@ -2465,7 +2511,7 @@ trace: readonly TraceStep[]
 
 The steps this use ran, in order (lib/useTrace.ts builds the whole trace from it and the outcome)
 
-Defined in `module/Workflow.ts:2990`
+Defined in `module/Workflow.ts:3040`
 
 ### tracker
 
@@ -2475,7 +2521,7 @@ tracker: RollModifierTracker
 
 Alias for attackRollModifierTracker
 
-Defined in `module/Workflow.ts:1600`
+Defined in `module/Workflow.ts:1632`
 
 ### transformedActors
 
@@ -2485,7 +2531,7 @@ transformedActors: Actor.Implementation[] | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2171`
+Defined in `module/Workflow.ts:2210`
 
 ### transformedActorUuids
 
@@ -2495,7 +2541,7 @@ transformedActorUuids: string[] | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2168`
+Defined in `module/Workflow.ts:2207`
 
 ### undoData
 
@@ -2505,7 +2551,7 @@ undoData: UndoData | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2037`
+Defined in `module/Workflow.ts:2074`
 
 ### undone
 
@@ -2515,7 +2561,7 @@ undone: boolean
 
 Undone while running or waiting: the undo deals with its card (deletes or marks it)
 
-Defined in `module/Workflow.ts:3261`
+Defined in `module/Workflow.ts:3311`
 
 ### useActiveDefence
 
@@ -2525,7 +2571,7 @@ useActiveDefence: boolean
 
 The targets roll a defence instead of the attack being checked against AC (ActiveDefenceWorkflow)
 
-Defined in `module/Workflow.ts:845`
+Defined in `module/Workflow.ts:864`
 
 ### useCondition
 
@@ -2535,7 +2581,7 @@ useCondition: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2084`
+Defined in `module/Workflow.ts:2121`
 
 ### useLines
 
@@ -2545,7 +2591,7 @@ useLines: OnUseTable
 
 The use's on-use macro lines (lib/onUseTable.ts): the item's, a blank name its own macro, then its actor's unless the use's quiet profile leaves them out (which passes call them is runsMacros). As they were when first asked for
 
-Defined in `module/Workflow.ts:1979`
+Defined in `module/Workflow.ts:2016`
 
 ### useOptions
 
@@ -2555,7 +2601,7 @@ useOptions: import("./services/useOptions/registry.js").UseOptionsState | undefi
 
 The use options offered and paid (services/useOptions)
 
-Defined in `module/Workflow.ts:2261`
+Defined in `module/Workflow.ts:2300`
 
 ### useOther
 
@@ -2565,7 +2611,7 @@ useOther: boolean
 
 A damage-only workflow's damage is its other damage (shown and stored as other damage), not its main damage
 
-Defined in `module/Workflow.ts:1280`
+Defined in `module/Workflow.ts:1312`
 
 ### utilityRoll
 
@@ -2575,7 +2621,7 @@ utilityRoll: Roll<EmptyObject> | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1786`
+Defined in `module/Workflow.ts:1818`
 
 ### utilityRolls
 
@@ -2585,7 +2631,7 @@ utilityRolls: Roll[]
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1879`
+Defined in `module/Workflow.ts:1911`
 
 ### uuid
 
@@ -2595,7 +2641,7 @@ uuid: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:1167`
+Defined in `module/Workflow.ts:1197`
 
 ### whisperAttackCard
 
@@ -2605,7 +2651,7 @@ whisperAttackCard: boolean | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2187`
+Defined in `module/Workflow.ts:2226`
 
 ### workflowName
 
@@ -2615,7 +2661,7 @@ workflowName: string | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2158`
+Defined in `module/Workflow.ts:2197`
 
 ### workflowOptions
 
@@ -2625,7 +2671,7 @@ workflowOptions: WorkflowOptions
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:858`
+Defined in `module/Workflow.ts:877`
 
 ### workflowStartTime
 
@@ -2635,7 +2681,7 @@ workflowStartTime: number | undefined
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2178`
+Defined in `module/Workflow.ts:2217`
 
 ### workflowType
 
@@ -2645,7 +2691,7 @@ workflowType: string
 
 *No comment in the source.*
 
-Defined in `module/Workflow.ts:2131`
+Defined in `module/Workflow.ts:2168`
 
 ## Methods
 
@@ -2665,7 +2711,7 @@ addWorkflow(workflow: Workflow): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:428`
+Defined in `module/Workflow.ts:436`
 
 ### static askAuthorToRoll
 
@@ -2685,7 +2731,7 @@ A roll button pressed on another user's card (a GM on a player's): if that user'
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:3307`
+Defined in `module/Workflow.ts:3357`
 
 ### static awaitingRoll
 
@@ -2704,7 +2750,7 @@ This user's use of `activity` stopped for that roll, the most recent if several:
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:470`
+Defined in `module/Workflow.ts:478`
 
 ### static cardResumePoint
 
@@ -2722,7 +2768,7 @@ The state a workflow rebuilt from `card` waits in, worked out from the card: wha
 
 **Returns** `string | undefined`
 
-Defined in `module/Workflow.ts:1228`
+Defined in `module/Workflow.ts:1260`
 
 ### static cardView
 
@@ -2740,7 +2786,7 @@ A card's workflow to read: the one in memory, else a read-only copy (whoever the
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:583`
+Defined in `module/Workflow.ts:591`
 
 ### static clearWorkflows
 
@@ -2752,7 +2798,7 @@ clearWorkflows(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:402`
+Defined in `module/Workflow.ts:410`
 
 ### static d20Of
 
@@ -2770,7 +2816,7 @@ The attack's d20 result, or a die replacing the d20 that dnd5e accepts as one (e
 
 **Returns** `number | undefined`
 
-Defined in `module/Workflow.ts:6602`
+Defined in `module/Workflow.ts:6637`
 
 ### static deleteAbortedCard
 
@@ -2788,7 +2834,7 @@ Delete an aborted workflow's card. Usage cards of other workflows linked to it (
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:518`
+Defined in `module/Workflow.ts:526`
 
 ### static deleteWorkflow
 
@@ -2806,7 +2852,7 @@ deleteWorkflow(id: string | null): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:690`
+Defined in `module/Workflow.ts:698`
 
 ### static diceRollOf
 
@@ -2824,7 +2870,7 @@ The attack's die as it counts (a min/max such as rolls.attack.min 20 counts)
 
 **Returns** `number`
 
-Defined in `module/Workflow.ts:6592`
+Defined in `module/Workflow.ts:6627`
 
 ### static dropReadOnlyCopy
 
@@ -2842,7 +2888,7 @@ dropReadOnlyCopy(id: string | null): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:549`
+Defined in `module/Workflow.ts:557`
 
 ### static endRollWaits
 
@@ -2860,7 +2906,7 @@ Ends the roll waits of uses left unrolled: a deleted card, another use by the ac
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:3252`
+Defined in `module/Workflow.ts:3302`
 
 ### static executingCardFor
 
@@ -2878,7 +2924,7 @@ The usage card of the actor's workflow that is executing now, if any: an item us
 
 **Returns** `ChatMessage.Implementation | undefined`
 
-Defined in `module/Workflow.ts:502`
+Defined in `module/Workflow.ts:510`
 
 ### static findWorkflow
 
@@ -2896,7 +2942,7 @@ midi's own lookup: the workflow in memory, or rebuilt from its card for the card
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:658`
+Defined in `module/Workflow.ts:666`
 
 ### static forDamageButton
 
@@ -2914,7 +2960,7 @@ The workflow a card's damage button rolls for: the one in memory, else for a com
 
 **Returns** `Workflow | undefined | false`
 
-Defined in `module/Workflow.ts:601`
+Defined in `module/Workflow.ts:609`
 
 ### static fromChatCardUuid
 
@@ -2933,7 +2979,7 @@ The workflow of a card, rebuilt from it after a reload. Only for the card's auth
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:710`
+Defined in `module/Workflow.ts:718`
 
 ### static getWorkflow
 
@@ -2952,7 +2998,7 @@ The workflow of a card: the one in memory, for any user. Otherwise for the card'
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:562`
+Defined in `module/Workflow.ts:570`
 
 ### static heldWeakly
 
@@ -2970,7 +3016,7 @@ Whether a workflow is filed weakly (finished, or Use Weak References), for tests
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:398`
+Defined in `module/Workflow.ts:406`
 
 ### static nameForState
 
@@ -2988,7 +3034,7 @@ nameForState(state: WorkflowState | string): string
 
 **Returns** `string`
 
-Defined in `module/Workflow.ts:2612`
+Defined in `module/Workflow.ts:2651`
 
 ### static removeItemCardButtons
 
@@ -3007,7 +3053,7 @@ removeItemCardButtons(itemCardUuid: string | null | undefined, options?: { remov
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:2491`
+Defined in `module/Workflow.ts:2530`
 
 ### static removeWorkflow
 
@@ -3025,7 +3071,7 @@ removeWorkflow(id: string | undefined): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:2515`
+Defined in `module/Workflow.ts:2554`
 
 ### static rerollDamage
 
@@ -3047,7 +3093,7 @@ Damage rolled again for a completed use, as dnd5e rolls another damage message: 
 
 **Returns** `Promise<void | Roll<EmptyObject>[]>`
 
-Defined in `module/Workflow.ts:621`
+Defined in `module/Workflow.ts:629`
 
 ### static rollWaitingUse
 
@@ -3065,7 +3111,7 @@ On the author's client: this client's use of the card, if it waits for that roll
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:3321`
+Defined in `module/Workflow.ts:3371`
 
 ### static runningFor
 
@@ -3083,7 +3129,7 @@ The item's workflow that is executing now (a macro inside its use), the most rec
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:488`
+Defined in `module/Workflow.ts:496`
 
 ### static setUse
 
@@ -3102,7 +3148,7 @@ setUse(activity: Activity, workflow: Workflow): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:446`
+Defined in `module/Workflow.ts:454`
 
 ### static stepIdOf
 
@@ -3120,7 +3166,7 @@ A step's id from a step id or a workflow state method (`this.WorkflowState_<name
 
 **Returns** `string | undefined`
 
-Defined in `module/Workflow.ts:1202`
+Defined in `module/Workflow.ts:1234`
 
 ### static stopUndone
 
@@ -3138,7 +3184,7 @@ On the client running it: the use was undone while still running or waiting (a r
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:3270`
+Defined in `module/Workflow.ts:3320`
 
 ### static templateWorkflowFlags
 
@@ -3156,7 +3202,7 @@ The use a template of `activity` is placed for: its workflow's id (its card's uu
 
 **Returns** `{ workflowId?: string, itemCardUuid?: string }`
 
-Defined in `module/Workflow.ts:457`
+Defined in `module/Workflow.ts:465`
 
 ### static wasRemoved
 
@@ -3174,7 +3220,7 @@ Removed this session (removeWorkflow): its card may stay, but the use is not reb
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:411`
+Defined in `module/Workflow.ts:419`
 
 ### static workflowFor
 
@@ -3192,7 +3238,7 @@ The workflow of the use `activity` belongs to: the activity a use's hooks and ma
 
 **Returns** `Workflow | undefined`
 
-Defined in `module/Workflow.ts:452`
+Defined in `module/Workflow.ts:460`
 
 ### activityFor
 
@@ -3210,7 +3256,7 @@ The activity a card button runs for this use. A button runs the activity dnd5e f
 
 **Returns** `T`
 
-Defined in `module/Workflow.ts:927`
+Defined in `module/Workflow.ts:946`
 
 ### addActivity
 
@@ -3229,7 +3275,7 @@ Adds an activity to this use (lib/addedActivities.ts): its damage is rolled with
 
 **Returns** `Promise<AddedActivity | undefined>`: the added activity (the one already there when added before)
 
-Defined in `module/Workflow.ts:1463`
+Defined in `module/Workflow.ts:1495`
 
 ### addDamageBonusParts
 
@@ -3247,7 +3293,7 @@ The chosen before-roll damage bonuses as dnd5e damage roll configs: into the fir
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7065`
+Defined in `module/Workflow.ts:7104`
 
 ### addDamageRules
 
@@ -3265,7 +3311,7 @@ Add a damage roll's rules (`rollConfig.applicationOptions`) to the use's
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1293`
+Defined in `module/Workflow.ts:1325`
 
 ### addedActivity
 
@@ -3283,7 +3329,7 @@ One of the use's added activities, by id ("own", "ammunition", "added:<activity 
 
 **Returns** `AddedActivity`
 
-Defined in `module/Workflow.ts:1447`
+Defined in `module/Workflow.ts:1479`
 
 ### addedSaveMultiplier
 
@@ -3301,7 +3347,7 @@ What a successful save does to an added activity's damage: the use's one save ha
 
 **Returns** `number`
 
-Defined in `module/Workflow.ts:1543`
+Defined in `module/Workflow.ts:1575`
 
 ### addRollMessageFlags
 
@@ -3319,7 +3365,7 @@ addRollMessageFlags(message: { data?: Record<string, unknown> } | undefined): vo
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7591`
+Defined in `module/Workflow.ts:7635`
 
 ### addSplitAttackResult
 
@@ -3337,7 +3383,7 @@ Attack per target: one target's hit or miss, from its own use, on this use's car
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5188`
+Defined in `module/Workflow.ts:5233`
 
 ### addTargetedDamageBonus
 
@@ -3355,7 +3401,7 @@ addTargetedDamageBonus(bonus: { targets: string[], amount: number, type: string,
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:6947`
+Defined in `module/Workflow.ts:6986`
 
 ### appliedCastData
 
@@ -3367,7 +3413,7 @@ The use's cast data with the save DC it applied with, when its activity has one
 
 **Returns** `Workflow["castData"]`
 
-Defined in `module/Workflow.ts:3738`
+Defined in `module/Workflow.ts:3790`
 
 ### applyActivityStatuses
 
@@ -3387,7 +3433,7 @@ An activity's statuses (midiProperties.statuses) for `token`, applied as the con
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3569`
+Defined in `module/Workflow.ts:3616`
 
 ### applyCESelfEffect
 
@@ -3407,7 +3453,7 @@ The Convenient Effects self effect
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3898`
+Defined in `module/Workflow.ts:3960`
 
 ### applyFailedSaveBonuses
 
@@ -3429,7 +3475,7 @@ Offer a failed save's fail bonuses (flags.midi-qol.optional.NAME.save.fail, roll
 
 **Returns** `Promise<{ saveRolls: Roll[], saveRollTotal: number } | null>`
 
-Defined in `module/Workflow.ts:6108`
+Defined in `module/Workflow.ts:6143`
 
 ### applySelfEffects
 
@@ -3448,7 +3494,7 @@ Self effects: all of them when targets were affected, only "apply to self always
 
 **Returns** `Promise<ActiveEffect.Implementation[]>`
 
-Defined in `module/Workflow.ts:3874`
+Defined in `module/Workflow.ts:3936`
 
 ### applyTargetEffects
 
@@ -3467,7 +3513,7 @@ Each target's effects and statuses: the activity's, each added activity's, and C
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3817`
+Defined in `module/Workflow.ts:3872`
 
 ### askNamedReaction
 
@@ -3488,7 +3534,7 @@ Ask a trigger of this use's target with the use's own options (the named trigger
 
 **Returns** `Promise<ReactionResult>`
 
-Defined in `module/Workflow.ts:3090`
+Defined in `module/Workflow.ts:3140`
 
 ### askPlayerSave
 
@@ -3510,7 +3556,7 @@ A player's save through the request core. Their roll dialog shows this client's 
 
 **Returns** `Promise<Roll[] | Roll | null>`
 
-Defined in `module/Workflow.ts:5920`
+Defined in `module/Workflow.ts:5958`
 
 ### askReactionsStep
 
@@ -3532,7 +3578,19 @@ A reaction trigger: the reaction step for `triggerType` (REACTION_STEPS), whose 
 
 **Returns** `Promise<ReactionResult>`
 
-Defined in `module/Workflow.ts:3104`
+Defined in `module/Workflow.ts:3154`
+
+### attachAreasAwaitingChoices
+
+```ts
+attachAreasAwaitingChoices(): Promise<void>
+```
+
+The Choices step has stored the choices: the areas waiting for them get their behaviours
+
+**Returns** `Promise<void>`
+
+Defined in `module/Workflow.ts:2757`
 
 ### attackRollParts
 
@@ -3544,7 +3602,7 @@ Parts added to a single-target attack roll before it is rolled, labelled so the 
 
 **Returns** `{ parts: string[], modifiers: AttackModifier[] }`
 
-Defined in `module/Workflow.ts:4370`
+Defined in `module/Workflow.ts:4415`
 
 ### beginDamageThrow
 
@@ -3556,7 +3614,7 @@ Start collecting the damage step's dice (the activity's, the other activity's, b
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:6887`
+Defined in `module/Workflow.ts:6926`
 
 ### beginDeferredConcentration
 
@@ -3568,7 +3626,7 @@ Begin the concentration MidiActivityMixin deferred, once the use can no longer b
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4104`
+Defined in `module/Workflow.ts:4150`
 
 ### buildMidiTargetDescriptors
 
@@ -3586,7 +3644,7 @@ Each target's descriptor with midi's detail for the damage tray (save results an
 
 **Returns** `CombinedTargetDescriptor[]`
 
-Defined in `module/Workflow.ts:5364`
+Defined in `module/Workflow.ts:5407`
 
 ### buildOtherDamageMatches
 
@@ -3598,7 +3656,7 @@ The targets each added activity's damage applies to, by its own use condition.
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3491`
+Defined in `module/Workflow.ts:3538`
 
 ### buildSaveDetailsForTarget
 
@@ -3617,7 +3675,7 @@ A target's SaveDetails, with magic resistance and advantage. Each choice's advan
 
 **Returns** `Promise<SaveDetails>`
 
-Defined in `module/Workflow.ts:6152`
+Defined in `module/Workflow.ts:6187`
 
 ### callAs
 
@@ -3635,7 +3693,7 @@ Call the use a critical or a fumble, whatever its roll: the attack's (every targ
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:880`
+Defined in `module/Workflow.ts:899`
 
 ### callCancellableHooks
 
@@ -3653,7 +3711,7 @@ callCancellableHooks(hookName: string): Promise<boolean>
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:4508`
+Defined in `module/Workflow.ts:4553`
 
 ### callDamageHooksAndMacros
 
@@ -3673,7 +3731,7 @@ A target's damage passes before its damage is applied: preTargetDamageApplicatio
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:6526`
+Defined in `module/Workflow.ts:6561`
 
 ### callHooksForAction
 
@@ -3692,7 +3750,7 @@ callHooksForAction(prePost: ("pre" | "post"), action: WorkflowState | string): P
 
 **Returns** `Promise<boolean | undefined>`
 
-Defined in `module/Workflow.ts:2584`
+Defined in `module/Workflow.ts:2623`
 
 ### callMacro
 
@@ -3713,7 +3771,7 @@ Call a macro by name, resolving the macro type and executing it.
 
 **Returns** `Promise<any>`
 
-Defined in `module/Workflow.ts:5012`
+Defined in `module/Workflow.ts:5057`
 
 ### callMacros
 
@@ -3735,7 +3793,7 @@ callMacros(item: Item.Implementation | undefined, macros: string | undefined, ta
 
 **Returns** `Promise<any[]>`
 
-Defined in `module/Workflow.ts:4751`
+Defined in `module/Workflow.ts:4796`
 
 ### callMidiHooks
 
@@ -3753,7 +3811,7 @@ callMidiHooks(...hookNames: string[]): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4500`
+Defined in `module/Workflow.ts:4545`
 
 ### callOnUseMacrosForAction
 
@@ -3772,7 +3830,7 @@ callOnUseMacrosForAction(prePost: ("pre" | "post"), action: WorkflowState | stri
 
 **Returns** `Promise<(DamageBonusMacroResult | any)[]>`
 
-Defined in `module/Workflow.ts:2594`
+Defined in `module/Workflow.ts:2633`
 
 ### callPassMacros
 
@@ -3791,7 +3849,7 @@ A use pass's onUse macros, when the use's quiet profile calls them there (lib/us
 
 **Returns** `Promise<unknown[]>`
 
-Defined in `module/Workflow.ts:4478`
+Defined in `module/Workflow.ts:4523`
 
 ### cancelWaitingUse
 
@@ -3803,19 +3861,19 @@ The use is called off while it waits for a roll: cancelled as its card's cancel 
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3293`
+Defined in `module/Workflow.ts:3343`
 
 ### casterEffectSource
 
 ```ts
-casterEffectSource(): { activity: { type: string; id: string; uuid: string; }; item: { type: "base" | ModuleSubType; id: string; uuid: string; }; }
+casterEffectSource(): { activity: { type: string; id: string; uuid: string; }; item: { type: "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | ... 4 more ... | ModuleSubType; id: string; uuid: string; }; }
 ```
 
 The activity and item, as dnd5e's concentration effect records them, for midi's caster-side template, summon and transform effects (which, like it, keep the item as their origin).
 
-**Returns** `{ activity: { type: string; id: string; uuid: string; }; item: { type: "base" | ModuleSubType; id: string; uuid: string; }; }`
+**Returns** `{ activity: { type: string; id: string; uuid: string; }; item: { type: "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" |…`
 
-Defined in `module/Workflow.ts:3545`
+Defined in `module/Workflow.ts:3592`
 
 ### checkAttackAdvantage
 
@@ -3827,7 +3885,7 @@ checkAttackAdvantage(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4241`
+Defined in `module/Workflow.ts:4287`
 
 ### checkHits
 
@@ -3845,7 +3903,7 @@ Work out which targets the attack hits. Called again by a module's reaction that
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7229`
+Defined in `module/Workflow.ts:7267`
 
 ### checkOtherActivityConsumption
 
@@ -3857,7 +3915,7 @@ The other activity's cost, once the use hits: spent automatically where that is 
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:3460`
+Defined in `module/Workflow.ts:3507`
 
 ### checkSaves
 
@@ -3876,7 +3934,7 @@ Rolls the hit targets' saves: this.saves the ones that saved, this.failedSaves t
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6344`
+Defined in `module/Workflow.ts:6380`
 
 ### checkSemiSuperSaver
 
@@ -3895,7 +3953,7 @@ checkSemiSuperSaver(token: TokenOrDocument, abilities: Set<string> | undefined):
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:6580`
+Defined in `module/Workflow.ts:6615`
 
 ### checkSuperSaver
 
@@ -3914,7 +3972,7 @@ checkSuperSaver(token: TokenOrDocument, abilities: Set<string> | undefined): Pro
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:6572`
+Defined in `module/Workflow.ts:6607`
 
 ### chooseDamageBonusesBeforeRoll
 
@@ -3932,7 +3990,7 @@ Damage choices before the damage roll: the damage adds the use's bonuses offer (
 
 **Returns** `Promise<OfferedBonus[]>`
 
-Defined in `module/Workflow.ts:7001`
+Defined in `module/Workflow.ts:7040`
 
 ### chooseEffects
 
@@ -3951,7 +4009,7 @@ chooseEffects(effects: ActiveEffect.Implementation[], options: any): Promise<Act
 
 **Returns** `Promise<ActiveEffect<"base" | ModuleSubType>[]>`
 
-Defined in `module/Workflow.ts:7739`
+Defined in `module/Workflow.ts:7783`
 
 ### clearDamageRules
 
@@ -3963,7 +4021,7 @@ The use's damage is rolled anew: its rules are that roll's, not an earlier roll'
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1300`
+Defined in `module/Workflow.ts:1332`
 
 ### clearSaveCoverPending
 
@@ -3975,7 +4033,7 @@ The saves are over (rolled or not): no cover is left waiting for a roll
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:6331`
+Defined in `module/Workflow.ts:6367`
 
 ### collectPreRollBonuses
 
@@ -3994,7 +4052,7 @@ rollBonuses' preRoll phase: bonuses that add to the formula are collected before
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6959`
+Defined in `module/Workflow.ts:6998`
 
 ### completeCard
 
@@ -4006,7 +4064,7 @@ The card's buttons removed as the workflow is finished. Only the card's own work
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3937`
+Defined in `module/Workflow.ts:3999`
 
 ### completionPoint
 
@@ -4024,7 +4082,7 @@ A use's attack, its damage or the use itself is done (steps/stepHooks.ts COMPLET
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4491`
+Defined in `module/Workflow.ts:4536`
 
 ### computeSaveDisplayFlavor
 
@@ -4044,7 +4102,7 @@ computeSaveDisplayFlavor(rollDC: number | undefined, rollType: string, options: 
 
 **Returns** `Promise<string>`
 
-Defined in `module/Workflow.ts:6496`
+Defined in `module/Workflow.ts:6531`
 
 ### computeSaveFlavors
 
@@ -4056,7 +4114,7 @@ computeSaveFlavors(): { fullDamageText: string, halfDamageText: string, noDamage
 
 **Returns** `{ fullDamageText: string, halfDamageText: string, noDamageText: string }`
 
-Defined in `module/Workflow.ts:5253`
+Defined in `module/Workflow.ts:5296`
 
 ### contributeToAdded
 
@@ -4075,7 +4133,7 @@ Damage a rule of an added activity's own adds: part of that activity's damage. I
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6715`
+Defined in `module/Workflow.ts:6750`
 
 ### contributionRolls
 
@@ -4093,7 +4151,7 @@ A named contribution's rolls (a rule's damage `as`): their dice, for dice.faces
 
 **Returns** `Roll[]`
 
-Defined in `module/Workflow.ts:6686`
+Defined in `module/Workflow.ts:6721`
 
 ### convertRollToDamageRoll
 
@@ -4111,7 +4169,7 @@ convertRollToDamageRoll(roll: Roll.Any): any
 
 **Returns** `any`
 
-Defined in `module/Workflow.ts:7629`
+Defined in `module/Workflow.ts:7673`
 
 ### createDamageMessages
 
@@ -4123,7 +4181,7 @@ The use's damage as dnd5e damage messages, one per contribution (the activity's,
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6826`
+Defined in `module/Workflow.ts:6861`
 
 ### createPlayerChatSaveRequest
 
@@ -4152,7 +4210,7 @@ A player's chat save request, taken over when Player save timeout runs out
 
 **Returns** `{ promise: Promise<Roll[] | Roll | null>, requestCard: Promise<ChatMessage | undefined> | undefined }`
 
-Defined in `module/Workflow.ts:5750`
+Defined in `module/Workflow.ts:5788`
 
 ### createStandardSaveRoll
 
@@ -4175,7 +4233,7 @@ A save rolled by its owner, a GM or this user
 
 **Returns** `Promise<Roll[] | Roll | null>`
 
-Defined in `module/Workflow.ts:5839`
+Defined in `module/Workflow.ts:5877`
 
 ### criticalAgainst
 
@@ -4193,7 +4251,7 @@ Whether the attack is a critical against this target (its grants, threshold and 
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:1632`
+Defined in `module/Workflow.ts:1664`
 
 ### damageDetailFor
 
@@ -4211,7 +4269,7 @@ The use's own damage for a target: without the base damage part where an added a
 
 **Returns** `DamageDescription[]`
 
-Defined in `module/Workflow.ts:1435`
+Defined in `module/Workflow.ts:1467`
 
 ### damageSaveMultipliers
 
@@ -4223,7 +4281,7 @@ What a successful save does to each kind of damage, before Super Saver (applySav
 
 **Returns** `{ defaultDamage: number, bonusDamage: number, otherDamage: number, ammunition: number }`
 
-Defined in `module/Workflow.ts:1524`
+Defined in `module/Workflow.ts:1556`
 
 ### defaultSaveMessageMode
 
@@ -4235,7 +4293,7 @@ A save's message mode with no player rolling it: the activity's own, else by the
 
 **Returns** `string`
 
-Defined in `module/Workflow.ts:5811`
+Defined in `module/Workflow.ts:5849`
 
 ### deriveBonusDamage
 
@@ -4247,7 +4305,7 @@ deriveBonusDamage(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7659`
+Defined in `module/Workflow.ts:7703`
 
 ### deriveDamage
 
@@ -4259,7 +4317,7 @@ Detail from the damage rolls; also how a rebuilt workflow gets it back
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7655`
+Defined in `module/Workflow.ts:7699`
 
 ### deriveOtherDamage
 
@@ -4271,7 +4329,7 @@ deriveOtherDamage(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7664`
+Defined in `module/Workflow.ts:7708`
 
 ### dialogOffers
 
@@ -4289,7 +4347,7 @@ dialogOffers(kind: "attack" | "damage"): readonly OfferedBonus[]
 
 **Returns** `readonly OfferedBonus[]`
 
-Defined in `module/Workflow.ts:7044`
+Defined in `module/Workflow.ts:7083`
 
 ### displayAttackRoll
 
@@ -4307,7 +4365,7 @@ displayAttackRoll(_displayOptions?: { GMOnlyAttackRoll?: boolean }): Promise<voi
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5073`
+Defined in `module/Workflow.ts:5118`
 
 ### displayDamageRolls
 
@@ -4319,7 +4377,7 @@ displayDamageRolls(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5150`
+Defined in `module/Workflow.ts:5195`
 
 ### displayHits
 
@@ -4338,7 +4396,7 @@ displayHits(whisper?: boolean, showHits?: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5227`
+Defined in `module/Workflow.ts:5270`
 
 ### displayHitTargets
 
@@ -4356,7 +4414,7 @@ displayHitTargets(whisper?: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5199`
+Defined in `module/Workflow.ts:5244`
 
 ### displaySaves
 
@@ -4374,7 +4432,7 @@ displaySaves(_whisper?: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5307`
+Defined in `module/Workflow.ts:5350`
 
 ### displaySaveTargets
 
@@ -4392,7 +4450,7 @@ displaySaveTargets(_whisper?: boolean): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5267`
+Defined in `module/Workflow.ts:5310`
 
 ### displayUtilityRolls
 
@@ -4404,7 +4462,7 @@ displayUtilityRolls(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5060`
+Defined in `module/Workflow.ts:5105`
 
 ### dropOtherActivityDamage
 
@@ -4416,7 +4474,7 @@ Drop the other activity's damage (its use was declined), keeping the ammunition'
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1564`
+Defined in `module/Workflow.ts:1596`
 
 ### dropTargets
 
@@ -4436,7 +4494,7 @@ The use has no further effect on these creatures: dropped from its targets (redi
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:1036`
+Defined in `module/Workflow.ts:1066`
 
 ### effectsApplicationData
 
@@ -4448,7 +4506,7 @@ What DAE is given with each application: metadata, the concentration origin and 
 
 **Returns** `{ metaData: { flags: { dae: { transfer: boolean; }; "midi-qol": { choices?: Record<string, ChoiceValue> | undefined; castData: { castLevel?…`
 
-Defined in `module/Workflow.ts:3744`
+Defined in `module/Workflow.ts:3796`
 
 ### effectsMatchTargets
 
@@ -4460,7 +4518,7 @@ Activation conditions per target: the activity's and each added activity's own
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3589`
+Defined in `module/Workflow.ts:3639`
 
 ### effectsMayApply
 
@@ -4472,7 +4530,7 @@ False when effects are not applied: item effects off, or a preActiveEffects macr
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:3661`
+Defined in `module/Workflow.ts:3711`
 
 ### effectsResolve
 
@@ -4484,7 +4542,7 @@ The effects to apply: resolved from the activities' profiles, chosen, split betw
 
 **Returns** `Promise<{ useCE: string; ceEffect: ActiveEffect<"base" | ModuleSubType> | null | undefined; ceTargetEffect: boolean | null | undefined; ceS…`
 
-Defined in `module/Workflow.ts:3679`
+Defined in `module/Workflow.ts:3729`
 
 ### effectsSelectTargets
 
@@ -4496,7 +4554,7 @@ Which targets get the activity's and each added activity's effects (applied and 
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3624`
+Defined in `module/Workflow.ts:3674`
 
 ### effectTargetsSelected
 
@@ -4508,7 +4566,7 @@ effectsSelectTargets has run: its target sets are set for the steps after it
 
 **Returns** `asserts this is this & { effectTargets: TokenDocumentSet; otherEffectTargets: TokenDocumentSet; effectTargetsOnSave: TokenDocumentSet; othe…`
 
-Defined in `module/Workflow.ts:3582`
+Defined in `module/Workflow.ts:3632`
 
 ### endRollWait
 
@@ -4520,7 +4578,7 @@ The roll is made, or no longer expected: the wait is no longer shown. The use it
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:3241`
+Defined in `module/Workflow.ts:3291`
 
 ### ensureRollWait
 
@@ -4538,7 +4596,7 @@ A roll dialog is opening for the player although the step expected the roll fast
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:3231`
+Defined in `module/Workflow.ts:3281`
 
 ### expireTargetEffects
 
@@ -4556,7 +4614,7 @@ expireTargetEffects(expireList: string[]): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4521`
+Defined in `module/Workflow.ts:4566`
 
 ### fail
 
@@ -4574,7 +4632,7 @@ The use fails (a Counterspell): it goes no further, as an abort, but its card st
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4075`
+Defined in `module/Workflow.ts:4121`
 
 ### failedSaveBonusSpec
 
@@ -4596,7 +4654,7 @@ What a failed save's bonus part sends with its reactions, when it has fail bonus
 
 **Returns** `Promise<{ result: string, rollType: string, selector: string, dc: number } | undefined>`
 
-Defined in `module/Workflow.ts:6094`
+Defined in `module/Workflow.ts:6129`
 
 ### finishCardProgress
 
@@ -4608,7 +4666,7 @@ Card progress: effects applied (Apply and Remove), all of the activity's templat
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4169`
+Defined in `module/Workflow.ts:4215`
 
 ### finishHitDisplay
 
@@ -4620,7 +4678,7 @@ For an activity with effects, every target shown as affected on the card
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4140`
+Defined in `module/Workflow.ts:4186`
 
 ### finishSummonedCreatures
 
@@ -4638,7 +4696,7 @@ Summoned creatures depend on the concentration, or on an effect lasting the acti
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4186`
+Defined in `module/Workflow.ts:4232`
 
 ### finishTransformations
 
@@ -4656,7 +4714,7 @@ Transformed actors are recorded on the concentration, or on an effect lasting th
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4202`
+Defined in `module/Workflow.ts:4248`
 
 ### finishTurnBookkeeping
 
@@ -4668,7 +4726,7 @@ Dead targets untargeted, and the action marked used on the actor's turn
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4223`
+Defined in `module/Workflow.ts:4269`
 
 ### flushCardWrites
 
@@ -4680,7 +4738,7 @@ The card's changes so far written now: a person or another client is about to lo
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:767`
+Defined in `module/Workflow.ts:775`
 
 ### flushDamageThrow
 
@@ -4692,7 +4750,7 @@ The damage step's dice in one throw: one roll of all their terms (damage-type fl
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6905`
+Defined in `module/Workflow.ts:6944`
 
 ### fumbleAgainst
 
@@ -4710,7 +4768,7 @@ Whether the attack is a fumble against this target
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:1638`
+Defined in `module/Workflow.ts:1670`
 
 ### getDamageBonusMacros
 
@@ -4722,7 +4780,7 @@ getDamageBonusMacros(): string | undefined
 
 **Returns** `string | undefined`
 
-Defined in `module/Workflow.ts:4582`
+Defined in `module/Workflow.ts:4627`
 
 ### getMacroData
 
@@ -4741,7 +4799,7 @@ getMacroData(item?: Item, options?: any): MidiMacroData
 
 **Returns** `MidiMacroData`
 
-Defined in `module/Workflow.ts:4651`
+Defined in `module/Workflow.ts:4696`
 
 ### getSafeMacroData
 
@@ -4760,7 +4818,7 @@ getSafeMacroData(item?: Item.Implementation, options?: any): MidiMacroData
 
 **Returns** `MidiMacroData`
 
-Defined in `module/Workflow.ts:4644`
+Defined in `module/Workflow.ts:4689`
 
 ### gmSaveChoices
 
@@ -4780,7 +4838,7 @@ What the GM can answer a player's save with from the player list: rolled for the
 
 **Returns** `Record<"roll" | "advantage" | "disadvantage" | "gmRoll", WaitChoiceSpec<Roll[] | Roll | null>>`
 
-Defined in `module/Workflow.ts:5902`
+Defined in `module/Workflow.ts:5940`
 
 ### initSaveResults
 
@@ -4792,7 +4850,7 @@ initSaveResults(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:4231`
+Defined in `module/Workflow.ts:4277`
 
 ### isDropped
 
@@ -4810,7 +4868,7 @@ Dropped from the use (dropTargets, a redirection to nobody): redirected away and
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:1044`
+Defined in `module/Workflow.ts:1074`
 
 ### keepRollMessageFlags
 
@@ -4829,7 +4887,7 @@ Run one of dnd5e's rolls for `subject`, keeping the flags other modules put on i
 
 **Returns** `Promise<T>`
 
-Defined in `module/Workflow.ts:7584`
+Defined in `module/Workflow.ts:7628`
 
 ### methodForStep
 
@@ -4847,7 +4905,7 @@ The method that runs a step on this workflow (its class's override, if it has on
 
 **Returns** `StateMethod | undefined`
 
-Defined in `module/Workflow.ts:1211`
+Defined in `module/Workflow.ts:1243`
 
 ### nameForState
 
@@ -4865,7 +4923,7 @@ nameForState(state: WorkflowState | string): string
 
 **Returns** `string`
 
-Defined in `module/Workflow.ts:2618`
+Defined in `module/Workflow.ts:2657`
 
 ### normalizeRollResults
 
@@ -4884,7 +4942,7 @@ Each result as a Roll[]
 
 **Returns** `Roll[][]`
 
-Defined in `module/Workflow.ts:6238`
+Defined in `module/Workflow.ts:6273`
 
 ### noteRedirection
 
@@ -4902,7 +4960,7 @@ A redirection recorded without changing the targets (a hit turned into a miss: M
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1026`
+Defined in `module/Workflow.ts:1056`
 
 ### offerAttackRollBonuses
 
@@ -4914,7 +4972,7 @@ An attack roll's bonuses: before the result, then after it for a miss (or a hit'
 
 **Returns** `Promise<Roll<EmptyObject>>`
 
-Defined in `module/Workflow.ts:7146`
+Defined in `module/Workflow.ts:7185`
 
 ### offerDamageRollBonuses
 
@@ -4932,7 +4990,7 @@ A damage roll's bonuses after it is rolled; contributors' wait for the saves whe
 
 **Returns** `Promise<Roll[]>`
 
-Defined in `module/Workflow.ts:7191`
+Defined in `module/Workflow.ts:7229`
 
 ### offerDeferredDamageBonuses
 
@@ -4944,7 +5002,7 @@ A use with saves offers contributors' damage bonuses once the saves are known (h
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6924`
+Defined in `module/Workflow.ts:6963`
 
 ### offeredBeforeDamage
 
@@ -4962,7 +5020,7 @@ Offered before the damage roll already
 
 **Returns** `boolean`
 
-Defined in `module/Workflow.ts:7105`
+Defined in `module/Workflow.ts:7144`
 
 ### otherCostBonus
 
@@ -4974,7 +5032,7 @@ The other activity's cost as a bonus of the use's damage roll (services/rollBonu
 
 **Returns** `Promise<BonusCandidate | undefined>`
 
-Defined in `module/Workflow.ts:3433`
+Defined in `module/Workflow.ts:3482`
 
 ### otherDamageFor
 
@@ -4992,7 +5050,7 @@ A target's other damage: the other activity's where its condition matched the ta
 
 **Returns** `DamageDescription[]`
 
-Defined in `module/Workflow.ts:1556`
+Defined in `module/Workflow.ts:1588`
 
 ### outcomeFor
 
@@ -5010,7 +5068,7 @@ The attack's outcome against a target: hit (against AC, EC), critical, fumble, a
 
 **Returns** `{ hit: boolean, hitEC: boolean, critical: boolean, fumble: boolean, attribution: AdvantageAttributionMap }`
 
-Defined in `module/Workflow.ts:1644`
+Defined in `module/Workflow.ts:1676`
 
 ### performState
 
@@ -5028,7 +5086,7 @@ Run the workflow from `newState` (a step id or a state method) until it suspends
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:2855`
+Defined in `module/Workflow.ts:2903`
 
 ### performThrottledUpdate
 
@@ -5036,7 +5094,7 @@ Defined in `module/Workflow.ts:2855`
 performThrottledUpdate(chatCard: ChatMessage.Implementation, updates: ChatMessage.UpdateData): Promise<void>
 ```
 
-A change to a card; `workflow.chatCard` includes it at once. During a run it is written a moment after changes stop coming (utils changeCard), and the run's end writes what is left; outside one (a card button, the hub's answer) nothing else will, so it is written now and waited for.
+A change to a card; `workflow.chatCard` includes it at once. During a run the use's card (its own, or the one it adds to) is written where a result is shown, a person is waited on and as the run ends; outside one (a card button, the hub's answer), or for another card, nothing else will, so it is written now and waited for.
 
 **Parameters**
 
@@ -5047,7 +5105,7 @@ A change to a card; `workflow.chatCard` includes it at once. During a run it is 
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:745`
+Defined in `module/Workflow.ts:753`
 
 ### playerSaveMessageMode
 
@@ -5059,7 +5117,7 @@ The message mode of a player's own save roll: the activity's own, else by Player
 
 **Returns** `string`
 
-Defined in `module/Workflow.ts:5817`
+Defined in `module/Workflow.ts:5855`
 
 ### prepareSaveCover
 
@@ -5071,7 +5129,7 @@ Each save target's effective cover (its cover status with what a cover module or
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6308`
+Defined in `module/Workflow.ts:6345`
 
 ### processAttackRoll
 
@@ -5083,7 +5141,7 @@ processAttackRoll(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6609`
+Defined in `module/Workflow.ts:6644`
 
 ### processCriticalFlags
 
@@ -5101,7 +5159,7 @@ A hit target's grants that decide the critical against it: grants.critical (.all
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4327`
+Defined in `module/Workflow.ts:4372`
 
 ### processPlacedTemplates
 
@@ -5120,7 +5178,7 @@ processPlacedTemplates(templates: (MeasuredTemplateDocument | RegionDocument)[],
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:2717`
+Defined in `module/Workflow.ts:2762`
 
 ### processTargetSaveResult
 
@@ -5140,7 +5198,7 @@ One target's save result: whether it saved, its bonuses and reactions, the save 
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:5960`
+Defined in `module/Workflow.ts:5998`
 
 ### recordEffectOrigin
 
@@ -5159,7 +5217,7 @@ A Convenient Effects effect's source, recorded as dnd5e and DAE record an applie
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:3557`
+Defined in `module/Workflow.ts:3604`
 
 ### recordSight
 
@@ -5171,7 +5229,7 @@ Each target's sight, as setupCanSeeSense decided it, on its record (a point-in-t
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:2406`
+Defined in `module/Workflow.ts:2445`
 
 ### recordTagSnapshot
 
@@ -5189,7 +5247,7 @@ recordTagSnapshot(snapshot: TagSnapshot): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1062`
+Defined in `module/Workflow.ts:1092`
 
 ### recordTargetACModifiers
 
@@ -5201,7 +5259,7 @@ recordTargetACModifiers(): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7207`
+Defined in `module/Workflow.ts:7245`
 
 ### redirect
 
@@ -5221,7 +5279,7 @@ redirect(from: TokenDocument.Implementation, to: TokenDocument.Implementation | 
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1014`
+Defined in `module/Workflow.ts:1044`
 
 ### refundConsumption
 
@@ -5233,7 +5291,7 @@ Hand back what dnd5e consumed for this use: an abort deletes the card, where dnd
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4086`
+Defined in `module/Workflow.ts:4132`
 
 ### releaseHoldPoint
 
@@ -5251,7 +5309,7 @@ releaseHoldPoint(point: string): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:1001`
+Defined in `module/Workflow.ts:1031`
 
 ### renderAttributionTooltip
 
@@ -5263,7 +5321,7 @@ renderAttributionTooltip(): Promise<string>
 
 **Returns** `Promise<string>`
 
-Defined in `module/Workflow.ts:2842`
+Defined in `module/Workflow.ts:2890`
 
 ### rereadTargets
 
@@ -5275,7 +5333,7 @@ The user's targets read again during the use (between rolls), keeping the use's 
 
 **Returns** `Set<TokenOrDocument>`
 
-Defined in `module/Workflow.ts:1051`
+Defined in `module/Workflow.ts:1081`
 
 ### resume
 
@@ -5293,7 +5351,7 @@ Wake a suspended workflow; without an event it re-runs the state it waits in
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:2640`
+Defined in `module/Workflow.ts:2679`
 
 ### rollAddedContributions
 
@@ -5312,7 +5370,7 @@ What an added activity's own rules added to its damage before it was rolled, rol
 
 **Returns** `Promise<Roll[]>`
 
-Defined in `module/Workflow.ts:6730`
+Defined in `module/Workflow.ts:6765`
 
 ### rollAddedSaves
 
@@ -5324,7 +5382,7 @@ A save per added activity: the use rolls one save (its own, else its first savin
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:1370`
+Defined in `module/Workflow.ts:1402`
 
 ### rollAllBonusDamage
 
@@ -5336,7 +5394,7 @@ rollAllBonusDamage(): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:4627`
+Defined in `module/Workflow.ts:4672`
 
 ### rollBonusDamage
 
@@ -5355,7 +5413,7 @@ rollBonusDamage(damageBonusMacro: string, item?: Item.Implementation | undefined
 
 **Returns** `Promise<Roll[]>`
 
-Defined in `module/Workflow.ts:4590`
+Defined in `module/Workflow.ts:4635`
 
 ### rollBonusQuery
 
@@ -5373,7 +5431,7 @@ What rollBonuses contributors are told about this use's attack or damage roll.
 
 **Returns** `RollBonusQuery`
 
-Defined in `module/Workflow.ts:7137`
+Defined in `module/Workflow.ts:7176`
 
 ### rollContribution
 
@@ -5392,7 +5450,7 @@ Damage contributed to this use, rolled with its roll data and critical as the us
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6761`
+Defined in `module/Workflow.ts:6796`
 
 ### rollDamageContributions
 
@@ -5404,7 +5462,7 @@ The damageContributions service's damage, each rolled (rollContribution), in the
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6693`
+Defined in `module/Workflow.ts:6728`
 
 ### rollDeferredOtherDamage
 
@@ -5422,7 +5480,7 @@ The other damage roll deferred for the own other activity's cost
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3520`
+Defined in `module/Workflow.ts:3567`
 
 ### rollForPlayer
 
@@ -5441,7 +5499,7 @@ Roll for the player as their roll dialog would: press its button when it is open
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:3335`
+Defined in `module/Workflow.ts:3385`
 
 ### rollInStep
 
@@ -5459,7 +5517,7 @@ Start a roll and wait for it inside the step (an auto roll). The roll's resume(e
 
 **Returns** `Promise<WorkflowState>`
 
-Defined in `module/Workflow.ts:2670`
+Defined in `module/Workflow.ts:2709`
 
 ### runInlineStep
 
@@ -5479,7 +5537,7 @@ An inline step (a reaction trigger: steps.ts `inline`): `own` is what it does; t
 
 **Returns** `Promise<T | undefined>`
 
-Defined in `module/Workflow.ts:3055`
+Defined in `module/Workflow.ts:3105`
 
 ### runOnUseMacros
 
@@ -5501,7 +5559,7 @@ A pass's on-use lines (the names chosen from a table for it) run as rules, each 
 
 **Returns** `Promise<any[]>`
 
-Defined in `module/Workflow.ts:4747`
+Defined in `module/Workflow.ts:4792`
 
 ### saveOutcomeFor
 
@@ -5519,7 +5577,7 @@ A target's save as processed: its total, advantage mode and why, cover, and whet
 
 **Returns** `{ total?: number | null, mode?: number | null, attribution: AttributionMap, cover?: string, saved: boolean } | undefined`
 
-Defined in `module/Workflow.ts:2021`
+Defined in `module/Workflow.ts:2058`
 
 ### saveRoll
 
@@ -5537,7 +5595,7 @@ A target's save roll (a Token, TokenDocument or token uuid); undefined until it 
 
 **Returns** `Roll | undefined`
 
-Defined in `module/Workflow.ts:2246`
+Defined in `module/Workflow.ts:2285`
 
 ### selectAllTemplateTargets
 
@@ -5555,7 +5613,7 @@ The template's targets are the use's, worked out directly; the player sees them 
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:2770`
+Defined in `module/Workflow.ts:2818`
 
 ### setAttackRoll
 
@@ -5573,7 +5631,7 @@ setAttackRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7609`
+Defined in `module/Workflow.ts:7653`
 
 ### setBonusDamageRoll
 
@@ -5591,7 +5649,7 @@ setBonusDamageRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7727`
+Defined in `module/Workflow.ts:7771`
 
 ### setBonusDamageRolls
 
@@ -5609,7 +5667,7 @@ setBonusDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7723`
+Defined in `module/Workflow.ts:7767`
 
 ### setCardSection
 
@@ -5629,7 +5687,26 @@ Write one section of the card (system.midi.sections), with the workflow's rolls
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:780`
+Defined in `module/Workflow.ts:789`
+
+### setCastChoice
+
+```ts
+setCastChoice(id: string, value: unknown): void
+```
+
+*No comment in the source.*
+
+**Parameters**
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | `string` |  |
+| `value` | `unknown` |  |
+
+**Returns** `void`
+
+Defined in `module/Workflow.ts:1022`
 
 ### setChoice
 
@@ -5648,7 +5725,7 @@ setChoice(id: string, value: ChoiceValue): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:991`
+Defined in `module/Workflow.ts:1010`
 
 ### setDamageRoll
 
@@ -5666,7 +5743,7 @@ setDamageRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7650`
+Defined in `module/Workflow.ts:7694`
 
 ### setDamageRolls
 
@@ -5684,7 +5761,7 @@ setDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7719`
+Defined in `module/Workflow.ts:7763`
 
 ### setDialogTicked
 
@@ -5703,7 +5780,7 @@ setDialogTicked(kind: "attack" | "damage", ids: Set<string>): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7045`
+Defined in `module/Workflow.ts:7084`
 
 ### setOtherDamageRoll
 
@@ -5721,7 +5798,7 @@ setOtherDamageRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7735`
+Defined in `module/Workflow.ts:7779`
 
 ### setOtherDamageRolls
 
@@ -5739,7 +5816,7 @@ setOtherDamageRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7731`
+Defined in `module/Workflow.ts:7775`
 
 ### setTargets
 
@@ -5757,7 +5834,7 @@ setTargets(targets: Set<TokenOrDocument>): void
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:2133`
+Defined in `module/Workflow.ts:2170`
 
 ### settleBaseReplaced
 
@@ -5769,7 +5846,7 @@ Replace mode, once the other damage is rolled and each added activity's targets 
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:1415`
+Defined in `module/Workflow.ts:1447`
 
 ### settleBeforeDamageBonuses
 
@@ -5787,7 +5864,7 @@ After the damage roll: the before-roll bonuses are recorded as used, their costs
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7083`
+Defined in `module/Workflow.ts:7122`
 
 ### settlePreRollBonuses
 
@@ -5806,7 +5883,7 @@ After the roll: the preRoll bonuses it carries are recorded as used, their costs
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7112`
+Defined in `module/Workflow.ts:7151`
 
 ### setupTemplateCleanup
 
@@ -5824,7 +5901,7 @@ setupTemplateCleanup(templateDocument: MeasuredTemplateDocument | RegionDocument
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/Workflow.ts:2780`
+Defined in `module/Workflow.ts:2828`
 
 ### setUtilityRoll
 
@@ -5842,7 +5919,7 @@ setUtilityRoll(roll: Roll): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7625`
+Defined in `module/Workflow.ts:7669`
 
 ### setUtilityRolls
 
@@ -5860,7 +5937,7 @@ setUtilityRolls(rolls: Array<Roll> | Roll | undefined | null): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:7615`
+Defined in `module/Workflow.ts:7659`
 
 ### someAutoRollEventKeySet
 
@@ -5872,7 +5949,7 @@ someAutoRollEventKeySet(): boolean | undefined
 
 **Returns** `boolean | undefined`
 
-Defined in `module/Workflow.ts:2486`
+Defined in `module/Workflow.ts:2525`
 
 ### someEventKeySet
 
@@ -5884,7 +5961,7 @@ someEventKeySet(): boolean | undefined
 
 **Returns** `boolean | undefined`
 
-Defined in `module/Workflow.ts:2481`
+Defined in `module/Workflow.ts:2520`
 
 ### stateAfter
 
@@ -5902,7 +5979,7 @@ Where a suspended workflow goes when `event` arrives: by the state it waits in, 
 
 **Returns** `WorkflowState`
 
-Defined in `module/Workflow.ts:2686`
+Defined in `module/Workflow.ts:2725`
 
 ### syncDamageMessages
 
@@ -5914,7 +5991,7 @@ The damage rolls changed once their messages exist (a macro, a later bonus): the
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:6810`
+Defined in `module/Workflow.ts:6845`
 
 ### takeDialogBonuses
 
@@ -5932,7 +6009,7 @@ After the roll: the dialog's ticked adds are the roll's (settled with the other 
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:7051`
+Defined in `module/Workflow.ts:7090`
 
 ### throwDamageDice
 
@@ -5950,12 +6027,12 @@ Throw these damage dice now, or with the rest of the damage step's when it is co
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:6895`
+Defined in `module/Workflow.ts:6934`
 
 ### triggerActivity
 
 ```ts
-triggerActivity(spec: TriggerSpec): Promise<Workflow | undefined>
+triggerActivity(spec: UseSpec): Promise<Workflow | undefined>
 ```
 
 Use another activity after this use (Trigger Activity, an entry's `use: "activity:<id>"`): at the targets `to` names (or creatures near the one this use reached), rolled as `rollAs`, if `condition` holds (with the first target as target). A chain limit lets it trigger again, itself included, never at a creature the chain took.
@@ -5964,11 +6041,11 @@ Use another activity after this use (Trigger Activity, an entry's `use: "activit
 
 | Name | Type | Description |
 |---|---|---|
-| `spec` | `TriggerSpec` | which activity to use, at whom, rolled as whom, and under what condition |
+| `spec` | `UseSpec` | which activity to use, at whom, rolled as whom, and under what condition |
 
 **Returns** `Promise<Workflow | undefined>`: the use it ran, when it ran one
 
-Defined in `module/Workflow.ts:3950`
+Defined in `module/Workflow.ts:4012`
 
 ### triggerFacts
 
@@ -5980,7 +6057,7 @@ What a use this one triggers reads of it, as
 
 **Returns** `TriggerFacts`
 
-Defined in `module/Workflow.ts:6259`
+Defined in `module/Workflow.ts:6294`
 
 ### triggerTargetMacros
 
@@ -6000,7 +6077,7 @@ The targets' onUse passes named in `triggerList`, each where it applies to the t
 
 **Returns** `Promise<Record<string, unknown[]>>`
 
-Defined in `module/Workflow.ts:4416`
+Defined in `module/Workflow.ts:4461`
 
 ### updateSaveFailSets
 
@@ -6019,7 +6096,7 @@ Put the target in saves or failedSaves
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:6063`
+Defined in `module/Workflow.ts:6101`
 
 ### waitOnPlayerRoll
 
@@ -6037,7 +6114,7 @@ The workflow waits for its player to roll (a card button, or the roll dialog aut
 
 **Returns** `void`
 
-Defined in `module/Workflow.ts:3182`
+Defined in `module/Workflow.ts:3232`
 
 ### whenRunEnds
 
@@ -6049,7 +6126,7 @@ The current run has ended and its last card write landed (at once when none is r
 
 **Returns** `Promise<void>`
 
-Defined in `module/Workflow.ts:2956`
+Defined in `module/Workflow.ts:3006`
 
 ### whileExecuting
 
@@ -6067,4 +6144,4 @@ Count the workflow as executing while `fn` runs: a roll from a card button happe
 
 **Returns** `Promise<T>`
 
-Defined in `module/Workflow.ts:537`
+Defined in `module/Workflow.ts:545`

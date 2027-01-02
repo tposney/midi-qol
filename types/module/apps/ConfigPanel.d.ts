@@ -10,6 +10,8 @@ export declare class ConfigPanel extends ConfigPanel_base {
     activeTab: string;
     /** Its own Apply is saving */
     applying: boolean;
+    /** Unsaved changes: save them, discard them, or stay (the dialog closed) */
+    close(options?: Parameters<foundry.applications.api.ApplicationV2["close"]>[0]): Promise<void | this>;
     constructor(options?: any);
     static DEFAULT_OPTIONS: foundry.applications.api.ApplicationV2.DefaultOptions;
     static PARTS: {

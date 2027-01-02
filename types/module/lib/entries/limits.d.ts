@@ -37,19 +37,8 @@ export declare function selectGroups<T extends {
         stacks?: boolean;
     };
 }>(found: readonly T[], room?: (group: string) => number): T[];
-export interface KeptRecord {
-    key: string;
-    stamp: string;
-    item: string;
-    value: unknown;
-}
+/** A turn's or round's stamp, as a limit of that period has; outside combat "until world time moves on" */
 export declare function keepStamp(per: "turn" | "round", combat: CombatPosition | undefined, worldTime: number): string;
-/** The kept value for `key` and `item` under the current stamp */
-export declare function currentKept(records: readonly KeptRecord[], key: string, item: string, stamp: string): {
-    value: unknown;
-} | undefined;
-/** The records after keeping `record`: stale ones (not under a current stamp) dropped, the entry's earlier one replaced */
-export declare function keepRecord(records: readonly KeptRecord[], record: KeptRecord, current: readonly string[]): KeptRecord[];
 export interface TallyRecord {
     key: string;
     stamp: string;

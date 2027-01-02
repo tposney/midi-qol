@@ -8,10 +8,10 @@
  */
 export type SaveDisplayLevel = "none" | "dice" | "total" | "outcome" | "gm";
 /**
- * How saves are shown: "none" when midi doesn't check them, else Save results (lib/playersSee.ts, a scene's level
- * applied; for a card, its scene and a View as a player copy's unsaved values)
+ * How saves are shown: "none" when midi doesn't check them, else Save results (lib/playersSee.ts; for a card, a View as
+ * a player copy's unsaved values applied)
  */
-export declare function saveDisplayLevel(scene?: Scene.Implementation | null, card?: ChatMessage.Implementation | null): SaveDisplayLevel;
+export declare function saveDisplayLevel(card?: ChatMessage.Implementation | null): SaveDisplayLevel;
 /** The actor whose challenge a card is: the one that used the activity. */
 export declare function cardActor(card: ChatMessage.Implementation | null | undefined): Actor.Implementation | undefined;
 /** Whether `user` sees the challenge of a card used by `caster`. */

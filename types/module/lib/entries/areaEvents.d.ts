@@ -8,6 +8,8 @@ export interface AreaBehaviour {
     region?: RegionDocument.Implementation;
     /** The activity that placed the area; the region's own flag (dnd5e's) when not given */
     activityUuid?: string;
+    /** The effects given on entry are applied by midi, not dnd5e's behaviour (a target condition; an item its use destroyed) */
+    ownEffects?: boolean;
     sourceActorUuid: string;
     targetCondition: string;
     castLevel?: number;
@@ -19,7 +21,14 @@ export interface AreaBehaviour {
     }): Promise<void>;
     _applyEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
     _removeEffect(token: TokenDocument.Implementation, effectUuid: string): Promise<void>;
+    /** Whether the area's turn events are for this creature: its own filters (who it affects, its condition, reach) */
+    _affects?(token: TokenDocument.Implementation): boolean;
 }
+/**
+ * An area's item, activity or effect by uuid: the live document, else the copy the card of the use that placed the area
+ * keeps of an item that use destroyed (a consumable's last use), which has the same uuids
+ */
+export declare function areaDocument(region: RegionDocument.Implementation | null | undefined, uuid: unknown): unknown;
 /** The activity that placed an area: the behaviour's own record, else the region's (dnd5e's flag) */
 export declare function areaActivity(area: Pick<AreaBehaviour, "region" | "activityUuid">): Activity | undefined;
 /** Whether the activity's area acts on the creatures in it (its region behaviour is on): its area rules run only then */
@@ -35,7 +44,7 @@ export declare function areaEntries(activity: Activity): FoundEntry[];
  */
 export declare function enteredEffects(activity: Activity): ActiveEffect.Implementation[];
 /** Whether the area needs midi's behaviour for its rules: any that dnd5e's apply-effect behaviour doesn't cover */
-export declare function areaNeedsRules(activity: Activity, targetCondition: string | undefined): boolean;
+export declare function areaNeedsRules(activity: Activity, ownEffects: boolean): boolean;
 /** The activities the area's rules use (their damage types may need choosing once, as the area is made) */
 export declare function areaUsedActivities(activity: Activity): Activity[];
 /** A creature moved into or within the area (Spike Growth) */
@@ -43,6 +52,8 @@ export declare const AREA_MOVED: "area.moved";
 /** The area's event for a creature in it; `turn` ("round.turn") the turn a turn event belongs to; `data` the event's own fields */
 /** Raises the area's event for the creature; true when a rule aborted it (a move into or out of the area: it goes back) */
 export declare function raiseAreaEvent(area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn?: string, data?: Record<string, unknown>): Promise<boolean>;
+/** Whether the area's turn event for the creature was judged as the turn began or ended */
+export declare const areaTurnJudged: (area: AreaBehaviour, token: TokenDocument.Implementation, trigger: string, turn: string) => boolean;
 /** `use` at an area's event: the area's use of the activity on the creature. False: not an area's event (the action's usual handler runs) */
 export declare function areaUseAction(run: ActionRun): Promise<boolean>;
 /** `effect` at an area's event, of one of the item's effects on the creature: applied or removed as the area's. False: the action's usual handler runs */

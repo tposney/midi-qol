@@ -1,4 +1,6 @@
 import { defineService } from "../../api/services.js";
+import { type IncomingRequest } from "../../lib/requests.js";
+import type { TargetPick } from "../../apps/TargetConfirmation.js";
 export interface ChooseTokensRequest {
     tokens: readonly (Token.Implementation | TokenDocument.Implementation)[];
     /** Fewest to choose (default 1; 0 allows choosing none). */
@@ -6,7 +8,12 @@ export interface ChooseTokensRequest {
     /** Most to choose (default 1). */
     max?: number;
     title?: string;
-    /** A line above the list. */
+    /** What the choice is for: a line (and an image beside it) above everything else. */
+    about?: {
+        text: string;
+        img?: string;
+    };
+    /** A line above the list: what to choose. */
     hint?: string;
     /** Show each token's distance from this token. */
     from?: Token.Implementation | TokenDocument.Implementation;
@@ -19,17 +26,18 @@ export interface ChooseTokensProvider {
     /** The chosen tokens' documents, or null when cancelled. */
     choose(request: ChooseTokensRequest): Promise<TokenDocument.Implementation[] | null>;
 }
-/** The ticked tokens' indexes; no more than `max` ticked, the confirm button only with at least `min` */
-export declare function registerChooseTokensForm(): void;
+type PickTargets = (pick: TargetPick, request?: IncomingRequest) => Promise<string[] | null>;
 declare module "../../api/services.js" {
     interface MidiServices {
         chooseTokens: ChooseTokensProvider;
     }
 }
 export declare let chooseTokensService: ReturnType<typeof defineService<ChooseTokensProvider>>;
-export declare function defineChooseTokensService(): void;
+/** `pick` is midi's dialog (passed in to keep this module free of an import cycle with activityHelpers) */
+export declare function defineChooseTokensService(pick: PickTargets): void;
 /**
  * The active provider's choice (midi's dialog by default): the chosen tokens' documents, or null when cancelled.
  * @param request `tokens`: those offered; `min`, `max`: how many may be chosen (default 1); `title`, `hint`: the dialog's text; `from`: the token distances are shown from; `preselected`: those ticked to start with; `actor`: whose choice it is (asked of its player)
  */
 export declare function chooseTokens(request: ChooseTokensRequest): Promise<TokenDocument.Implementation[] | null>;
+export {};

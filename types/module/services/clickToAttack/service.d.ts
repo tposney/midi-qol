@@ -39,18 +39,12 @@ export declare function attackTarget(activity: Activity, target: TokenDocument.I
     attackMode?: string;
 }): Promise<import("../../Workflow.js").Workflow | undefined>;
 /**
- * A left click on a token (patching.ts's Token._onClickLeft wrapper asks first; libWrapper allows midi one wrapper per
- * method): the primed attack, or Alt+click's default attack. True when the click was taken (the token's own click then
- * doesn't happen).
+ * A left press on a token (lib/canvasInput.ts asks before the canvas sees it): the primed attack, or Alt+click's
+ * default attack. True when the click was taken (the canvas then never sees it).
  */
 export declare function clickToAttackTakes(token: Token.Implementation, event: {
     altKey?: boolean;
-    interactionData?: {
-        originalEvent?: {
-            altKey?: boolean;
-        };
-    };
-} & object): boolean;
+}): boolean;
 export declare function setupClickToAttack(): void;
 /** Click to attack: prime a use for the next clicked token, cancel it, check the setting, and attack a token with a creature's default attack. */
 export declare const clickToAttackApi: {

@@ -24,7 +24,7 @@ export interface DamageContribution {
 export declare class CardStateStore {
     #private;
     /** `write`: updates by path, queued with the card's next update; `persistRolls`: the card's rolls */
-    constructor(write: (updates: Record<string, unknown>) => void, persistRolls: () => void);
+    constructor(write: (updates: Record<string, unknown>, quiet?: boolean) => void, persistRolls: () => void);
     /** What the card holds, for a workflow rebuilt from it (a card with a workflow recorded: fromChatCardUuid): its state, its records' token sets and its rolls */
     load(card: ChatMessage.Implementation): void;
     /** The damage contributions read back from their messages (loadDamageMessages), for the workflow's ledger */
@@ -40,7 +40,7 @@ export declare class CardStateStore {
      */
     syncTokenSets(): void;
     /** Written when it changes */
-    setPlace(key: "workflowClass" | "step", value: string | undefined): void;
+    setPlace(key: "workflowClass" | "step", value: string | undefined, quiet?: boolean): void;
     /** The save facts by token uuid */
     saves(): ReadonlyMap<string, SaveFacts>;
     /** Every token's save facts forgotten and cleared from its record (the saves are asked again) */

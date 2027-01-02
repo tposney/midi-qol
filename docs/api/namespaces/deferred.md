@@ -4,7 +4,7 @@
 
 Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them
 
-Defined in `midi-qol.ts:620`
+Defined in `midi-qol.ts:611`
 
 ## Index
 
@@ -165,4 +165,4 @@ watchesTriggers: boolean
 
 A provider watches readied uses' triggers (the deferredTriggers service: midi's by default)
 
-Defined in `midi-qol.ts:623`
+Defined in `midi-qol.ts:614`

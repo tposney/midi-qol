@@ -4,7 +4,7 @@
 
 Handlers for combat turn and round events (turn start and end, round start and end, combat start and end, rewind), raised once on core's active GM.
 
-Defined in `module/lib/turnEvents.ts:150`
+Defined in `module/lib/turnEvents.ts:152`
 
 ## Index
 
@@ -33,7 +33,7 @@ handlers(eventId: TurnEventName): string[]
 
 **Returns** `string[]`
 
-Defined in `module/lib/turnEvents.ts:154`
+Defined in `module/lib/turnEvents.ts:156`
 
 ### off
 
@@ -52,7 +52,7 @@ off(eventId: TurnEventName, id: string): boolean
 
 **Returns** `boolean`
 
-Defined in `module/lib/turnEvents.ts:153`
+Defined in `module/lib/turnEvents.ts:155`
 
 ### on
 
@@ -73,7 +73,7 @@ MidiQOL.turnEvents: add (or replace, by id) a handler for a event; returns the f
 
 **Returns** `() => void`
 
-Defined in `module/lib/turnEvents.ts:144`
+Defined in `module/lib/turnEvents.ts:146`
 
 ## Variables
 

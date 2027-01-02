@@ -1,6 +1,7 @@
 import { extendAction } from "./actionExtensions.js";
 import type { Workflow } from "../../Workflow.js";
 import type { DamageChange, DamageStage } from "../../services/damageModifiers/rules.js";
+import type { RollModifier } from "../../services/rollModifiers/service.js";
 import type { Activity } from "../../../globals.js";
 import type { Entry, EntryAction, EntryHome, EntryWho, FoundEntry } from "./types.js";
 import { branchKeys, type Rolled } from "./branches.js";
@@ -28,6 +29,11 @@ export interface EventContext {
     /** The event's own data, `event` in conditions */
     event?: Record<string, unknown>;
     combat?: Combat.Implementation | null;
+    /** The turn the event belongs to when the combat has moved on from it (a turn's end): "this turn" in limits and counts */
+    turnOf?: {
+        round: number;
+        turn: number;
+    };
     /** Only the entries on this document (an effect's uuid): MidiQOL.doOverTimeEffect for one effect */
     only?: string;
     /**
@@ -54,11 +60,15 @@ export interface EventContext {
         stage: DamageStage;
         change: DamageChange;
     }[];
+    /** roll.preRoll: the modifiers the rule's actions add to the roll being made */
+    rollModifiers?: RollModifier[];
     /** The creatures whose damaging / healing rules are running: damage they deal doesn't raise those creatures' again (no loop) */
     damageChain?: readonly string[];
 }
 /** A value that may name what an entry's choice picked ("@choices.<id>"): the pick, else the value as it is */
 export declare function chosenOr(run: ActionRun, value: unknown): unknown;
+/** The rule's holder ("self"): the creature the rule was found on, else the event's actor */
+export declare const holderOf: (run: Pick<ActionRun, "found" | "context">) => Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>;
 export interface ActionRun {
     /** The event the entry runs at */
     eventId: string;
@@ -73,9 +83,12 @@ export interface ActionRun {
  * An action's result: `success` picks the branch. A roll names its own pair (`rolled`: a save `ifSaved` / `ifFailed`,
  * a check `ifPassed` / `ifFailed`, an attack `ifHit` / `ifMissed`); anything else picks `then` (true) or `else` (false)
  */
+/** `didNothing`: the action did not happen (a use refused or aborted): it doesn't count as run, nor do its branches */
 export type ActionResult = {
     success?: boolean;
     rolled?: Rolled;
+    hit?: boolean;
+    didNothing?: boolean;
 } | void;
 export type ActionHandler = (run: ActionRun) => ActionResult | Promise<ActionResult>;
 /** A number an action made, kept as `rolls.<name>` for the entry's later actions; its rolls' dice for `dice.faces(name)` */
@@ -244,7 +257,7 @@ export declare const readFromOtherForm: (entry: Entry) => boolean;
 export declare function registerEffectEntryReader(id: string, reader: (effect: ActiveEffect.Implementation, actor: Actor.Implementation) => Entry[]): () => void;
 /**
  * An effect's own entries for an event, run for its bearer: `ended` (the effect was deleted or disabled), from
- * the effect as it was. Conditions, limits and offers as any event.
+ * the effect as it was. Conditions, limits and costs as any event; never asked.
  */
 export declare function runEffectEvent(eventId: string, effect: ActiveEffect.Implementation, actor: Actor.Implementation, event?: Record<string, unknown>): Promise<EntryRunResult[]>;
 /** The creature was prepared (patching.ts), or something of its changed */
@@ -330,7 +343,7 @@ export declare function entryState(effect: ActiveEffect.Implementation, entryId:
 export declare function setEntryState(effect: ActiveEffect.Implementation, entryId: string, state: Record<string, number>): Promise<void>;
 export declare function limitAllows(f: FoundEntry, context: EventContext): boolean;
 export declare function spendEntryLimit(f: FoundEntry, context: EventContext): Promise<void>;
-/** The entry's choice kept from earlier for this use's item, while its period lasts */
+/** The entry's choice as its cast made it: given by the use that launched this one, or by the area this use is of */
 export declare function keptChoice(f: FoundEntry, context: EventContext): {
     value: unknown;
 } | undefined;
@@ -351,6 +364,12 @@ export declare function nameProblems(entries: unknown, settings?: unknown): stri
  * only a name no creature (item) has; what is merely absent here is not one
  */
 export declare function missingReferences(formula: string, data: Record<string, unknown>): string[];
+/**
+ * The effect the entry's thing depends on (dnd5e's `flags.dnd5e.dependentOn`): the entry's own effect or item, the
+ * event's area, else its creature's token (a summoned creature). Ending it ends what depends on it; whoever holds it
+ * is the entry's `sustainer`
+ */
+export declare function dependedOn(f: FoundEntry, context: EventContext): ActiveEffect.Implementation | undefined;
 /**
  * A rule's data: what its conditions and its actions' formulas read (`x` in a condition is `@x` in a formula). The
  * use's, the rule's and the event's by their bare names (bareNames.ts RULE_NAMES); every creature by its name only.
@@ -421,6 +440,16 @@ export interface ActionRan extends Omit<ActionInterception, "cancelled" | "cance
  * @param context who and what the event is about: its `actor`, and its use, target and event data if any; `offers` limits which offers run
  */
 export declare function runEvent(eventId: string, context: EventContext): Promise<EntryRunResult[]>;
+/** An event's rules judged, not yet acted on: `run` acts on those that passed, `discard` gives them up */
+export interface JudgedEvent {
+    run(): Promise<EntryRunResult[]>;
+    discard(): void;
+}
+/**
+ * The event's rules found and judged now (their offers, limits and conditions, on things as they stand); `run` acts
+ * on those that passed, whenever it is called. One of `run` and `discard` must follow.
+ */
+export declare function judgeEvent(eventId: string, context: EventContext): Promise<JudgedEvent>;
 /**
  * Run an entry that was chosen (or runs by itself): its actions, then what taking it spends: its limit, its cost, the
  * reaction for a reaction offer, its group for the use. A reaction prompt's offer (lib/entries/responseEvents.ts) is

@@ -45,6 +45,8 @@ export interface ActivityRegionBarrier {
     sideActivity?: string;
     uses?: string;
     usesDirection?: string;
+    objectAC?: string;
+    objectHP?: string;
 }
 /** An activity midi uses: dnd5e's, with midi's fields (activitySchema.ts) and getters (activityPrototype.ts) */
 export type MidiActivity = Activity & {

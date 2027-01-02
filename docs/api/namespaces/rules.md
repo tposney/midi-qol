@@ -4,7 +4,7 @@
 
 Rules as data: entries for an item by its identifier, registered by a source; overlay items registered as rules; the automation report
 
-Defined in `midi-qol.ts:517`
+Defined in `midi-qol.ts:509`
 
 ## Namespaces
 
@@ -62,7 +62,7 @@ For the TroubleShooter: the world's actors and the viewed scene's unlinked token
 
 **Returns** `Promise<{ actors: { name: string, rows: AutomationRow[] }[], overlays: OverlayRow[] }>`
 
-Defined in `module/lib/entries/overlays.ts:1300`
+Defined in `module/lib/entries/overlays.ts:1235`
 
 ### for
 
@@ -99,7 +99,7 @@ What an overlay of the item against its base carries; nothing is written. A part
 
 **Returns** `OverlayDiff`
 
-Defined in `module/lib/entries/overlays.ts:966`
+Defined in `module/lib/entries/overlays.ts:914`
 
 ### overlaySources
 
@@ -111,7 +111,7 @@ Every source with an overlay or a rule, highest priority first, for the settings
 
 **Returns** `OverlaySourceRow[]`
 
-Defined in `module/lib/entries/overlays.ts:824`
+Defined in `module/lib/entries/overlays.ts:772`
 
 ### overlayToEdit
 
@@ -129,7 +129,7 @@ Edit an item as an overlay: the world's overlay for its identifier (made empty w
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:1157`
+Defined in `module/lib/entries/overlays.ts:1114`
 
 ### register
 
@@ -207,7 +207,7 @@ The overlays in a compendium, registered as rules of `source` (a module's id; mi
 
 **Returns** `Promise<number>`
 
-Defined in `module/lib/entries/overlays.ts:740`
+Defined in `module/lib/entries/overlays.ts:688`
 
 ### report
 
@@ -243,7 +243,7 @@ The difference between an item and its base (its compendium source) as a world o
 
 **Returns** `Promise<Item.Implementation | undefined>`
 
-Defined in `module/lib/entries/overlays.ts:1184`
+Defined in `module/lib/entries/overlays.ts:1141`
 
 ### sources
 
@@ -273,4 +273,4 @@ A compendium's overlays no longer registered (the GM unmarked it)
 
 **Returns** `number`
 
-Defined in `module/lib/entries/overlays.ts:769`
+Defined in `module/lib/entries/overlays.ts:717`

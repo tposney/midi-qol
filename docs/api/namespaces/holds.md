@@ -4,7 +4,7 @@
 
 The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel
 
-Defined in `midi-qol.ts:617`
+Defined in `midi-qol.ts:609`
 
 ## Index
 
@@ -62,7 +62,7 @@ open(): undefined
 
 **Returns** `undefined`
 
-Defined in `midi-qol.ts:617`
+Defined in `midi-qol.ts:609`
 
 ### pointsFor
 
@@ -104,7 +104,7 @@ Defined in `module/lib/holds.ts:135`
 ### setActor
 
 ```ts
-setActor(actor: Actor.Implementation, value: HoldPoint[]): Promise<Actor<"base" | ModuleSubType> | undefined>
+setActor(actor: Actor.Implementation, value: HoldPoint[]): Promise<Actor<ModuleSubType | "character" | "encounter" | "faction" | "group" | "npc" | "vehicle"> | undefined>
 ```
 
 *No comment in the source.*
@@ -116,7 +116,7 @@ setActor(actor: Actor.Implementation, value: HoldPoint[]): Promise<Actor<"base" 
 | `actor` | `Actor.Implementation` |  |
 | `value` | `HoldPoint[]` |  |
 
-**Returns** `Promise<Actor<"base" | ModuleSubType> | undefined>`
+**Returns** `Promise<Actor<ModuleSubType | "character" | "encounter" | "faction" | "group" | "npc" | "vehicle"> | undefined>`
 
 Defined in `module/lib/holds.ts:227`
 

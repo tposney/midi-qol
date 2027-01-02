@@ -1,4 +1,5 @@
 import type { Activity } from "../../globals.js";
+import { type EffectFilter, type EffectFacts as FilterFacts } from "./entries/effectFilter.js";
 /** An item's identifier as dnd5e reads it (`item.identifier`): the stored one, else its name's slug (a hand-made item stores none) */
 export declare function itemIdentifier(item: Item.Implementation | null | undefined): string | undefined;
 /** An effect on an item that is the item's own (worn, or a template it applies), not an applied enchantment */
@@ -24,12 +25,17 @@ export declare function effectSource(effect: ActiveEffect.Implementation): {
  * which dnd5e gives a new id)
  */
 export declare function itemEffect(item: Item.Implementation | null | undefined, ref: unknown): ActiveEffect.Implementation | undefined;
-/** `hasEffect`'s ref: an item identifier, or `{ item?, effect?, origin? }` (identifier, source effect id, the copy's origin) */
+/**
+ * `hasEffect`'s ref: an item identifier, `{ item?, effect?, origin? }` (identifier, source effect id, the copy's origin),
+ * or an effect filter (`{ statuses?, fromTypes?, ... }`: an effect removal would end it; Hallow's ward)
+ */
 export type EffectRef = string | {
     item?: string;
     effect?: string;
     origin?: string;
-};
+} | EffectFilter;
+/** What an effect on `actor` is, for a filter */
+export declare function effectFilterFacts(effect: ActiveEffect.Implementation, actor: Actor.Implementation): FilterFacts;
 export declare function matchesEffect(effect: ActiveEffect.Implementation, ref: EffectRef): boolean;
 /** The creature's applied effects matching `ref` */
 export declare function effectsMatching(actor: Actor.Implementation | null | undefined, ref: EffectRef): ActiveEffect.Implementation[];

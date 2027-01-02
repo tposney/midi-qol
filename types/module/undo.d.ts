@@ -1,3 +1,4 @@
+import { type LedgerSnapshot } from "./services/economy/ledger.js";
 import { UndoData, Workflow } from "./Workflow.js";
 export declare let undoDataQueue: UndoData[];
 interface UndoDataDirect {
@@ -28,6 +29,7 @@ export declare function createTargetData(tokenUuid: string | null): {
     actorUuid: string;
     actorData: Actor.Source | undefined;
     tokenData: TokenDocument.Source | undefined;
+    ledger: LedgerSnapshot;
 } | undefined;
 /** Snapshots the workflow's actor and token. */
 export declare function startUndoWorkflow(undoData: UndoData): boolean;

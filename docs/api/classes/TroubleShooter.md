@@ -131,7 +131,7 @@ checkAutoAnimations(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:977`
+Defined in `module/apps/TroubleShooter.ts:974`
 
 ### static checkCommonProblems
 
@@ -149,7 +149,7 @@ checkCommonProblems(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:910`
+Defined in `module/apps/TroubleShooter.ts:907`
 
 ### static checkConcentrationStatusEffects
 
@@ -167,7 +167,7 @@ checkConcentrationStatusEffects(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:696`
+Defined in `module/apps/TroubleShooter.ts:693`
 
 ### static checkInvalidMidiMessages
 
@@ -185,7 +185,7 @@ Chat messages of midi's types that fail their data model (a stored shape no long
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:929`
+Defined in `module/apps/TroubleShooter.ts:926`
 
 ### static checkItemMacro
 
@@ -203,7 +203,7 @@ checkItemMacro(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:871`
+Defined in `module/apps/TroubleShooter.ts:868`
 
 ### static checkMidiCoverSettings
 
@@ -221,7 +221,7 @@ checkMidiCoverSettings(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:729`
+Defined in `module/apps/TroubleShooter.ts:726`
 
 ### static checkMidiSaveSettings
 
@@ -239,7 +239,7 @@ checkMidiSaveSettings(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:811`
+Defined in `module/apps/TroubleShooter.ts:808`
 
 ### static checkNoActorTokens
 
@@ -257,7 +257,7 @@ checkNoActorTokens(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:980`
+Defined in `module/apps/TroubleShooter.ts:977`
 
 ### static checkRollBonusPrompts
 
@@ -275,7 +275,7 @@ CAT prompts for its own optional bonuses unless it offers them through midi's ro
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:716`
+Defined in `module/apps/TroubleShooter.ts:713`
 
 ### static checkRulesText
 
@@ -293,7 +293,7 @@ checkRulesText(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:953`
+Defined in `module/apps/TroubleShooter.ts:950`
 
 ### static checkVolumetricTemplates
 
@@ -311,7 +311,7 @@ checkVolumetricTemplates(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:894`
+Defined in `module/apps/TroubleShooter.ts:891`
 
 ### static checkWalledTemplates
 
@@ -329,7 +329,7 @@ checkWalledTemplates(data: TroubleShooterData): void
 
 **Returns** `void`
 
-Defined in `module/apps/TroubleShooter.ts:823`
+Defined in `module/apps/TroubleShooter.ts:820`
 
 ### static clearErrors
 

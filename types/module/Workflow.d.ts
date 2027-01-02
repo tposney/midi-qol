@@ -1,4 +1,6 @@
-import { type ChainState, type TriggerSpec } from "./lib/chain.js";
+import type { LedgerSnapshot } from "./services/economy/ledger.js";
+import type { UseConsume } from "./lib/useConsume.js";
+import { type ChainState, type UseSpec } from "./lib/chain.js";
 import type { CardActionHandler } from "./activities/cardActions.js";
 import type { RangeCheckResult } from "./services/range/service.js";
 import { type FixedDice } from "./lib/fixedDice.js";
@@ -285,9 +287,9 @@ export declare class Workflow {
         anyAuthor?: boolean;
     }): Workflow | undefined;
     /**
-     * A change to a card; `workflow.chatCard` includes it at once. During a run it is written a moment after changes stop
-     * coming (utils changeCard), and the run's end writes what is left; outside one (a card button, the hub's answer)
-     * nothing else will, so it is written now and waited for.
+     * A change to a card; `workflow.chatCard` includes it at once. During a run the use's card (its own, or the one it
+     * adds to) is written where a result is shown, a person is waited on and as the run ends; outside one (a card button,
+     * the hub's answer), or for another card, nothing else will, so it is written now and waited for.
      */
     performThrottledUpdate(chatCard: ChatMessage.Implementation, updates: ChatMessage.UpdateData): Promise<void>;
     /** The card's changes so far written now: a person or another client is about to look at it */
@@ -357,6 +359,12 @@ export declare class Workflow {
      */
     get choices(): Record<string, ChoiceValue>;
     setChoice(id: string, value: ChoiceValue): void;
+    /**
+     * The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by
+     * rule id: those the use that launched it gave it, and its own. A use it launches is given them; a new cast has none
+     */
+    get castChoices(): Record<string, unknown>;
+    setCastChoice(id: string, value: unknown): void;
     /** Where the use is held for the GM (lib/holds.ts), stored on its card; undefined when it isn't */
     get hold(): UseHold | undefined;
     set hold(hold: UseHold | undefined);
@@ -681,7 +689,7 @@ export declare class Workflow {
     /** The save behind the other damage: the item's own other activity's, else the ammunition's. */
     get otherSaveActivity(): Activity | undefined;
     get saveActivityDetails(): ActivitySave | ActivityCheck | undefined;
-    get saveItem(): Item<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>;
+    get saveItem(): Item<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility">;
     /** The card's rolls */
     get rolls(): Roll[];
     get damageRolls(): Roll[];
@@ -739,6 +747,10 @@ export declare class Workflow {
     get disadvantageSaves(): TokenDocumentSet;
     /** @deprecated since 14.20.0: has no effect (read from each target's save) */
     set disadvantageSaves(_disadvantageSaves: Set<TokenOrDocument> | undefined);
+    /** The actors (uuid) that took a reaction during this use: none is offered them again in it, in combat or not */
+    reactedThisUse: Set<string>;
+    /** The Choices step has run: areas placed before it wait for it (their first entries read the choices) */
+    choicesAsked: boolean;
     /** The saves this use waits for, by token uuid (the rollRequests adapters' and the chat card's answers) */
     pendingSaves: PendingSaves;
     /**
@@ -797,6 +809,8 @@ export declare class Workflow {
     aborted: boolean;
     /** What the economy ledger charged for this use (chargeUse): handed back if the use is aborted */
     chargedCost?: Record<string, number>;
+    /** What the use spends, as it started (lib/useConsume.ts): the economy checks and the charge read it */
+    consume?: UseConsume;
     /** Why the use failed (Workflow#fail): it stopped as an abort does, its card kept and marked with this */
     failure: {
         reason: string;
@@ -945,6 +959,8 @@ export declare class Workflow {
     stateAfter(event: WorkflowEvent): WorkflowState;
     /** @deprecated since 14.6.9: use resume(event) */
     unSuspend(context?: WorkflowContext): Promise<void>;
+    /** The Choices step has stored the choices: the areas waiting for them get their behaviours */
+    attachAreasAwaitingChoices(): Promise<void>;
     processPlacedTemplates(templates: (MeasuredTemplateDocument | RegionDocument)[], activity?: Activity): Promise<boolean>;
     /**
      * A person drives this use, so its template's targets are shown as the player's. Not a
@@ -1105,7 +1121,7 @@ export declare class Workflow {
             uuid: string;
         };
         item: {
-            type: "base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType;
+            type: import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility";
             id: string;
             uuid: string;
         };
@@ -1233,8 +1249,12 @@ export declare class Workflow {
                 chain: import("./lib/chain.js").ChainState;
                 /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */
                 damageTypeChoice: string;
+                /** What the area making this use depends on (the caster's concentration, else its duration effect): the effects the use applies depend on it too */
+                areaDependsOn: string;
                 /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
                 areaTargets: boolean;
+                /** The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by rule id */
+                castChoices: Record<string, unknown>;
                 /** The use's presentation override ("none": no cues presented) */
                 presentation: "none" | import("./lib/cues.js").Cue["presentation"];
                 allowIncapacitated: boolean;
@@ -1373,7 +1393,7 @@ export declare class Workflow {
      * @param spec which activity to use, at whom, rolled as whom, and under what condition
      * @returns the use it ran, when it ran one
      */
-    triggerActivity(spec: TriggerSpec): Promise<Workflow | undefined>;
+    triggerActivity(spec: UseSpec): Promise<Workflow | undefined>;
     /**
      * The use fails (a Counterspell): it goes no further, as an abort, but its card stays, marked with `reason`, and what
      * dnd5e consumed for it is handed back (a countered spell's slot isn't expended). Takes effect at the end of the step
@@ -1956,7 +1976,7 @@ export declare const gmSeesOnlyHitOrMiss: () => boolean;
 /** What a target's reaction to this use's attack is asked with */
 export declare function reactionOptionsOf(workflow: Workflow): {
     activity: Activity;
-    item: Item<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>;
+    item: Item<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility">;
     workflow: Workflow;
     workflowOptions: import("fvtt-types/src/foundry/common/utils/helpers.mjs").InsertKeys<{
         advantage?: boolean | undefined;
@@ -1968,7 +1988,9 @@ export declare function reactionOptionsOf(workflow: Workflow): {
         askRemembered?: boolean | undefined;
         chain?: ChainState | undefined;
         damageTypeChoice?: string | undefined;
+        areaDependsOn?: string | undefined;
         areaTargets?: boolean | undefined;
+        castChoices?: Record<string, unknown> | undefined;
         presentation?: "none" | import("./lib/cues.js").Cue["presentation"];
         allowIncapacitated?: boolean | undefined;
         attackPerTarget?: boolean | undefined;
@@ -2004,7 +2026,7 @@ export declare function reactionOptionsOf(workflow: Workflow): {
         isFumble?: boolean | undefined;
         isMagicSave?: boolean | undefined;
         isReaction?: boolean | undefined;
-        item?: Item<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined;
+        item?: Item<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility"> | undefined;
         noConcentrationCheck?: boolean | undefined;
         noOnUseMacro?: boolean | undefined;
         noProvokeReaction?: boolean | undefined;
@@ -2019,7 +2041,7 @@ export declare function reactionOptionsOf(workflow: Workflow): {
         parts?: string[] | undefined;
         rollToggle?: boolean | undefined;
         rollType?: string | undefined;
-        saveItem?: Item<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined;
+        saveItem?: Item<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility"> | undefined;
         saveItemUuid?: string | undefined;
         simulate?: boolean | undefined;
         target?: number | undefined;
@@ -2086,6 +2108,7 @@ export declare class TrapWorkflow extends Workflow {
         y: number;
         direction?: number;
         removeDelay?: number;
+        centred?: boolean;
     } | undefined;
     targetsPassedToConstructor: boolean;
     /** The targets it was given: an area with no location to place it at goes to these */
@@ -2095,6 +2118,7 @@ export declare class TrapWorkflow extends Workflow {
         y: number;
         direction?: number;
         removeDelay?: number;
+        centred?: boolean;
     } | undefined, _trapSound?: {
         playlist: string;
         sound: string;
@@ -2149,8 +2173,12 @@ export type WorkflowOptions = InexactPartial<{
     chain: import("./lib/chain.js").ChainState;
     /** The damage type a part with several types is rolled as, decided earlier (a region's cast): not asked */
     damageTypeChoice: string;
+    /** What the area making this use depends on (the caster's concentration, else its duration effect): the effects the use applies depend on it too */
+    areaDependsOn: string;
     /** The targets were chosen by an area (a region's rule): the activity's own target count and range don't apply */
     areaTargets: boolean;
+    /** The choices of the cast this use is part of that go with it (choose.keep: Careful Spell's protected creatures), by rule id */
+    castChoices: Record<string, unknown>;
     /** The use's presentation override ("none": no cues presented) */
     presentation: "none" | import("./lib/cues.js").Cue["presentation"];
     allowIncapacitated: boolean;
@@ -2271,12 +2299,15 @@ export type UndoData = {
         tokenUuid?: string;
         actorData?: Actor.Source;
         tokenData?: TokenDocument.Source;
+        /** Its action, bonus action and reaction windows (the economy ledger's, on its combatants) */
+        ledger?: LedgerSnapshot;
     };
     allTargets?: Collection<{
         tokenUuid: string;
         actorUuid: string;
         actorData?: Actor.Source;
         tokenData?: TokenDocument.Source;
+        ledger?: LedgerSnapshot;
     }>;
     targets?: {
         tokenUuid: string;

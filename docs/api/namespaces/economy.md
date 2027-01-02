@@ -83,7 +83,7 @@ The Attack action's attacks: flags.midi-qol.actions.attacksMax (a number from 1;
 
 **Returns** `number`
 
-Defined in `module/services/economy/cost.ts:82`
+Defined in `module/services/economy/cost.ts:84`
 
 ### budget
 
@@ -102,7 +102,7 @@ A kind's budget for an actor (or a token's actor)
 
 **Returns** `BudgetState`
 
-Defined in `module/services/economy/ledger.ts:227`
+Defined in `module/services/economy/ledger.ts:281`
 
 ### checkMovement
 
@@ -141,7 +141,7 @@ What `activity` costs `actor` (MidiQOL.economy.cost)
 
 **Returns** `UseCost`
 
-Defined in `module/services/economy/cost.ts:59`
+Defined in `module/services/economy/cost.ts:61`
 
 ### grantAttacks
 
@@ -160,12 +160,12 @@ grantAttacks(actor: Actor.Implementation, grant: AttackGrant): Promise<void>
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/cost.ts:119`
+Defined in `module/services/economy/cost.ts:121`
 
 ### grantedAttacks
 
 ```ts
-grantedAttacks(actor: Actor.Implementation): (AttackGrant & { key: string })[]
+grantedAttacks(actor: Actor.Implementation): AttackGrant[]
 ```
 
 The granted attacks open on the actor's windows
@@ -176,9 +176,9 @@ The granted attacks open on the actor's windows
 |---|---|---|
 | `actor` | `Actor.Implementation` | the actor whose windows are read |
 
-**Returns** `(AttackGrant & { key: string })[]`
+**Returns** `AttackGrant[]`
 
-Defined in `module/services/economy/cost.ts:130`
+Defined in `module/services/economy/cost.ts:134`
 
 ### isDisengaged
 
@@ -252,7 +252,7 @@ Every budget kind: midi's three, then the registered ones; given an actor, wheth
 
 **Returns** `{ id: BudgetKindId, label: string, img?: string, core: boolean, tracked?: boolean }[]`
 
-Defined in `module/services/economy/ledger.ts:93`
+Defined in `module/services/economy/ledger.ts:94`
 
 ### ledger
 
@@ -270,7 +270,7 @@ The ledger for an actor or token: each budget kind's state (MidiQOL.economy.ledg
 
 **Returns** `Record<CoreBudgetKindId, BudgetState> & Record<string, BudgetState>`
 
-Defined in `module/services/economy/ledger.ts:248`
+Defined in `module/services/economy/ledger.ts:297`
 
 ### maxCastLevel
 
@@ -288,7 +288,7 @@ The highest level the actor has a slot left for (pact slots too); 0 for none
 
 **Returns** `number`
 
-Defined in `module/utils.ts:4471`
+Defined in `module/utils.ts:4453`
 
 ### movement
 
@@ -363,7 +363,7 @@ Give one back (MidiQOL.economy.refund; a use undone): the count lowered, the win
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:323`
+Defined in `module/services/economy/ledger.ts:361`
 
 ### registerKind
 
@@ -381,7 +381,7 @@ Adds a budget kind (MidiQOL.economy.registerKind); returns its removal
 
 **Returns** `() => void`
 
-Defined in `module/services/economy/ledger.ts:78`
+Defined in `module/services/economy/ledger.ts:79`
 
 ### reset
 
@@ -400,7 +400,7 @@ Close the kind's window (MidiQOL.economy.reset): a rest, or setReactionUsed(acto
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:343`
+Defined in `module/services/economy/ledger.ts:379`
 
 ### spellSlots
 
@@ -418,15 +418,15 @@ The actor's spell slots with a maximum, levels 1–9 then the pact slots (MidiQO
 
 **Returns** `SpellSlot[]`
 
-Defined in `module/utils.ts:4458`
+Defined in `module/utils.ts:4440`
 
 ### spend
 
 ```ts
-spend(ref: ActorRef, kindId: BudgetKindId, options?: { count?: number, counters?: WindowCounters }): Promise<void>
+spend(ref: ActorRef, kindId: BudgetKindId, options?: { count?: number, counters?: WindowCounters, grants?: WindowGrant[] }): Promise<void>
 ```
 
-Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`. The reaction and bonus action pre hooks may cancel (they get the window as it will be).
+Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `count` 0 only sets `counters`. The reaction and bonus action pre hooks may cancel (they get the marker as it would be). Nothing outside a combat.
 
 **Parameters**
 
@@ -434,11 +434,11 @@ Spends a kind (MidiQOL.economy.spend): opens the window or raises its count; `co
 |---|---|---|
 | `ref` | `ActorRef` | the actor, or a token for its actor |
 | `kindId` | `BudgetKindId` | the budget kind's id |
-| `options?` | `{ count?: number, counters?: WindowCounters }` | `count`: how many are spent (default 1); `counters`: the window's counters to set. Default `{}` |
+| `options?` | `{ count?: number, counters?: WindowCounters, grants?: WindowGrant[] }` | `count`: how many are spent (default 1); `counters`: the window's counters to set; `grants`: the window's granted attacks, in place of those it has. Default `{}` |
 
 **Returns** `Promise<void>`
 
-Defined in `module/services/economy/ledger.ts:284`
+Defined in `module/services/economy/ledger.ts:331`
 
 ### standUp
 
@@ -512,7 +512,7 @@ Whether the creature could use the activity now, the action economy aside (MidiQ
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/usableNow.ts:21`
+Defined in `module/lib/usableNow.ts:19`
 
 ### uses
 
@@ -531,4 +531,4 @@ The uses that count for an activity or item (MidiQOL.economy.uses): an activity'
 
 **Returns** `Uses | undefined`
 
-Defined in `module/lib/usableNow.ts:67`
+Defined in `module/lib/usableNow.ts:86`

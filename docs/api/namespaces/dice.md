@@ -4,7 +4,7 @@
 
 Picking and rerolling dice: the picker helpers, and reroll(rolls, { max, keep, actor }) asking the roller (diceReroll service)
 
-Defined in `midi-qol.ts:613`
+Defined in `midi-qol.ts:605`
 
 ## Index
 

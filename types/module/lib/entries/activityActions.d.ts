@@ -1,7 +1,10 @@
 import type { Activity } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
+import { type MidiOptions } from "../../utils.js";
 import { type ActionResult, type ActionRun } from "./engine.js";
+import { type AreaSnapshot } from "./areaEvents.js";
 import type { FoundEntry } from "./types.js";
+import { type UseSpec } from "../chain.js";
 /** An item given by uuid (a cast choice's: "@choices.<id>"), whose activity an action names or uses the first of */
 export declare const itemByUuid: (item: unknown) => Item.Implementation | undefined;
 /**
@@ -17,7 +20,28 @@ export declare function isActivityRef(action: Record<string, unknown>): boolean;
  */
 export declare function actionItem(f: FoundEntry, item: unknown): Item.Implementation | undefined;
 /** An activity of the entry's item by id, identifier or name; `itemIdentifier`: of another item (actionItem) */
-export declare function entryActivity(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined;
+export declare function activityByRef(f: FoundEntry, ref: string, itemIdentifier?: unknown): Activity | undefined;
+export declare function readUse(run: ActionRun, own?: Activity): (UseSpec & {
+    activity: Activity;
+}) | undefined;
+/**
+ * Makes the use a spec asks for, on the targets found for it (near: those around the anchor, picked now): if its
+ * condition holds, with its ability, consumption, placement, template and roll modifier. `usage`: what the caller has
+ * already decided of the use.
+ */
+export declare function useBySpec(activity: Activity, spec: UseSpec, given: {
+    usage: {
+        midiOptions: MidiOptions;
+    } & Record<string, unknown>;
+    targetUuids: string[];
+    anchor?: TokenDocument.Implementation;
+    side?: TokenDocument.Implementation | null;
+    exclude?: string[];
+    data: (target?: TokenDocument.Implementation) => Record<string, unknown>;
+    limitData: Record<string, unknown>;
+    abilityItem?: Item.Implementation | null;
+    label: string;
+}): Promise<Workflow | undefined>;
 /** A random unoccupied space within `within` feet (default 30) of the creature's token, for a summon's creatures */
 export declare function randomPlace(actor: Actor.Implementation | undefined | null, within: unknown): {
     x: number;
@@ -26,12 +50,13 @@ export declare function randomPlace(actor: Actor.Implementation | undefined | nu
 } | undefined;
 /**
  * `{ type: "use", activity: "<id>" }` at an event that isn't a use's or an area's: the activity used against the subjects,
- * nothing consumed (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
+ * nothing consumed or asked unless the rule says so (a swallowed creature's damage at its swallower's turn, an effect's own save each turn)
  */
 export declare function activityRollAction(run: ActionRun): Promise<ActionResult>;
 /**
  * A use's result for the action that ran it. With a save (or a check): failed when any of `subjects` failed it, a
- * success when all saved. An attack with no save: a success when it hit any of them, failed when it hit none. Neither:
+ * success when all saved. An attack with no save: a success when it hit any of them, failed when it hit none (an
+ * attack with a save: `hit` says so too, for an action that has only `ifHit` / `ifMissed`). Neither:
  * no result (a use without a save counts those it reached among its failed saves, which is no result of a roll).
  */
 export declare function useResult(used: Workflow | undefined, subjects?: readonly TokenDocument.Implementation[]): ActionResult;
@@ -76,5 +101,7 @@ export declare function takeAction(effectRef: ActiveEffect.Implementation | stri
     spent?: boolean;
     outcome?: boolean;
 }): Promise<boolean>;
+/** The event's area: as it ended (`area.ended`), else the region of the area event as it is now, else the area the event's use placed */
+export declare function eventArea(run: ActionRun): AreaSnapshot | undefined;
 export declare function registerActivityActions(): void;
 export {};

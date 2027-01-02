@@ -35,9 +35,7 @@ declare module "fvtt-types/configuration" {
             }, index: number) => void;
             /** dnd5e's activity usage dialog drawn */
             "renderActivityUsageDialog": (app: Parameters<typeof import("./module/services/useOptions/registry.js").renderUseOptions>[0], html: HTMLElement) => void;
-            /** midi's hub (apps/hub/MidiHub.ts) drawn, closed; its bonus prompt drawn */
-            "renderMidiHub": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
-            "closeMidiHub": (app: foundry.applications.api.ApplicationV2) => void;
+            /** midi's bonus prompt drawn */
             "renderBonusPromptApp": (app: foundry.applications.api.ApplicationV2, html: HTMLElement) => void;
             /** Flash Rolls 5e: a roll it asked for is made (services/rollRequests/modules.ts) */
             "flash-rolls-5e.rollComplete": (data: {
@@ -47,6 +45,10 @@ declare module "fvtt-types/configuration" {
             }) => void;
             /** Argon (Combat HUD) set up: its core HUD class (services/turnModel/argon.ts) */
             "argonInit": (CoreHUD: import("./module/services/turnModel/argon.js").ArgonCore) => void;
+            /** An Argon button drawn (Argon names a component's class and its parent's: the dnd5e buttons extend these) */
+            "renderItemButtonArgonComponent": (button: import("./module/services/turnModel/argon.js").ArgonButton, element: HTMLElement, actor: Actor.Implementation | null) => void;
+            "renderActionButtonArgonComponent": (button: import("./module/services/turnModel/argon.js").ArgonButton, element: HTMLElement, actor: Actor.Implementation | null) => void;
+            "renderButtonPanelButtonArgonComponent": (button: import("./module/services/turnModel/argon.js").ArgonButton, element: HTMLElement, actor: Actor.Implementation | null) => void;
             /** Foundry 14's region editor (fvtt-types 13 has no RegionConfig render hook). */
             "renderRegionConfig": (app: foundry.applications.sheets.RegionConfig, html: HTMLElement) => void;
             /** Custom D&D 5e, just before it replaces CONFIG.statusEffects with this list. */
@@ -149,8 +151,7 @@ declare module "fvtt-types/configuration" {
             "midi-qol.economyChanged": (event: {
                 actor: Actor.Implementation;
                 kind: string;
-                effect: ActiveEffect.Implementation;
-                change: "created" | "updated" | "deleted";
+                combatant: Combatant.Implementation;
             }) => void;
             /** midi's init: register service providers */
             "midi-qol.registerServices": (services: typeof import("./module/api/services.js").servicesApi) => void;
@@ -214,8 +215,14 @@ declare module "fvtt-types/configuration" {
             "dnd5e.postCreateUsageMessage": (activity: Activity, card: ChatMessage.Implementation | AnyMutableObject) => void;
             /** Foundry 14 calls these for each class in an application's chain: dnd5e's activity sheets */
             "preRenderActivitySheet": (app: unknown, context: AnyMutableObject, options: AnyMutableObject) => void;
+            "preRenderBaseActorSheet": (app: {
+                actor?: Actor.Implementation;
+            }, context: AnyMutableObject, options: AnyMutableObject) => void;
             "renderActivitySheet": (app: unknown, element: HTMLElement, context: AnyMutableObject, options: AnyMutableObject) => void;
             "dnd5e.preUseLinkedSpell": (activity: Activity, usageConfig: AnyMutableObject, dialogConfig: AnyMutableObject, messageConfig: AnyMutableObject) => boolean | void;
+            "dnd5e.preRestCompleted": (actor: Actor.Implementation, result: {
+                updateData: Record<string, unknown>;
+            }, config: unknown) => boolean | void;
             "dnd5e.restCompleted": (actor: Actor.Implementation, result: {
                 longRest: boolean;
                 newDay: boolean;
@@ -297,6 +304,29 @@ declare module "fvtt-types/configuration" {
             "simplecover5eReady": () => void;
         }
     }
+    /**
+     * dnd5e's actor and item data, as far as midi reads it (Dnd5eActorSystem, Dnd5eItemSystem below). Every actor and
+     * item is taken to be dnd5e's: "base" and other modules' sub-types are left out, which is what reading
+     * `actor.system.attributes` without a check has always assumed.
+     */
+    interface DataConfig {
+        Actor: Record<Dnd5eActorType, Dnd5eActorSystem>;
+        Item: Record<Dnd5eItemType, Dnd5eItemSystem>;
+    }
+    interface SourceConfig {
+        Actor: Record<Dnd5eActorType, Dnd5eActorSystem>;
+        Item: Record<Dnd5eItemType, Dnd5eItemSystem>;
+    }
+    interface SystemConfig {
+        Actor: {
+            moduleSubtype: "ignore";
+            base: "ignore";
+        };
+        Item: {
+            moduleSubtype: "ignore";
+            base: "ignore";
+        };
+    }
     interface ModuleConfig {
         /** AutoCover 5.0.1+ (the parts midi uses) */
         levelsautocover: {
@@ -348,6 +378,7 @@ declare module "fvtt-types/configuration" {
         "midi-qol.OverlayCatGuard": boolean;
         "midi-qol.DispelEndsWholeSpell": boolean;
         "midi-qol.ShowAllBonusOffers": boolean;
+        "midi-qol.SettingsHintsOpen": boolean;
         /** Per player, each channel's presenters in the order to try them */
         "midi-qol.PresenterOrder": Partial<Record<"visual" | "sound" | "text", string[]>>;
         "midi-qol.PresentationWait": number;
@@ -517,8 +548,6 @@ declare module "fvtt-types/configuration" {
             "midi-qol"?: {
                 /** Per-turn and per-round entry limits, stamped (lib/entries/limits.ts) */
                 entryLimits?: import("./module/lib/entries/limits.js").StoredLimit[];
-                /** Entries' choices kept beyond their use (choose.keep), by entry id */
-                keptChoices?: import("./module/lib/entries/limits.js").KeptRecord[];
                 tallies?: import("./module/lib/entries/limits.js").TallyRecord[];
                 /** Damage taken since its last turn started, by type and total (lib/takenSinceTurn.ts) */
                 takenSinceTurn?: Record<string, number>;
@@ -956,17 +985,6 @@ declare module "fvtt-types/configuration" {
         };
         User: {
             "midi-qol"?: {
-                /** The user's own hub bar per creature: activity uuids in order (a list: uuids have dots); `hidden`: the
-                 * active group's items the user took off the bar; `chosen`: the activity a click on an item's button uses (one per
-                 * item, picked from its right-click menu) */
-                hubBars?: {
-                    actor: string;
-                    entries?: string[];
-                    hidden?: string[];
-                    chosen?: string[];
-                }[];
-                /** The hub popped out as a window (else docked at the bottom) */
-                hubWindow?: boolean;
                 /** The player's Show animations off, mirrored where the client running a use can read it */
                 visualsOff?: boolean;
                 /** The player's Reduced motion, mirrored the same way (animations that can't be reduced leave them out) */
@@ -1407,6 +1425,224 @@ declare global {
         };
     }
 }
+export type Dnd5eActorType = "character" | "encounter" | "faction" | "group" | "npc" | "vehicle";
+export type Dnd5eItemType = "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility";
+/** A dnd5e damage or condition trait (di, dr, dv, ci...): its types, with what bypasses it */
+export interface Dnd5eTrait {
+    value: Set<string>;
+    custom?: string;
+    bypasses?: Set<string>; /** midi's per-type overrides */
+    midi?: Record<string, unknown>;
+    [type: string]: unknown;
+}
+/** A roll's part of an ability or skill (check, save, attack) */
+/** dnd5e's Proficiency */
+export interface Dnd5eProficiency {
+    multiplier: number;
+    flat: number;
+    term: string;
+    hasProficiency: boolean;
+}
+export interface Dnd5eRollPart {
+    roll: {
+        min: number | null;
+        max: number | null;
+        mode: number;
+        bonus?: string;
+    };
+    value: number;
+    bonus: number;
+}
+export interface Dnd5eAbility {
+    value: number;
+    mod: number;
+    max: number;
+    proficient: number;
+    dc: number;
+    bonuses: {
+        check?: string;
+        save?: string;
+    };
+    attack: Dnd5eRollPart;
+    check: Dnd5eRollPart & {
+        prof: Dnd5eProficiency;
+    };
+    save: Dnd5eRollPart & {
+        prof: Dnd5eProficiency;
+    };
+}
+export interface Dnd5eSkill {
+    ability: string;
+    value: number;
+    total: number;
+    mod: number;
+    bonus: number;
+    passive: number;
+    proficient: number;
+    effectValue: number;
+    roll: Dnd5eRollPart["roll"];
+    bonuses: {
+        check?: string;
+        passive?: string;
+    };
+    prof: Dnd5eProficiency;
+}
+/**
+ * dnd5e's actor data as midi reads it (dnd5e 6.1, checked against a character and an NPC). A field only some actor
+ * types have is optional; what is not listed here is still read under a `@ts-expect-error no dnd5e-types`: add it here instead.
+ */
+export interface Dnd5eActorSystem {
+    attributes: {
+        hp: {
+            value: number;
+            temp: number;
+            max: number;
+            tempmax: number;
+            effectiveMax: number;
+            damage: number;
+            pct: number;
+            bloodied: number;
+            dt?: number | null;
+            formula?: string;
+            bonuses?: {
+                level?: string;
+                overall?: string;
+            };
+        };
+        ac: {
+            value: number;
+            armor: number;
+            base: number;
+            bonus: number;
+            calc: string;
+            cover: number;
+            flat: number | null;
+            formula: string;
+            min: number;
+            shield: number;
+            dex: number;
+            override?: number | null;
+            equippedArmor: Item.Implementation | null;
+            equippedShield: Item.Implementation | null;
+            label: string;
+            /** Challenge mode armor (midi's rule): the armor reduction and evasion class */
+            AR?: number;
+            EC?: number;
+        };
+        death: {
+            success: number;
+            failure: number;
+            roll: Dnd5eRollPart["roll"];
+            bonuses: {
+                save?: string;
+            };
+        };
+        movement: {
+            walk: number;
+            burrow: number;
+            climb: number;
+            fly: number;
+            swim: number;
+            jump?: number;
+            speed: number;
+            max: number;
+            units: string;
+            hover: boolean;
+            slowed: boolean;
+        };
+        senses: {
+            darkvision: number;
+            blindsight: number;
+            tremorsense: number;
+            truesight: number;
+            units: string;
+            special: string;
+            ranges?: Record<string, number>;
+        };
+        prof: number;
+        exhaustion: number;
+    };
+    traits: {
+        size: string;
+        sizeNumeric?: number;
+        ci: Dnd5eTrait;
+        di: Dnd5eTrait;
+        dr: Dnd5eTrait;
+        dv: Dnd5eTrait;
+        da?: Dnd5eTrait;
+        dm: {
+            amount: Record<string, string>;
+            bypasses: Set<string>;
+            midi?: Record<string, unknown>;
+        };
+    };
+    abilities: Record<string, Dnd5eAbility>;
+    skills: Record<string, Dnd5eSkill>;
+    details: {
+        level?: number;
+        cr?: number | null;
+        alignment: string;
+        type?: {
+            value: string;
+            subtype: string;
+            swarm?: string;
+            custom: string;
+        };
+        race?: Item.Implementation | string | null;
+    };
+    spells: Record<string, {
+        value: number;
+        max: number;
+        level: number;
+        type?: string;
+        override?: number | null;
+        label?: string;
+    }>;
+    bonuses: Record<string, Record<string, string>>;
+}
+/**
+ * dnd5e's item data as midi reads it (dnd5e 6.1). One shape for every item type, so a field only some types have is
+ * optional. `activities` is not listed: only the types that can be used have them, and each read of them is still
+ * under a `@ts-expect-error no dnd5e-types`.
+ */
+export interface Dnd5eItemSystem {
+    /** The data model's schema */
+    schema: object;
+    identifier: string;
+    properties: Set<string>;
+    type: {
+        value?: string;
+        subtype?: string;
+        baseItem?: string;
+        label?: string | null;
+    };
+    uses?: {
+        spent: number;
+        max: number | string;
+        value: number;
+        recovery: {
+            period: string;
+            type: string;
+            formula?: string;
+        }[];
+        label?: string;
+    };
+    /** A spell's level and school */
+    level?: number;
+    school?: string;
+    equipped?: boolean;
+    attuned?: boolean;
+    attunement?: string;
+    quantity?: number;
+    mastery?: string;
+    /** A spell's casting method (spell, pact, innate, atwill...) */
+    method?: string;
+    armor?: {
+        value: number;
+        dex?: number | null;
+        magicalBonus?: number | null;
+    };
+}
 export type SelectOptionValue = string | {
     label: string;
     hint: string;
@@ -1845,6 +2081,8 @@ export interface Activity extends AnyMutableObject {
         autoTargetType: string;
         targetCondition?: string;
         autoTargetAction?: string;
+        /** Where the template goes: default (asked; an emanation on the caster), caster, target, area */
+        templatePlacement?: string;
         automationOnly?: boolean;
         otherActivityCompatible?: boolean;
         identifier?: string;
@@ -1853,6 +2091,7 @@ export interface Activity extends AnyMutableObject {
         chooseEffects?: boolean;
         toggleEffect?: boolean;
         ignoreFullCover?: boolean;
+        areaUpTo?: boolean;
         targetMustBeSeen?: boolean;
         removeChatButtons: string;
         magicEffect?: boolean;
@@ -2152,10 +2391,13 @@ export type ActivityUseConfiguration = InexactPartial<{
         begin: boolean;
         end: string | null;
     };
-    consume: {
-        action: boolean;
-        resources: boolean | number[];
-        spellSlot: boolean;
+    /** dnd5e's fields and midi's bonusAction/reaction (lib/useConsume.ts); false: nothing spent */
+    consume: boolean | {
+        action?: boolean;
+        bonusAction?: boolean;
+        reaction?: boolean;
+        resources?: boolean | number[];
+        spellSlot?: boolean;
     };
     event: Event;
     scaling: false | number;

@@ -4,13 +4,13 @@
 
 What using an activity spends, chosen without dnd5e's dialog: its slot options as dnd5e offers them, dnd5e's usage config for one, spent by dnd5e (lib/usage.ts)
 
-Defined in `midi-qol.ts:461`
+Defined in `midi-qol.ts:453`
 
 ## Index
 
 | Name | Summary |
 |---|---|
-| [choices](#choices) | The slots an activity may be cast with, as dnd5e's usage dialog offers them; undefined when it spends no slot |
+| [choices](#choices) | The slots an activity may be cast with, as dnd5e's usage dialog offers them; an activity that spends no slot: its consumption scaling's values; undefined when it has neither |
 | [config](#config) | dnd5e's usage config for a choice: the slot and the scaling it gives |
 | [consume](#consume) | Spends a usage through dnd5e; false when dnd5e refused (it says why) |
 | [level](#level) | The level a choice casts at |
@@ -23,7 +23,7 @@ Defined in `midi-qol.ts:461`
 choices(activity: UsableActivity | undefined, consume?: boolean): UsageChoices | undefined
 ```
 
-The slots an activity may be cast with, as dnd5e's usage dialog offers them; undefined when it spends no slot
+The slots an activity may be cast with, as dnd5e's usage dialog offers them; an activity that spends no slot: its consumption scaling's values; undefined when it has neither
 
 **Parameters**
 
@@ -34,12 +34,12 @@ The slots an activity may be cast with, as dnd5e's usage dialog offers them; und
 
 **Returns** `UsageChoices | undefined`
 
-Defined in `module/lib/usage.ts:40`
+Defined in `module/lib/usage.ts:58`
 
 ### config
 
 ```ts
-config(choices: UsageChoices, slot?: string | undefined, consume?: { resources?: boolean }): { spell: { slot: string | undefined; }; scaling: number; consume: { spellSlot: boolean; resources: boolean; action: boolean; }; }
+config(choices: UsageChoices, slot?: string | undefined, consume?: { resources?: boolean }): { scaling: number; consume: { spellSlot: boolean; resources: boolean; action: boolean; }; spell?: { slot: string | undefined; } | undefined; }
 ```
 
 dnd5e's usage config for a choice: the slot and the scaling it gives
@@ -52,9 +52,9 @@ dnd5e's usage config for a choice: the slot and the scaling it gives
 | `slot?` | `string \| undefined` | the slot chosen (its key); none: the default. Default `choices.selected` |
 | `consume?` | `{ resources?: boolean }` | what else dnd5e spends (its consumption targets); the action is midi's to spend. Default `{}` |
 
-**Returns** `{ spell: { slot: string | undefined; }; scaling: number; consume: { spellSlot: boolean; resources: boolean; action: boolean; }; }`
+**Returns** `{ scaling: number; consume: { spellSlot: boolean; resources: boolean; action: boolean; }; spell?: { slot: string | undefined; } | undefined…`
 
-Defined in `module/lib/usage.ts:70`
+Defined in `module/lib/usage.ts:100`
 
 ### consume
 
@@ -73,7 +73,7 @@ Spends a usage through dnd5e; false when dnd5e refused (it says why)
 
 **Returns** `Promise<boolean>`
 
-Defined in `module/lib/usage.ts:85`
+Defined in `module/lib/usage.ts:116`
 
 ### level
 
@@ -92,4 +92,4 @@ The level a choice casts at
 
 **Returns** `number`
 
-Defined in `module/lib/usage.ts:76`
+Defined in `module/lib/usage.ts:107`

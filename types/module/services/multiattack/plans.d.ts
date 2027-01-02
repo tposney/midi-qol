@@ -70,6 +70,6 @@ export declare const multiattackApi: {
     start: typeof openMultiattack;
     sheet: (actor: Actor.Implementation) => MultiattackRunSheet;
     edit: (actor: Actor.Implementation) => Promise<MultiattackPlanEditor>;
-    sampleCopies: () => Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+    sampleCopies: () => Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
     removeSampleCopies: () => Promise<number>;
 };

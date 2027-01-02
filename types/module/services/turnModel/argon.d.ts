@@ -1,18 +1,22 @@
-type Renderable = {
-    prototype: {
-        _renderInner(...args: unknown[]): Promise<unknown>;
-    };
+type ArgonPanel = {
+    label?: string;
+    maxActions?: number | null;
+    currentActions?: number | null;
+    _buttons?: ArgonButton[];
+    updateActionUse?(): void;
+};
+export type ArgonButton = {
+    element?: HTMLElement | null;
+    activity?: {
+        uuid?: string;
+    } | null;
+    item?: unknown;
+    parent?: ArgonButton | ArgonPanel | null;
+    button1?: ArgonButton;
+    button2?: ArgonButton;
+    render?(): unknown;
 };
 export type ArgonCore = {
-    ARGON: {
-        MAIN: {
-            BUTTONS: {
-                ItemButton: Renderable;
-                ActionButton: Renderable;
-                ButtonPanelButton: Renderable;
-            };
-        };
-    };
     prototype: {
         _onControlToken(...args: unknown[]): unknown;
     };

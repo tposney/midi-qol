@@ -28,11 +28,11 @@ export declare function handsOf(actor: Actor.Implementation): Hands;
  * @param index the set (default: the active one)
  */
 export declare function heldIn(actor: Actor.Implementation, hands?: Hands, index?: number): {
-    main: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>, undefined>;
-    off: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>, undefined>;
+    main: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility">, undefined>;
+    off: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility">, undefined>;
     blocked: boolean;
-    thrownMain: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>, undefined>;
-    thrownOff: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>, undefined>;
+    thrownMain: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility">, undefined>;
+    thrownOff: import("fvtt-types/src/foundry/common/abstract/embedded-collection.mjs").default.GetReturn<Item.Stored<import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType | "weapon" | "equipment" | "consumable" | "tool" | "loot" | "renown" | "race" | "background" | "class" | "subclass" | "spell" | "feat" | "container" | "backpack" | "facility">, undefined>;
 };
 /**
  * The ammunition a held weapon uses (dnd5e's last for its attack, else the first that fits) and how much is left

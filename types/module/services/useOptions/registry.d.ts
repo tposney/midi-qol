@@ -65,6 +65,12 @@ export interface OfferedSection {
 export interface UseOptionsState {
     offered: OfferedSection[];
     refunds: UseOptionRefund[];
+    /** What was taken and paid: its label and cost (in its section's budget) */
+    taken?: {
+        label: string;
+        cost?: number;
+        costLabel?: string;
+    }[];
 }
 export declare function registerUseOptions(id: string, provider: UseOptionProvider): () => void;
 /** Before dnd5e's use: what each provider offers this use (the workflow keeps it for the dialog and after) */
@@ -86,6 +92,8 @@ export declare function renderUseOptions(app: {
 export declare function applyUseOptions(ctx: UseOptionContext & {
     usageConfig: DialogConfig;
 }): Promise<boolean>;
+/** The options a use took, as a note at the head of its card once it exists: one line each, with what it cost */
+export declare function noteUseOptions(workflow: Workflow | undefined): Promise<void>;
 /** The use stopped before its card: what its options cost is given back */
 export declare function refundUseOptions(workflow: Workflow | undefined): Promise<void>;
 /** Register a provider of use options: choices offered as a use starts that change only that use and pay their own cost. */

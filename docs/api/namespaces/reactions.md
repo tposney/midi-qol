@@ -4,7 +4,7 @@
 
 A creature's reaction offered against another outside a use's own steps (a world generic action it may punish)
 
-Defined in `midi-qol.ts:603`
+Defined in `midi-qol.ts:595`
 
 ## Index
 
@@ -32,4 +32,4 @@ One creature's reaction offered against another: its melee attacks at it and its
 
 **Returns** `Promise<{ taken: boolean, name?: string }>`
 
-Defined in `module/lib/entries/movementEvents.ts:232`
+Defined in `module/lib/entries/movementEvents.ts:237`

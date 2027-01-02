@@ -14,7 +14,6 @@ export declare const USEFUL_MODULE_VERSIONS: {
     "epic-rolls-5e": string;
     "flash-rolls-5e": string;
     "gambits-premades": string;
-    levels: string;
     levelsautocover: string;
     levelsvolumetrictemplates: string;
     "lib-changelogs": string;

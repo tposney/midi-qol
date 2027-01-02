@@ -36,6 +36,8 @@ export type ResponseAnswer = {
     saveSucceeded?: boolean;
     /** The target's acOnAttack flag gives the attack Disadvantage: the attacker's use applies it */
     imposeDisadvantage?: boolean;
+    /** A bonus costing the reaction was applied with the answer */
+    reactionTaken?: boolean;
 };
 /**
  * A choice that is not a whole activity (an entry's reaction or ask, an AC bonus). Shown in the reaction
@@ -63,7 +65,9 @@ export interface ResponseOffer {
     cost?: {
         actions?: Partial<Record<"reaction" | "bonus" | "action", number>>;
     };
-    take(query: ResponseQuery): Promise<ResponseAnswer | void> | ResponseAnswer | void;
+    /** Applied by the reacting player's client, which finds it by `key` (a roll bonus: bonusOffers.ts); it has no `take` */
+    client?: true;
+    take?(query: ResponseQuery): Promise<ResponseAnswer | void> | ResponseAnswer | void;
 }
 export type ResponseCandidate = {
     /** Whether using it could change what happened (a hit it can't turn into a miss: no). Not offered when false; a throw counts as true. */

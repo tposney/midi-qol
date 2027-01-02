@@ -4,7 +4,7 @@
 
 Generic actions (Hide, Search, Help, Grapple; a module adds doors, locks, objects): register, available, run
 
-Defined in `midi-qol.ts:592`
+Defined in `midi-qol.ts:584`
 
 ## Namespaces
 

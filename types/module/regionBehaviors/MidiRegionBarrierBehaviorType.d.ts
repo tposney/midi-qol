@@ -215,6 +215,32 @@ export declare class MidiRegionBarrierBehaviorType extends foundry.data.regionBe
             };
             readonly label: "BEHAVIOR.TYPES.midi-qol.regionBarrier.FIELDS.usesDirection.label";
         }>>>, string, string>;
+        objectAC: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly initial: 0;
+            readonly min: 0;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly initial: 0;
+            readonly min: 0;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly initial: 0;
+            readonly min: 0;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly initial: 0;
+            readonly min: 0;
+        }>>;
+        objectHP: import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField<{
+            readonly initial: 0;
+            readonly min: 0;
+        }, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.AssignmentType<{
+            readonly initial: 0;
+            readonly min: 0;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly initial: 0;
+            readonly min: 0;
+        }>, import("fvtt-types/src/foundry/common/data/fields.mjs").NumberField.InitializedType<{
+            readonly initial: 0;
+            readonly min: 0;
+        }>>;
     };
     move: boolean;
     sight: string;
@@ -229,12 +255,14 @@ export declare class MidiRegionBarrierBehaviorType extends foundry.data.regionBe
     castLevel: number;
     uses: string;
     usesDirection: string;
+    objectAC: number;
+    objectHP: number;
     /** The wall data for the region as it is now */
     _wallData(): WallDocument.CreateData[];
     /** The region beside the walls that the chosen side affects, as the barrier's region is now (none without a side) */
     _sideData(): RegionDocument.CreateData | undefined;
     /** The region's walls made again from its shapes (none left when the behaviour is no longer active) */
-    _redraw(active: boolean): Promise<unknown>;
+    _redraw(active: boolean, onlyIfChanged?: boolean): Promise<unknown>;
     static _onActivated(this: MidiRegionBarrierBehaviorType): Promise<void>;
     static _onDeactivated(this: MidiRegionBarrierBehaviorType): Promise<void>;
     static _onRegionBoundary(this: MidiRegionBarrierBehaviorType): Promise<void>;

@@ -1,3 +1,4 @@
+import { type UsageChoices } from "../usage.js";
 import { type PromptPools } from "../promptCosts.js";
 import type { FoundEntry } from "./types.js";
 import { type PromptControlData } from "../../services/promptControls/service.js";
@@ -44,7 +45,13 @@ export declare function entryActivity(f: FoundEntry): Usable | undefined;
  * An entry whose activity has consumption targets is paid through dnd5e before it runs (its resources only: no
  * action, no slot); false if dnd5e refused (not enough left; dnd5e says why). Other entries pay after (spendEntryCost).
  */
-export declare function payEntryConsumption(f: FoundEntry): Promise<boolean>;
+export declare function payEntryConsumption(f: FoundEntry, scaling?: number): Promise<boolean>;
+/** The scaling values the entry's activity's consumption allows (a wand's charges, a slot's levels); none: it doesn't scale */
+export declare const entryScaling: (f: FoundEntry) => UsageChoices | undefined;
+/** Scaling choices with the values a rule's `scalingIf` refuses (each tried as `scaling`) shown but not chosen */
+export declare function scalingAllowed(choices: UsageChoices | undefined, f: FoundEntry, conditionData: Record<string, unknown>): Promise<UsageChoices | undefined>;
+/** entryScaling, less what the rule's `scalingIf` refuses */
+export declare const offeredScaling: (f: FoundEntry, conditionData: Record<string, unknown>) => Promise<UsageChoices | undefined>;
 type PoolItem = Item.Implementation & {
     identifier?: string;
     system: {
@@ -72,6 +79,8 @@ export declare function payEntryPools(f: FoundEntry): Promise<PoolReceipt | fals
 export declare function refundEntryPools(receipt: PoolReceipt): Promise<void>;
 /** The entry can be paid for */
 export declare function costAllows(f: FoundEntry): boolean;
+/** costAllows, and an activity that consumes for itself can pay (dnd5e's check) */
+export declare function canPay(f: FoundEntry, scaling?: number): Promise<boolean>;
 export declare function spendEntryCost(f: FoundEntry): Promise<void>;
 export declare function offerOption(f: FoundEntry, key: string): OfferOption;
 /**

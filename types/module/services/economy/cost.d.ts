@@ -48,9 +48,7 @@ export declare function grantAttacks(actor: Actor.Implementation, grant: AttackG
  * The granted attacks open on the actor's windows
  * @param actor the actor whose windows are read
  */
-export declare function grantedAttacks(actor: Actor.Implementation): (AttackGrant & {
-    key: string;
-})[];
+export declare function grantedAttacks(actor: Actor.Implementation): AttackGrant[];
 /** Whether a grant's filter allows an attack with this item */
 export declare function grantAllows(filter: string, item: Item.Implementation | undefined | null): boolean;
 /** Charge the use's cost on the ledger; returns what was charged */

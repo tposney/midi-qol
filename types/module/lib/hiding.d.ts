@@ -1,5 +1,12 @@
 /** Hiding is a matter of who looks */
 export declare const hidesPerObserver: () => boolean;
+/**
+ * A detection mode's visibility test run as the vision source's token, for the per-observer hidden status
+ * (DetectionMode#testVisibility: lib/obscuringAreas.ts holds midi's one wrapper of it)
+ */
+export declare function testAsObserver<T>(visionSource: {
+    object?: unknown;
+} | undefined, run: () => T): T;
 export declare function initHiding(): void;
 export declare const HIDING = "hiding";
 export declare const DEFAULT_DC = 15;

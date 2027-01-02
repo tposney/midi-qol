@@ -1,7 +1,7 @@
 import type { QueueSaveRollOptions, SaveDetails, SelectOptions, TokenOrDocument } from "../../../globals.js";
 import type { Workflow } from "../../Workflow.js";
 import { MIDI_ROLL_ADAPTERS } from "./ids.js";
-import type { AdapterAnswer, RollAdapter, RollMode, RollTarget } from "./types.js";
+import type { AdapterAnswer, RollAdapter, RollMode, RollRequest, RollTarget } from "./types.js";
 export { MIDI_ROLL_ADAPTERS };
 /** What midi's adapters read of a target in a use: the workflow's own request */
 export declare const midiTarget: (target: RollTarget) => QueueSaveRollOptions;
@@ -60,6 +60,14 @@ export declare function rollSettingsFor(target: TokenOrDocument | Actor.Implemen
     showRollDialog: boolean;
     GMprompt: string;
     adapter: string | undefined;
+};
+/**
+ * Who asks a creature for an action save, a contest side or a rule's save by another creature: the module adapter its
+ * save setting names when that one takes the request, else `player`'s dialog (none: midi rolls it)
+ */
+export declare function askerFor(creature: TokenOrDocument | Actor.Implementation, player: User | undefined, request: Omit<RollRequest, "targets">): {
+    player?: User;
+    adapter?: string;
 };
 /** The save settings that name an adapter that can't answer: the setting's key and the adapter */
 export declare function unavailableSettingAdapters(settings: Record<string, string>): {

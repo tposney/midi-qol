@@ -10,5 +10,7 @@ export declare function promptFailedSave(tokenUuid: string, refs: ReactionItemRe
     failedSaveBonus?: FailedSaveBonusSpec;
     incoming?: IncomingRequest;
     reactionOffers?: ResponseOfferChoice[];
+    droppedBonuses?: unknown;
+    reactionSpent?: unknown;
     [key: string]: unknown;
 }): Promise<ReactionResult | undefined>;

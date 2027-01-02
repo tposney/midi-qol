@@ -6,6 +6,7 @@ import { diceChoices, pickDice, rerollChosen, rerollDice, suggestLowChoices } fr
 import { isEphemeralToken, tokenFor, tokenOf } from "./module/lib/tokenResolver.js";
 import { compactRow, isOwnSheet, registerConfigPart, statusLine } from "./module/services/genericActions/configSection.js";
 import { ObjectSettings } from "./module/apps/ObjectSettings.js";
+import { HoldPanel } from "./module/apps/HoldPanel.js";
 import { offerRelease, readierOf, whoMatches } from "./module/lib/deferredTriggers.js";
 import { TurnHudConfig as PlayerSettingsView } from "./module/apps/TurnHudConfig.js";
 import { VisualsEditor } from "./module/apps/VisualsEditor.js";
@@ -45,7 +46,7 @@ import { registerWorkflowOptionsSchema } from "./module/lib/workflowOptionsCodec
 import { computeAbilityAdvantage, computeSkillAdvantage, computeToolAdvantage, processWoundedStatus, getActorWoundedSemaphore, actorEffectsSettled } from './module/patching.js';
 import { MidiDependentsRegistry } from './module/lib/MidiDependentsRegistry.js';
 import { drawnMagicSight } from './module/magicSight.js';
-import { SaferSocket } from './module/GMAction.js';
+import { SaferSocket, unTimedExecuteAsGM } from './module/GMAction.js';
 import { TrapWorkflow, DamageOnlyWorkflow, Workflow, DummyWorkflow } from './module/Workflow.js';
 import { addConcentrationDependent, sumRolls, addRollTo, addRollToAsync, applyTokenDamage, applyTokenDamageMany, canSee, canSense, canSenseModes, checkDistance, checkIncapacitated, checkNearby, chooseEffect, pickEffect, completeItemUse, computeCoverBonus, getCoverBonus, tokenAtPosition, createConditionData, displayDSNForRoll, doConcentrationCheck, doOverTimeEffect, evalAllConditions, evalCondition, findNearby, findNearbyCount, getCachedDocument, getChanges, getConcentrationEffect, getTokenDocument, getOrCreateTokenForActor, getOrCreateTokenForActorAsSet, getTokenPlayerName, getTokenPlayerNameForUser, hasCondition, hasUsedBonusAction, hasUsedReaction, isValidTarget, midiRenderAttackRoll, midiRenderBonusDamageRoll, midiRenderDamageRoll, midiRenderOtherDamageRoll, midiRenderRoll, fromActorUuid, playerFor, playerForActor, answererFor, configLabel, raceOrType, reactionDialog, removeHiddenCondition, removeInvisibleCondition, removeReactionUsed, setActionUsed, setBonusActionUsed, setReactionUsed, hasUsedAction, tokenForActor, typeOrRace, validRollAbility, actorFromUuid, removeActionUsed, removeBonusActionUsed, getCheckRollModeFor, getSaveRollModeFor, completeActivityUse, checkActivityRange, unseenTargets, totalCoverTargets, modifyDamageBy, convertDuration, splitOvertimeSpec, isRangeCheckable, activityRanges, getItemFromEffectOrigin, addDependent, createDamageDetail, activityHasEmanationNoTemplate, getVitalityItem, getVitalityValue, getVitalityMax, hasVitalitySystem, resolveItemMacro, resolveActivityMacro, ReactionDialog, sizeNumeric, restoreWorkflowTokenSets, toggleStatus, queueActorEffects } from "./module/utils.js";
 import { addFollowUp } from './module/followUps.js';
@@ -537,7 +538,7 @@ export declare const midiLoadApi: {
         sources: () => {
             source: string;
             identifier: string;
-            rules: "2014" | "2024" | undefined;
+            rules: "2024" | "2014" | undefined;
             type: string | undefined;
         }[];
     };
@@ -604,15 +605,15 @@ export declare const midiLoadApi: {
     moveToken: typeof moveToken;
     moveTokenAwayFromPoint: typeof moveTokenAwayFromPoint;
     forcedMovement: {
-        push(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
-            from: (string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined) | import("./module/services/forcedMovement/service.js").Point;
+        push(target: string | Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
+            from: (string | Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined) | import("./module/services/forcedMovement/service.js").Point;
             distance: number;
         }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
-        pull(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
-            towards: (string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined) | import("./module/services/forcedMovement/service.js").Point;
+        pull(target: string | Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
+            towards: (string | Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined) | import("./module/services/forcedMovement/service.js").Point;
             distance: number;
         }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
-        slide(target: string | Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
+        slide(target: string | Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | TokenOrDocument | null | undefined, options: {
             angle: number;
             distance: number;
         }): Promise<import("./module/services/forcedMovement/service.js").ForcedMoveResult>;
@@ -823,7 +824,7 @@ export declare const midiLoadApi: {
         start: typeof import("./module/services/multiattack/run.js").openMultiattack;
         sheet: (actor: Actor.Implementation) => import("./module/apps/multiattack/MultiattackRunSheet.js").MultiattackRunSheet;
         edit: (actor: Actor.Implementation) => Promise<import("./module/apps/multiattack/MultiattackPlanEditor.js").MultiattackPlanEditor>;
-        sampleCopies: () => Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
+        sampleCopies: () => Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType>[];
         removeSampleCopies: () => Promise<number>;
     };
     /** The GM's hold: uses stopped at a hold point (attack, saves, damage, effects) or a Confirm Roll stop; listed, released, dropped; the world's and an actor's points; the panel */
@@ -836,17 +837,7 @@ export declare const midiLoadApi: {
         pointsFor: typeof import("./module/lib/holds.js").holdPointsFor;
         world: typeof import("./module/lib/holds.js").worldHoldPoints;
         setWorld: (value: import("./module/lib/holds.js").HoldPoint[]) => Promise<("effects" | "damage" | "attack" | "saves")[]>;
-        setActor: (actor: Actor.Implementation, value: import("./module/lib/holds.js").HoldPoint[]) => Promise<Actor<"base" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined>;
-    };
-    hub: {
-        sections: {
-            register: typeof import("./module/apps/hub/sections.js").registerHubSection;
-            list: () => string[];
-        };
-        show: (token?: TokenDocument.Implementation) => Promise<void>;
-        running: () => boolean;
-        switchMode: () => Promise<void>;
-        validTargets: typeof import("./module/apps/hub/targetHighlight.js").validTargets;
+        setActor: (actor: Actor.Implementation, value: import("./module/lib/holds.js").HoldPoint[]) => Promise<Actor<"character" | "encounter" | "faction" | "group" | "npc" | "vehicle" | import("fvtt-types/src/foundry/common/abstract/document.mjs").default.ModuleSubType> | undefined>;
     };
     /** Deferred (readied) uses: ready one, paying its cost now; list, release with targets, or drop them */
     deferred: {
@@ -1029,6 +1020,79 @@ export declare const midiLoadApi: {
         readonly unusedRuleFor: typeof import("./module/lib/entries/rules.js").unusedRuleFor;
         readonly workingItem: typeof import("./module/lib/entries/overlays.js").workingItem;
         readonly writeOverlayFrom: typeof import("./module/lib/entries/overlays.js").writeOverlayFrom;
+        readonly hands: typeof import("./module/services/hands.js");
+        readonly activeHud: typeof import("./module/services/turnModel/hud.js").activeHud;
+        readonly hudApi: {
+            register: typeof import("./module/services/turnModel/hud.js").registerHud;
+            list: typeof import("./module/services/turnModel/hud.js").listHuds;
+            active: typeof import("./module/services/turnModel/hud.js").activeHud;
+            choice: typeof import("./module/services/turnModel/hud.js").hudChoice;
+            playerChoice: typeof import("./module/services/turnModel/hud.js").playerChoice;
+            tableChoice: typeof import("./module/services/turnModel/hud.js").tableChoice;
+            choose: typeof import("./module/services/turnModel/hud.js").setHudChoice;
+            chooseForTable: typeof import("./module/services/turnModel/hud.js").setTableChoice;
+            cycle: typeof import("./module/services/turnModel/hud.js").cycleHud;
+            token: typeof import("./module/services/turnModel/hud.js").hudToken;
+            refresh: typeof import("./module/services/turnModel/hud.js").hudChanged;
+            roles: typeof import("./module/services/turnModel/hud.js").HUD_ROLES;
+            switcher: (anchor: HTMLElement, role?: import("./module/services/turnModel/hud.js").HudRole) => void;
+            openSettings: () => void;
+        };
+        readonly hudChanged: typeof import("./module/services/turnModel/hud.js").hudChanged;
+        readonly registerHud: typeof import("./module/services/turnModel/hud.js").registerHud;
+        readonly turnModelApi: {
+            get: typeof import("./module/services/turnModel/model.js").getTurnModel;
+            peek: typeof import("./module/services/turnModel/model.js").peekTurnModel;
+            build: typeof import("./module/services/turnModel/model.js").buildTurnModel;
+        };
+        readonly OFFER_DIALOG: string;
+        readonly setOfferCloser: typeof import("./module/services/multiattack/legendary.js").setOfferCloser;
+        readonly setOfferPresenter: typeof import("./module/services/multiattack/legendary.js").setOfferPresenter;
+        readonly isMultiattackItem: (item: Item.Implementation) => boolean;
+        readonly heldRequests: typeof import("./module/lib/requests.js").heldRequests;
+        readonly incomingRequests: typeof import("./module/lib/requests.js").incomingRequests;
+        readonly registerRequestPresenter: typeof import("./module/lib/requests.js").registerRequestPresenter;
+        readonly getDistance: typeof getDistance;
+        readonly possibleReactors: typeof import("./module/services/economy/opportunity.js").possibleReactors;
+        readonly budget: typeof import("./module/services/economy/ledger.js").budget;
+        readonly coverFor: typeof coverFor;
+        readonly isFlanking: typeof import("./module/api/public.js").isFlanking;
+        readonly combatOfToken: typeof import("./module/lib/tokenResolver.js").combatOfToken;
+        readonly tokenFor: typeof tokenFor;
+        readonly usableNow: typeof import("./module/lib/usableNow.js").usableNow;
+        readonly checkActivityRange: typeof checkActivityRange;
+        readonly checkIncapacitated: typeof checkIncapacitated;
+        readonly configLabel: typeof configLabel;
+        readonly displayTokenName: typeof import("./module/utils.js").displayTokenName;
+        readonly getTokenPlayerName: typeof getTokenPlayerName;
+        readonly spellSlots: typeof import("./module/utils.js").spellSlots;
+        readonly creatureKnowledge: typeof import("./module/lib/creatureKnowledge.js").creatureKnowledge;
+        readonly preview: typeof preview;
+        readonly useOrPrime: typeof import("./module/services/clickToAttack/service.js").useOrPrime;
+        readonly reveals: typeof reveals;
+        readonly unTimedExecuteAsGM: typeof unTimedExecuteAsGM;
+        readonly listToggles: typeof import("./module/lib/entries/offers.js").listToggles;
+        readonly setToggle: typeof import("./module/lib/entries/offers.js").setToggle;
+        readonly bonusActionHint: typeof import("./module/lib/entries/castingOffers.js").bonusActionHint;
+        readonly isCastingOption: typeof import("./module/lib/entries/castingOffers.js").isCastingOption;
+        readonly setStandingChoice: typeof import("./module/services/rollBonuses/standing.js").setStandingChoice;
+        readonly STANDING_CHOICES: readonly import("./module/api/internals.js").StandingChoice[];
+        readonly storedStandings: typeof import("./module/services/rollBonuses/standing.js").storedStandings;
+        readonly autoChoices: (actor: Actor.Implementation | null | undefined) => import("./module/lib/rememberedChoices.js").RememberedChoice[];
+        readonly forgetChoice: typeof import("./module/lib/rememberedChoices.js").forgetChoice;
+        readonly runGenericAction: typeof import("./module/api/public.js").runGenericAction;
+        readonly genericActionTarget: typeof import("./module/api/public.js").genericActionTarget;
+        readonly deferredUses: typeof import("./module/lib/deferred.js").deferredUses;
+        readonly dropDeferred: typeof import("./module/lib/deferred.js").dropDeferred;
+        readonly releaseDeferred: typeof import("./module/lib/deferred.js").releaseDeferred;
+        readonly heldUses: typeof import("./module/lib/holds.js").heldUses;
+        readonly HoldPanel: typeof HoldPanel;
+        readonly MidiActivityChoiceDialog: typeof MidiActivityChoiceDialog;
+        readonly computeSkillAdvantage: typeof computeSkillAdvantage;
+        readonly skillBonusSources: typeof import("./module/lib/rollParts.js").skillBonusSources;
+        readonly recordEvents: typeof import("./module/services/combatRecord/service.js").recordEvents;
+        readonly activityTargetFilter: typeof import("./module/lib/targetFilter.js").activityTargetFilter;
+        readonly fieldFor: typeof import("./module/apps/TurnHudConfig.js").fieldFor;
     };
 };
 /** DAE's special durations with midi's, for choosing them outside DAE's effect sheet (activity statuses). */

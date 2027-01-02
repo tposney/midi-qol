@@ -4,9 +4,7 @@ type UsableActivity = Activity & {
         id?: string;
     };
     relativeUUID?: string;
-    _prepareUsageConfig?(config: object): object;
-    _prepareUsageUpdates?(config: object, options: object): Promise<unknown>;
-};
+} & ConsumingActivity;
 /**
  * Whether the creature could use the activity now, the action economy aside (MidiQOL.economy.usableNow): dnd5e
  * allows it, an attuned item, a prepared spell with a slot of its level or higher, and dnd5e's consumption check
@@ -19,6 +17,20 @@ type UsableActivity = Activity & {
 export declare function usableNow(activity: UsableActivity, actor?: Actor.Implementation | undefined, options?: {
     ignoreSpellLimits?: boolean;
 }): Promise<boolean>;
+type ConsumingActivity = {
+    _prepareUsageConfig?(config: object): object;
+    _prepareUsageUpdates?(config: object, options: object): Promise<unknown>;
+};
+/**
+ * dnd5e's usage config for the activity from a partial one (its own defaults filled in, per activity type). With
+ * consumptionErrors, the one place midi reads dnd5e's consumption internals: dnd5e has no public check that a use's
+ * costs can be paid without spending them (review on dnd5e upgrades).
+ */
+export declare function usageConfigFor<T extends object = object>(activity: ConsumingActivity, config: object): T;
+/** dnd5e's reasons the costs under `config` (from usageConfigFor) can't be paid now; none when they can. Nothing is spent */
+export declare function consumptionErrors(activity: ConsumingActivity, config: object): Promise<Error[]>;
+/** dnd5e's check that the activity's consumption can be paid under `config` (its usage config); nothing is spent */
+export declare function canConsume(activity: UsableActivity, config: object): Promise<boolean>;
 export interface Uses {
     /** The activity or item whose uses they are */
     holder: Item.Implementation | Activity;

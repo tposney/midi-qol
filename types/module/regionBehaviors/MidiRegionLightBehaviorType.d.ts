@@ -288,7 +288,8 @@ export declare class MidiRegionLightBehaviorType extends foundry.data.regionBeha
     static _onRegionBoundary(this: MidiRegionLightBehaviorType, _event: any): Promise<void>;
     /**
      * Confine a region light (or darkness) to its region: the light's polygon gets the region's outline as a boundary
-     * shape. Called once at init.
+     * shape, in a subclass of the light and darkness polygon classes core's configuration names (at setup, so it extends
+     * any a module set at init). Called once at init.
      */
     static registerHooks(): void;
     static events: {

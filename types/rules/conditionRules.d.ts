@@ -22,6 +22,7 @@ export declare const conditionRulesApi: {
     remove: (status: string) => boolean;
     list: () => string[];
 };
+export declare function conditionAttackModes(actor: Actor.Implementation): void;
 /**
  * The conditions that set an ability roll mode field through dnd5e's condition effects (as `hasConditionEffect`), for
  * naming them in the advantage attribution, e.g. abilities.str.attack.roll.mode → [{ mode: -1, name: "Poisoned" }].
