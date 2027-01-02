@@ -1223,6 +1223,11 @@ export interface DamageListContextEntry {
 }
 
 /** A damage card row from its stored values: what undo would do (`showUndoMode`), else the damage as applied. */
+/** The selector of a part of a creature's row on a damage card, by its class: the parts have no ids, which would repeat on every card for the creature */
+function inDamageRow(actorUuid: string, partClass: string): string {
+  return `.midi-qol-dmg-row[data-actor-uuid="${actorUuid.replaceAll(".", "")}"] .${partClass}`;
+}
+
 function updateDamageCardDisplay(
   html: HTMLElement,
   actorUuid: string,
@@ -1284,13 +1289,13 @@ function updateDamageCardDisplay(
   const tempMaxChanged = tempMaxDelta > 0;
   const noChange = !hpChanged && !tempHpChanged && !vitalityChanged && !tempMaxChanged;
 
-  const totalSpan = html.querySelector<HTMLSpanElement>(`#dmg-total-${displayUuid}`);
-  const tempSpan = html.querySelector<HTMLSpanElement>(`#dmg-temp-${displayUuid}`);
-  const hpSpan = html.querySelector<HTMLSpanElement>(`#dmg-hp-${displayUuid}`);
-  const noChangeSpan = html.querySelector<HTMLSpanElement>(`#dmg-nochange-${displayUuid}`);
-  const vitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vitality-${displayUuid}`);
-  const directVitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vit-direct-${displayUuid}`);
-  const tempMaxSpan = html.querySelector<HTMLSpanElement>(`#dmg-tempmax-${displayUuid}`);
+  const totalSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-total"));
+  const tempSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-temp"));
+  const hpSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-hp"));
+  const noChangeSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-nochange"));
+  const vitalitySpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-vitality"));
+  const directVitalitySpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-vitality-total"));
+  const tempMaxSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-tempmax"));
 
   if (totalSpan) {
     const hasDamage = totalDamage > 0;
@@ -1384,7 +1389,7 @@ function updateHPStatusHeader(html: HTMLElement, actorUuid?: string, applied?: b
   });
 
   // The span, keeping the caret icon
-  const headerText = html.querySelector<HTMLElement>("#midi-qol-dmg-header .midi-qol-dmg-header-text");
+  const headerText = html.querySelector<HTMLElement>(".midi-qol-dmg-header .midi-qol-dmg-header-text");
   if (headerText) {
     if (appliedCount === 0) {
       headerText.textContent = i18n("midi-qol.HPNotUpdated");
@@ -1769,20 +1774,20 @@ async function createDamageCard(
 export let processUndoDamageCard = (message: ChatMessage.Implementation, html: HTMLElement, _data: unknown) => {
   if (!message.flags?.[MODULE_ID]?.undoDamage) return true;
 
-  let button = html.querySelector<HTMLButtonElement>("#all-reverse");
+  let button = html.querySelector<HTMLButtonElement>(".midi-qol-dmg-all-row .midi-qol-dmg-btn-reverse");
   button?.addEventListener("click", (ev) => {
     (async () => {
       const undoFlag = message.flags?.[MODULE_ID]?.undoDamage ?? foundry.utils.getProperty(message, "flags.midi-qol.undoDamage") as StoredUndoEntry[];
       const undoDamageData = recoverUndoListFromFlag(message, undoFlag);
       if (undoDamageData) for (let { actorUuid, oldTempHP, oldHP, oldTempMax, newHP, newTempMax, oldDeathFailures, newDeathFailures, options: calcDamageOptions, updateOptions } of undoDamageData) {
         if (!actorUuid) continue;
-        const applyButton = html.querySelector<HTMLButtonElement>(`#apply-${actorUuid.replaceAll(".", "")}`);
+        const applyButton = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-apply"));
         applyButton?.children[0].classList.add("midi-qol-enable-damage-button");
         applyButton?.children[0].classList.remove("midi-qol-disable-damage-button");
-        const reverseButton = html.querySelector<HTMLButtonElement>(`#reverse-${actorUuid.replaceAll(".", "")}`);
+        const reverseButton = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-reverse"));
         reverseButton?.children[0].classList.remove("midi-qol-enable-damage-button");
         reverseButton?.children[0].classList.add("midi-qol-disable-damage-button");
-        const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${actorUuid.replaceAll(".", "")}`);
+        const multiplierSelect = html.querySelector<HTMLSelectElement>(inDamageRow(actorUuid, "midi-qol-dmg-multiplier"));
         if (multiplierSelect) multiplierSelect.value = "calc";
         let actor = fromActorUuid(actorUuid);
         const updates: Actor.UpdateData = {
@@ -1816,7 +1821,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
     })();
   });
 
-  button = html.querySelector<HTMLButtonElement>("#all-apply");
+  button = html.querySelector<HTMLButtonElement>(".midi-qol-dmg-all-row .midi-qol-dmg-btn-apply");
   button?.addEventListener("click", (ev) => {
     (async () => {
       const undoFlag = message.flags?.[MODULE_ID]?.undoDamage ?? foundry.utils.getProperty(message, "flags.midi-qol.undoDamage") as StoredUndoEntry[];
@@ -1824,10 +1829,10 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       if (undoDamageData) for (let { actorUuid, newHP, newTempHP, newTempMax, oldHP, oldTempMax, oldDeathFailures, newDeathFailures, options: calcDamageOptions, updateOptions } of undoDamageData) {
         if (!actorUuid) continue;
         let actor = fromActorUuid(actorUuid);
-        const applyButton = html.querySelector<HTMLButtonElement>(`#apply-${actorUuid.replaceAll(".", "")}`);
+        const applyButton = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-apply"));
         applyButton?.children[0].classList.add("midi-qol-disable-damage-button");
         applyButton?.children[0].classList.remove("midi-qol-enable-damage-button");
-        const reverseButton = html.querySelector<HTMLButtonElement>(`#reverse-${actorUuid.replaceAll(".", "")}`);
+        const reverseButton = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-reverse"));
         reverseButton?.children[0].classList.remove("midi-qol-disable-damage-button");
         reverseButton?.children[0].classList.add("midi-qol-enable-damage-button");
         log(`Setting HP to ${newTempHP} and ${newHP} ${actor?.name} ${actorUuid}`);
@@ -1866,14 +1871,14 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
     // reduction), the multiplier replaced
     const withMultiplier = (multiplier: number): DamageApplicationOptions => ({ ...copyDamageOptions(calcDamageOptions), ...(updateOptions ?? {}), multiplier });
     if (!actorUuid) return;
-    let button = html.querySelector<HTMLButtonElement>(`#reverse-${actorUuid.replaceAll(".", "")}`);
+    let button = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-reverse"));
     button?.addEventListener("click", (ev) => {
       (ev.currentTarget as HTMLElement)?.children[0].classList.add("midi-qol-disable-damage-button");
       (ev.currentTarget as HTMLElement)?.children[0].classList.remove("midi-qol-enable-damage-button");
-      const otherButton = html.querySelector<HTMLButtonElement>(`#apply-${actorUuid.replaceAll(".", "")}`);
+      const otherButton = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-apply"));
       otherButton?.children[0].classList.remove("midi-qol-disable-damage-button");
       otherButton?.children[0].classList.add("midi-qol-enable-damage-button");
-      const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${actorUuid.replaceAll(".", "")}`);
+      const multiplierSelect = html.querySelector<HTMLSelectElement>(inDamageRow(actorUuid, "midi-qol-dmg-multiplier"));
       if (multiplierSelect) multiplierSelect.value = "calc";
       (async () => {
         let actor = fromActorUuid(actorUuid);
@@ -1909,14 +1914,14 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
       })();
     });
 
-    button = html.querySelector<HTMLButtonElement>(`#apply-${actorUuid.replaceAll(".", "")}`);
+    button = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-apply"));
     button?.addEventListener("click", (ev) => {
       (ev.currentTarget as HTMLElement)?.children[0].classList.add("midi-qol-disable-damage-button");
       (ev.currentTarget as HTMLElement)?.children[0].classList.remove("midi-qol-enable-damage-button");
-      const otherButton = html.querySelector<HTMLButtonElement>(`#reverse-${actorUuid.replaceAll(".", "")}`);
+      const otherButton = html.querySelector<HTMLButtonElement>(inDamageRow(actorUuid, "midi-qol-dmg-btn-reverse"));
       otherButton?.children[0].classList.remove("midi-qol-disable-damage-button");
       otherButton?.children[0].classList.add("midi-qol-enable-damage-button");
-      const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${actorUuid.replaceAll(".", "")}`);
+      const multiplierSelect = html.querySelector<HTMLSelectElement>(inDamageRow(actorUuid, "midi-qol-dmg-multiplier"));
       let multiplierString = multiplierSelect?.value;
       const mults: Record<string, number> = { "-1": -1, "x1": 1, "x0.25": 0.25, "x0.5": 0.5, "x2": 2 };
 
@@ -2063,8 +2068,7 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
     });
 
     // A multiplier change previews the damage
-    const displayUuidForSelect = actorUuid.replaceAll(".", "");
-    const multiplierSelect = html.querySelector<HTMLSelectElement>(`#dmg-multiplier-${displayUuidForSelect}`);
+    const multiplierSelect = html.querySelector<HTMLSelectElement>(inDamageRow(actorUuid, "midi-qol-dmg-multiplier"));
     multiplierSelect?.addEventListener("change", async (ev) => {
       const actor = fromActorUuid(actorUuid);
       if (!actor) return;
@@ -2127,11 +2131,11 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         newHP = Math.max(0, currentHP - remainingDamage);
       }
 
-      const totalSpan = html.querySelector<HTMLSpanElement>(`#dmg-total-${displayUuid}`);
-      const tempSpan = html.querySelector<HTMLSpanElement>(`#dmg-temp-${displayUuid}`);
-      const hpSpan = html.querySelector<HTMLSpanElement>(`#dmg-hp-${displayUuid}`);
-      const noChangeSpan = html.querySelector<HTMLSpanElement>(`#dmg-nochange-${displayUuid}`);
-      const tempMaxSpan = html.querySelector<HTMLSpanElement>(`#dmg-tempmax-${displayUuid}`);
+      const totalSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-total"));
+      const tempSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-temp"));
+      const hpSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-hp"));
+      const noChangeSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-nochange"));
+      const tempMaxSpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-tempmax"));
 
       // @ts-expect-error no dnd5e types
       const currentTempMax = actor.system.attributes.hp.tempmax ?? 0;
@@ -2197,8 +2201,8 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
         noChangeSpan.classList.toggle("midi-qol-dmg-hidden", !noChange);
       }
 
-      const vitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vitality-${displayUuid}`);
-      const directVitalitySpan = html.querySelector<HTMLSpanElement>(`#dmg-vit-direct-${displayUuid}`);
+      const vitalitySpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-vitality"));
+      const directVitalitySpan = html.querySelector<HTMLSpanElement>(inDamageRow(displayUuid, "midi-qol-dmg-vitality-total"));
       const maxVitality = vitalityUses(vitalityItem).max;
       if (vitalityItem) {
         let newVitality = currentVitality;
@@ -2270,13 +2274,13 @@ export let processUndoDamageCard = (message: ChatMessage.Implementation, html: H
     allTokenImgs.forEach((img) => {
       const parent = img.closest(".midi-qol-tooltip");
       if (!parent) return;
-      const hasOurElements = parent.querySelector(`#dmg-total-${actorUuid.replaceAll(".", "")}`);
+      const hasOurElements = parent.querySelector(inDamageRow(actorUuid, "midi-qol-dmg-total"));
       if (!hasOurElements) return;
 
       img.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        const tokenId = img.id;
+        const tokenId = img.dataset.tokenId ?? "";
         const token = canvas.tokens?.get(tokenId);
         if (token) {
           token.control({ releaseOthers: !ev.shiftKey });

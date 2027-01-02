@@ -1,5 +1,5 @@
 <div class="midi-qol-damage-card collapsible dnd5e2-collapsible">
-  <div id="midi-qol-dmg-header" class="midi-qol-dmg-header">
+  <div class="midi-qol-dmg-header">
     <i class="fa-solid fa-caret-down"></i>
     <span class="midi-qol-dmg-header-text">{{damageApplied}}</span>
   </div>
@@ -7,31 +7,31 @@
     <div class="wrapper">
   {{#each damageList as |damage iid|}}
   <div class="midi-qol-tooltip midi-qol-dmg-row" data-hp-applied="{{#if ../damageWasApplied}}true{{else}}false{{/if}}" data-actor-uuid="{{damage.displayUuid}}" {{#if damage.tooltip}}data-tooltip='{{damage.tooltip}}'{{/if}}>
-    <img src="{{damage.tokenImg}}" {{#if damage.tokenVideoSrc}}data-midi-video-src="{{damage.tokenVideoSrc}}" {{/if}}id="{{damage.tokenId}}" class="midi-qol-target-name" height="22">
+    <img src="{{damage.tokenImg}}" {{#if damage.tokenVideoSrc}}data-midi-video-src="{{damage.tokenVideoSrc}}" {{/if}}data-token-id="{{damage.tokenId}}" class="midi-qol-target-name" height="22">
     {{!-- Total damage/healing applied at start of line --}}
-    <span id="dmg-total-{{damage.displayUuid}}" class="midi-qol-dmg-total{{#if damage.noChange}} midi-qol-dmg-hidden{{/if}}{{#if damage.isHealing}} midi-qol-dmg-healing{{/if}}" data-hp-total="{{damage.totalDamage}}"><span class="dmg-total-sign">{{#if damage.isHealing}}+{{else}}-{{/if}}</span><span class="dmg-total-value">{{#if damage.totalDamage}}{{damage.totalDamage}}{{else}}0{{/if}}</span></span>
+    <span class="midi-qol-dmg-total{{#if damage.noChange}} midi-qol-dmg-hidden{{/if}}{{#if damage.isHealing}} midi-qol-dmg-healing{{/if}}" data-hp-total="{{damage.totalDamage}}"><span class="dmg-total-sign">{{#if damage.isHealing}}+{{else}}-{{/if}}</span><span class="dmg-total-value">{{#if damage.totalDamage}}{{damage.totalDamage}}{{else}}0{{/if}}</span></span>
     {{!-- Direct vitality damage/healing (not overflow) --}}
-    {{#if damage.absVitalityDamage}}<span id="dmg-vit-direct-{{damage.displayUuid}}" class="midi-qol-dmg-vitality-total{{#if damage.vitalityDamageIsHealing}} midi-qol-dmg-healing{{/if}}" data-vit-amount="{{damage.absVitalityDamage}}"><i class="fas fa-heart-crack"></i><span class="dmg-vit-sign">{{#if damage.vitalityDamageIsHealing}}+{{else}}-{{/if}}</span><span class="dmg-vit-value">{{damage.absVitalityDamage}}</span></span>{{/if}}
+    {{#if damage.absVitalityDamage}}<span class="midi-qol-dmg-vitality-total{{#if damage.vitalityDamageIsHealing}} midi-qol-dmg-healing{{/if}}" data-vit-amount="{{damage.absVitalityDamage}}"><i class="fas fa-heart-crack"></i><span class="dmg-vit-sign">{{#if damage.vitalityDamageIsHealing}}+{{else}}-{{/if}}</span><span class="dmg-vit-value">{{damage.absVitalityDamage}}</span></span>{{/if}}
     {{!-- Temp HP: blue symbol --}}
-    <span id="dmg-temp-{{damage.displayUuid}}" class="midi-qol-dmg-temp{{#unless damage.tempHpChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.tempHpIncrease}} midi-qol-dmg-healing{{/if}}" title="Temp HP">
+    <span class="midi-qol-dmg-temp{{#unless damage.tempHpChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.tempHpIncrease}} midi-qol-dmg-healing{{/if}}" title="Temp HP">
       <i class="fas fa-shield-alt"></i><span class="dmg-temp-old">{{damage.damageItem.oldTempHP}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-temp-new">{{damage.damageItem.newTempHP}}</span>
     </span>
     {{!-- HP: red symbol --}}
-    <span id="dmg-hp-{{damage.displayUuid}}" class="midi-qol-dmg-hp{{#unless damage.hpChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.isHealing}} midi-qol-dmg-healing{{/if}}">
+    <span class="midi-qol-dmg-hp{{#unless damage.hpChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.isHealing}} midi-qol-dmg-healing{{/if}}">
       <i class="fas fa-heart"></i><span class="dmg-hp-old">{{damage.damageItem.oldHP}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-hp-new">{{damage.damageItem.newHP}}</span>
     </span>
     {{!-- Vitality: black symbol --}}
-    <span id="dmg-vitality-{{damage.displayUuid}}" class="midi-qol-dmg-vitality{{#unless damage.vitalityChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.vitalityIncrease}} midi-qol-dmg-healing{{/if}}">
+    <span class="midi-qol-dmg-vitality{{#unless damage.vitalityChanged}} midi-qol-dmg-hidden{{/unless}}{{#if damage.vitalityIncrease}} midi-qol-dmg-healing{{/if}}">
       <i class="fas fa-heart-crack"></i><span class="dmg-vit-old">{{damage.oldVitality}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-vit-new">{{damage.newVitality}}</span>
     </span>
     {{!-- Max HP: skull icon --}}
-    <span id="dmg-tempmax-{{damage.displayUuid}}" class="midi-qol-dmg-tempmax{{#unless damage.tempMaxChanged}} midi-qol-dmg-hidden{{/unless}}">
+    <span class="midi-qol-dmg-tempmax{{#unless damage.tempMaxChanged}} midi-qol-dmg-hidden{{/unless}}">
       <i class="fas fa-skull"></i><span class="dmg-tempmax-old">{{damage.damageItem.oldTempMax}}</span><i class="fas fa-arrow-right midi-qol-dmg-arrow"></i><span class="dmg-tempmax-new">{{damage.damageItem.newTempMax}}</span>
     </span>
     {{!-- No change: show (0) --}}
-    <span id="dmg-nochange-{{damage.displayUuid}}" class="midi-qol-dmg-nochange{{#unless damage.noChange}} midi-qol-dmg-hidden{{/unless}}">(0)</span>
+    <span class="midi-qol-dmg-nochange{{#unless damage.noChange}} midi-qol-dmg-hidden{{/unless}}">(0)</span>
     <span class="midi-qol-dmg-controls">
-      <select id="dmg-multiplier-{{damage.displayUuid}}" class="midi-qol-dmg-multiplier">
+      <select class="midi-qol-dmg-multiplier">
         <option value="calc" selected>=</option>
         <option value="x1">1</option>
         <option value="x0.5">½</option>
@@ -40,10 +40,10 @@
         <option value="-1">+</option>
       </select>
       <div class="midi-qol-dmg-btn-pair">
-        <button id="apply-{{damage.displayUuid}}" class="midi-qol-dmg-btn midi-qol-dmg-btn-apply" title="{{localize 'midi-qol.DamageCardApplyHeader'}}">
+        <button class="midi-qol-dmg-btn midi-qol-dmg-btn-apply" title="{{localize 'midi-qol.DamageCardApplyHeader'}}">
           {{#if ../damageWasApplied}}<i class="fas fa-check midi-qol-disable-damage-button"></i>{{else}}<i class="fas fa-check midi-qol-enable-damage-button"></i>{{/if}}
         </button>
-        <button id="reverse-{{damage.displayUuid}}" class="midi-qol-dmg-btn midi-qol-dmg-btn-reverse" title="{{localize 'midi-qol.DamageCardUndoHeader'}}">
+        <button class="midi-qol-dmg-btn midi-qol-dmg-btn-reverse" title="{{localize 'midi-qol.DamageCardUndoHeader'}}">
           {{#if ../damageWasApplied}}<i class="fas fa-arrow-rotate-left midi-qol-enable-damage-button"></i>{{else}}<i class="fas fa-arrow-rotate-left midi-qol-disable-damage-button"></i>{{/if}}
         </button>
       </div>
@@ -55,10 +55,10 @@
     <strong>{{localize "midi-qol.DamageCardAll"}}</strong>
     <span class="midi-qol-dmg-controls">
       <div class="midi-qol-dmg-btn-pair">
-        <button id="all-apply" class="midi-qol-dmg-btn midi-qol-dmg-btn-apply" title="{{localize 'midi-qol.DamageCardApplyHeader'}}">
+        <button class="midi-qol-dmg-btn midi-qol-dmg-btn-apply" title="{{localize 'midi-qol.DamageCardApplyHeader'}}">
           <i class="fas fa-check"></i>
         </button>
-        <button id="all-reverse" class="midi-qol-dmg-btn midi-qol-dmg-btn-reverse" title="{{localize 'midi-qol.DamageCardUndoHeader'}}">
+        <button class="midi-qol-dmg-btn midi-qol-dmg-btn-reverse" title="{{localize 'midi-qol.DamageCardUndoHeader'}}">
           <i class="fas fa-arrow-rotate-left"></i>
         </button>
       </div>

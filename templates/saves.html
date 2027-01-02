@@ -11,12 +11,12 @@
 {{/if}}
 <ul class="dnd5e2 unlist evaluation wrapper">
   {{#each saves as |save iid|}}
-  <li class="midi-qol midi-qol-save-class target midi-qol-target-select {{save.targetClass}} {{save.saveClass}}" data-id="{{save.target.id}}">
+  <li class="midi-qol midi-qol-save-class target midi-qol-target-select {{save.targetClass}} {{save.saveClass}}" data-data-token-id="{{save.target.id}}">
     <i class="fas {{save.saveSymbol}}"></i>
     <img class="midi-qol-save-img" src="{{save.img}}" />
-    <div class="midi-qol-target-name midi-qol-save-name" id="{{save.target.id}}" data-uuid="{{save.target.document.uuid}}" data-tooltip-html="{{{save.attributionTooltip}}}" data-tooltip-direction="UP">
+    <div class="midi-qol-target-name midi-qol-save-name" data-token-id="{{save.target.id}}" data-uuid="{{save.target.document.uuid}}" data-tooltip-html="{{{save.attributionTooltip}}}" data-tooltip-direction="UP">
       <div class="name-stacked">
-        <span class="midi-qol-target-name title" id="save.target.id">{{midi-token-name save.target.document.uuid save.gmName}}</span>
+        <span class="midi-qol-target-name title" data-token-id="{{save.target.id}}">{{midi-token-name save.target.document.uuid save.gmName}}</span>
       </div>
     </div>
     <div class="midi-qol-save-indicators">
@@ -34,11 +34,11 @@
   </li>
   {{/each}}
   {{#each unevaluated}}
-  <li class="midi-qol midi-qol-save-class target midi-qol-target-select" data-id="{{this.id}}"
+  <li class="midi-qol midi-qol-save-class target midi-qol-target-select" data-data-token-id="{{this.id}}"
     data-tooltip="{{localize 'midi-qol.TargetNotEvaluated'}}">
     <i class="fas fa-question"></i>
     <img class="midi-qol-save-img" src="{{this.img}}" />
-    <div class="midi-qol-target-name midi-qol-save-name" id="{{this.id}}" data-uuid="{{this.uuid}}">
+    <div class="midi-qol-target-name midi-qol-save-name" data-token-id="{{this.id}}" data-uuid="{{this.uuid}}">
       <div class="name-stacked">
         <span class="midi-qol-target-name title">{{midi-token-name this.uuid this.name}}</span>
       </div>

@@ -1461,7 +1461,8 @@ Hooks.once('ready', function () {
   // Make midi-qol targets hoverable
   // TODO: move away from jQuery
   $(document).on("mouseover", ".midi-qol-target-name", (e) => {
-    const tokenId = e.currentTarget.id
+    // An id is still read: other modules' cards mark their target names with the token's id
+    const tokenId = e.currentTarget.dataset.tokenId ?? e.currentTarget.id
     const tokenObj = canvas.tokens?.get(tokenId)
     if (!tokenObj) return;
     tokenObj.hover = true
